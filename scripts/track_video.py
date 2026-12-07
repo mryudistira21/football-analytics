@@ -18,6 +18,8 @@ import cv2
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+import overlay as ov  # noqa: E402
 FIELDS = [
     "match_id", "frame", "video_seconds", "period", "track_id",
     "role", "team", "x", "y", "confidence", "camera_state",
@@ -542,6 +544,8 @@ def main() -> int:
     parser.add_argument("--cluster-0-side", choices=["home", "away"], default="home")
     parser.add_argument("--annotated-output", type=Path)
     parser.add_argument("--annotated-max-seconds", type=float, default=180)
+    parser.add_argument("--annotated-full", action="store_true",
+                        help="render the whole window (ignore --annotated-max-seconds) with the broadcast HUD + mini-map")
     parser.add_argument("--overwrite", action="store_true")
     nums = parser.add_argument_group("shirt numbers (optional OCR)")
     nums.add_argument("--read-numbers", action="store_true",
@@ -782,7 +786,9 @@ def main() -> int:
             metadata["team_embedding_cache"] = "per-track SigLIP feature vectors"
             write_meta()
 
-        pitch_vertices = pitch_targets(SoccerPitchConfiguration().vertices)
+        pitch_cfg = SoccerPitchConfiguration()
+        pitch_vertices = pitch_targets(pitch_cfg.vertices)
+        poss_meter = ov.PossessionMeter(60.0)   # rolling possession for the HUD
         tracker = ByteTrackTracker(
             track_activation_threshold=0.25,
             minimum_consecutive_frames=3,
@@ -971,7 +977,7 @@ def main() -> int:
 
             if (
                 writer.isOpened()
-                and timestamp - args.start_seconds <= args.annotated_max_seconds
+                and (args.annotated_full or timestamp - args.start_seconds <= args.annotated_max_seconds)
             ):
                 annotated = frame.copy()
                 if tracked.tracker_id is not None and tracked.class_id is not None:
@@ -1001,8 +1007,23 @@ def main() -> int:
                     cv2.circle(annotated, tuple(ball_center), 7, (40, 40, 240), 2, cv2.LINE_AA)
                     cv2.putText(annotated, "BALL", (int(ball_center[0]) + 8, int(ball_center[1]) - 8),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.45, (40, 40, 240), 1, cv2.LINE_AA)
-                cv2.putText(annotated, f"CAMERA: {camera_state.upper()}  GREEN=home  ORANGE=away", (12, 28),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+                # Broadcast overlay: mini-map (pitch coords), possession, clock.
+                ball_pitch = None
+                if len(ball) and matrix is not None:
+                    bp = ball.get_anchors_coordinates(anchor=sv.Position.CENTER)
+                    ball_pitch = map_points(bp, matrix)[0]
+                players_mini = []
+                if tracked.tracker_id is not None and tracked.class_id is not None:
+                    for i, (tid, cid) in enumerate(zip(tracked.tracker_id, tracked.class_id)):
+                        if tid is None or int(cid) == class_ids["referee"]:
+                            continue
+                        players_mini.append((team_of(int(tid)), float(positions[i][0]), float(positions[i][1])))
+                msec = ov.match_clock_seconds(args.period, timestamp, args.start_seconds)
+                poss_team = ov.nearest_team(ball_pitch, [p for p in players_mini if p[0] in ("home", "away")])
+                poss_meter.update(poss_team, msec)
+                hp, ap = poss_meter.pct()
+                ov.draw_minimap(annotated, players_mini, ball_pitch, pitch_cfg.length, pitch_cfg.width)
+                ov.draw_hud(annotated, ov.fmt_mmss(msec), hp, ap, camera_state)
                 writer.write(annotated)
 
         def flush_batch(pending: list[tuple[np.ndarray, int, float, bool]], out: Any) -> None:

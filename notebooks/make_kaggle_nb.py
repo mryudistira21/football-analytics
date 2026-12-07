@@ -1,0 +1,196 @@
+"""Generate notebooks/match_kaggle.ipynb (unattended runner for Kaggle)."""
+import json, sys
+from pathlib import Path
+
+cells = []
+def md(t): cells.append({"cell_type": "markdown", "metadata": {}, "source": t.strip("\n").splitlines(True)})
+def code(t): cells.append({"cell_type": "code", "metadata": {"trusted": True}, "execution_count": None, "outputs": [], "source": t.strip("\n").splitlines(True)})
+
+md("""
+# Track B on Kaggle — runs while your browser is closed
+
+**One-time:** Kaggle account with a verified phone number (needed for *Internet* and GPU).
+
+**Each time**
+1. Kaggle → *Create → New Notebook* → *File → Import Notebook* → upload this file.
+2. Right panel → *Session options*: **Accelerator = GPU T4 x2**, **Internet = On**.
+3. Edit cell 1 (which matches, period times, direction).
+4. Top right **Save Version → Save & Run All (Commit) → Save**. You can close the browser now.
+5. Later: open the notebook → *Output* (of that version) → download `deliverables/*.zip` and the smoke stills.
+
+Two matches run at the same time (one per T4). A run may last up to 12 hours; a 2-match batch should take roughly 1.5–2 h (estimate). The GPU hours count against your weekly Kaggle quota (shown in your Kaggle settings).
+
+**Resume after a failed run:** *Add Input* → *Notebook Output* → pick the previous version of this notebook, then commit again; finished chunks are copied in and skipped.
+
+## If YouTube refuses the download ("Sign in to confirm you're not a bot")
+Kaggle's datacenter IPs get bot-checked by YouTube at random. Two ways past it:
+
+* **Cookies (lightweight).** In a browser where you're logged in to YouTube, export your
+  cookies as a **Netscape `cookies.txt`** (e.g. the "Get cookies.txt LOCALLY" extension).
+  Upload that one file as a **private Kaggle Dataset**, *Add Input*, and commit. The notebook
+  finds any `cookies.txt` under `/kaggle/input/` and passes it to the downloader automatically.
+  Re-export if it stops working — cookies expire.
+* **Upload the mp4 (reliable).** Upload each video as a Kaggle Dataset (file named
+  `<youtube-id>.mp4`, e.g. `OaY0vfIG4wI.mp4`), *Add Input*, and commit. The notebook links any
+  `*.mp4` it finds and skips the download entirely.
+""")
+
+code("""
+# 1 · What to run — edit, then Save & Run All (Commit)
+# Batch for the Pekan 5 game at Persibangga (30 Nov): their 4 matches first, then PERSIBA vs Persinga.
+# 2 run at once (one per T4); about 5-6 h for all five. Order = priority.
+MATCHES = [
+    "gresik_persibangga_20261126",    # Pekan 4  Gresik 2-1 Persibangga
+    "persiba_persinga_20261126",      # Pekan 4  PERSIBA 0-1 Persinga
+    "persinga_persibangga_20261122",  # Pekan 3  Persinga 1-1 Persibangga
+    "persibangga_persibo_20261118",   # Pekan 2  Persibangga 2-1 Persibo
+    "psf_persibangga_20261114",       # Pekan 1  PSF 2-0 Persibangga
+]
+# Next batch (after this one): "persiba_gresik_20261113", "persipa_persiba_20261117"
+
+# Everything above already has its period times and video in the config. The attack direction
+# is read from the data. Only fill this if something must be overridden, e.g.
+OVERRIDES = {
+    # "persiba_persinga_20261126": {"swap_teams": True},   # only if the smoke stills show the HOME team in ORANGE
+}
+BRANCH = "main"
+READ_NUMBERS = True    # read shirt numbers with OCR (a bit slower; pre-fills player numbers in review)
+MAKE_FULL_VIDEO = False  # also render a full annotated match video (boxes + ball + possession + clock + mini-map).
+                         # Big files (~1-2 GB/match) and slower; download them from the output and put on Drive.
+
+# YouTube bot check: if downloads fail, upload a Netscape cookies.txt as a private Kaggle Dataset
+# and Add Input. The notebook auto-detects a cookie file under /kaggle/input (see the markdown above).
+# Leave None to auto-detect. You may also set either the FILE or its DATASET FOLDER here; both work.
+COOKIES_FILE = None
+""")
+
+code("""
+# 2 · Setup (about 3 min)
+import os, sys, json, glob, shutil, subprocess
+from pathlib import Path
+
+os.chdir("/kaggle/working")   # re-runnable: cell 3 chdir's into REPO and cell 4 deletes it,
+                              # which would strand the kernel's cwd on a re-run without a restart
+
+REPO, ROOT = Path("/kaggle/working/football-analytics"), Path("/kaggle/working/fa")
+WORK, VIDEOS = Path("/tmp/work"), Path("/tmp/videos")   # not saved: keeps the output small
+for d in (ROOT, WORK, VIDEOS):
+    d.mkdir(parents=True, exist_ok=True)
+
+if REPO.exists():
+    shutil.rmtree(REPO)
+subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", BRANCH,
+                "https://github.com/mryudistira21/football-analytics.git", str(REPO)], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(REPO / "requirements.txt"),
+                "git+https://github.com/roboflow/sports.git", "psutil",
+                *(["easyocr"] if READ_NUMBERS else [])], check=True)
+if shutil.which("deno") is None and shutil.which("node") is None:
+    subprocess.run("curl -fsSL https://deno.land/install.sh | sh > /dev/null 2>&1", shell=True)
+    os.environ["PATH"] = str(Path.home() / ".deno" / "bin") + os.pathsep + os.environ["PATH"]
+
+# Config = repo config + your overrides (kept in the output for reference)
+cfg = json.loads((REPO / "matches" / "persiba_2026-27.json").read_text())
+by_id = {m["match_id"]: m for m in cfg["matches"]}
+for mid, ov in OVERRIDES.items():
+    if mid not in by_id:
+        raise SystemExit(f"Unknown match_id in OVERRIDES: {mid}")
+    ov = dict(ov)
+    if "periods" in ov:   # placeholders ("0:00", "0:00") keep whatever the config has
+        merged = dict(by_id[mid].get("periods") or {})
+        merged.update({k: v for k, v in ov["periods"].items() if v and list(v) != ["0:00", "0:00"]})
+        ov["periods"] = merged
+    by_id[mid].update({k: v for k, v in ov.items() if v is not None})
+CFG = ROOT / "config.json"
+CFG.write_text(json.dumps(cfg, indent=2))
+
+# Resume: copy runs from an attached previous output; link uploaded videos
+for prev in glob.glob("/kaggle/input/*/fa/runs/*") + glob.glob("/kaggle/input/*/*/fa/runs/*"):
+    dst = ROOT / "runs" / Path(prev).name
+    if not dst.exists():
+        shutil.copytree(prev, dst)
+        print("resumed from", prev)
+for v in glob.glob("/kaggle/input/**/*.mp4", recursive=True):
+    link = VIDEOS / Path(v).name
+    if not link.exists():
+        link.symlink_to(v)
+        print("video from dataset:", v)
+
+# YouTube cookies: accept a file OR a dataset folder in COOKIES_FILE, else auto-detect in the inputs.
+def _pick_cookie(paths):
+    files = [p for p in paths if Path(p).is_file()]
+    return (next((p for p in files if "cookie" in Path(p).name.lower()), None)
+            or next((p for p in files if p.lower().endswith(".txt")), None))
+
+COOKIES = None
+if COOKIES_FILE and Path(COOKIES_FILE).is_file():
+    COOKIES = COOKIES_FILE
+elif COOKIES_FILE and Path(COOKIES_FILE).is_dir():
+    COOKIES = _pick_cookie(sorted(glob.glob(str(Path(COOKIES_FILE) / "**" / "*"), recursive=True)))
+if not COOKIES:
+    COOKIES = _pick_cookie(sorted(glob.glob("/kaggle/input/**/*", recursive=True)))
+
+if COOKIES:
+    print("using cookies:", COOKIES)
+    head = ""
+    try:
+        head = Path(COOKIES).read_text(errors="ignore")[:200000]
+    except Exception:
+        pass
+    if "youtube.com" not in head:
+        print("  WARNING: no youtube.com entries in that file — the bot check may still block it. "
+              "Re-export cookies while logged in to youtube.com.")
+else:
+    print("no cookie file found — downloading without cookies (upload one if YouTube blocks the download)")
+
+print(subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total", "--format=csv,noheader"],
+                     capture_output=True, text=True).stdout)
+GPUS = ",".join(str(i) for i in range(max(1, len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip().splitlines()))))
+print("GPUs used:", GPUS)
+""")
+
+code("""
+# 3 · Run (smoke test + full match per match, one per GPU). Progress prints every 30 s.
+os.chdir(REPO)
+cmd = [sys.executable, "scripts/run_queue.py", "--config", str(CFG), "--matches", ",".join(MATCHES),
+       "--root", str(ROOT), "--work", str(WORK), "--video-dir", str(VIDEOS), "--gpus", GPUS, "--download", "--no-db", *(["--read-numbers"] if READ_NUMBERS else [])]
+if COOKIES:
+    cmd += ["--cookies", COOKIES]
+if MAKE_FULL_VIDEO:
+    cmd += ["--full-video"]
+proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+for line in proc.stdout:
+    print(line, end="")
+proc.wait()
+print("exit code", proc.returncode)
+""")
+
+code("""
+# 4 · Collect the deliverables (bundles + smoke stills + logs) in one folder
+OUT = Path("/kaggle/working/deliverables"); OUT.mkdir(exist_ok=True)
+for mid in MATCHES:
+    run = ROOT / "runs" / mid
+    for f in (list(run.glob("*_trackb_bundle.zip")) + list((run / "smoke").glob("smoke_preview.mp4"))
+              + list((run / "smoke").glob("still_*.jpg")) + list((run / "smoke").glob("smoke_summary.json"))):
+        dst = OUT / (f.name if f.suffix == ".zip" else f"{mid}_{f.name}")
+        shutil.copy(f, dst)
+    for vid in run.glob("*_tracked.mp4"):   # full annotated video: move (big, avoid duplicating on disk)
+        dst = OUT / vid.name
+        if not dst.exists():
+            shutil.move(str(vid), str(dst))
+    log = ROOT / "queue" / f"{mid}.log"
+    if log.exists():
+        shutil.copy(log, OUT / f"{mid}.log")
+shutil.copy(CFG, OUT / "config_used.json")
+shutil.rmtree(REPO, ignore_errors=True)   # code is on GitHub; keep the output small
+for p in sorted(OUT.iterdir()):
+    print(f"{p.name:60s} {p.stat().st_size/2**20:8.1f} MB")
+print(json.dumps(json.loads((ROOT / "queue" / "status.json").read_text()), indent=1))
+""")
+
+nb = {"nbformat": 4, "nbformat_minor": 5,
+      "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                   "language_info": {"name": "python"},
+                   "kaggle": {"accelerator": "nvidiaTeslaT4", "isInternetEnabled": True, "isGpuEnabled": True}},
+      "cells": cells}
+Path(sys.argv[1]).write_text(json.dumps(nb, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+print("wrote", sys.argv[1])

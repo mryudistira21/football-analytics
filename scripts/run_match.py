@@ -584,6 +584,34 @@ def bundle(run: Path, mid: str) -> Path:
 
 
 # ---------------------------------------------------------------- main
+def concat_video_segments(run: Path, mid: str, chunks: list[dict[str, Any]]) -> Path | None:
+    """Stitch per-chunk annotated segments into one match video with ffmpeg."""
+    seg_dir = run / "video_segments"
+    segs = [seg_dir / (chunk_name(mid, c) + ".mp4")
+            for c in sorted(chunks, key=lambda x: (x["period"], x["start"]))]
+    have = [s for s in segs if s.is_file() and s.stat().st_size > 0]
+    if not have:
+        log("  full-video: no segments found (was --full-video set during tracking?).")
+        return None
+    if len(have) != len(segs):
+        log(f"  full-video: {len(segs) - len(have)} of {len(segs)} segments missing; "
+            f"stitching the {len(have)} present.")
+    out = run / f"{mid}_tracked.mp4"
+    listfile = seg_dir / "concat.txt"
+    listfile.write_text("".join(f"file '{s.as_posix()}'\n" for s in have), encoding="utf-8")
+    base = ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(listfile)]
+    r = subprocess.run(base + ["-c", "copy", str(out)], capture_output=True, text=True)
+    if r.returncode != 0 or not out.is_file():   # stream copy can fail across segments: re-encode
+        r = subprocess.run(base + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", str(out)],
+                           capture_output=True, text=True)
+    if out.is_file():
+        log(f"  full annotated video -> {out} ({out.stat().st_size / 2**20:.0f} MB)")
+        shutil.rmtree(seg_dir, ignore_errors=True)   # drop the per-chunk segments; the match is all done
+        return out
+    log("  full-video: ffmpeg concat failed:\n" + (r.stderr or "")[-800:])
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Resumable Track B run for one match from a config file.")
     ap.add_argument("--config", type=Path, required=True)
@@ -619,6 +647,9 @@ def main() -> int:
     ap.add_argument("--no-teams", action="store_true",
                     help="skip home/away classification (faster; team = unknown everywhere)")
     ap.add_argument("--max-chunks", type=int, help="stop after this many new chunks (budget control)")
+    ap.add_argument("--full-video", action="store_true",
+                    help="render a full annotated match video (boxes + ball + possession + clock + mini-map); "
+                         "one segment per chunk, concatenated into runs/<mid>/<mid>_tracked.mp4")
     a = ap.parse_args()
 
     match, settings = load_match(a.config, a.match)
@@ -731,9 +762,14 @@ def main() -> int:
                 log(f"chunk {c['k'] + 1}/{len(chunks)} · period {c['period']} · "
                     f"{fmt_clock(c['start'])}-{fmt_clock(c['end'])} · batch {batch or 'auto'} · {resources()}")
                 t0 = time.time()
+                chunk_extra = list(no_teams)
+                if a.full_video:
+                    seg = run / "video_segments" / (name + ".mp4")
+                    seg.parent.mkdir(parents=True, exist_ok=True)
+                    chunk_extra += ["--annotated-output", str(seg), "--annotated-full"]
                 code, tail = run_logged(
                     tracker_cmd(video, models, cache, mid, c, settings, local_csv, team_state, batch, home_dir,
-                                no_teams, read_numbers=bool(settings.get("read_numbers"))),
+                                chunk_extra, read_numbers=bool(settings.get("read_numbers"))),
                     run / "logs" / (name + ".log"), env, lim["max_ram_gb"])
                 if code == 0:
                     break
@@ -777,6 +813,10 @@ def main() -> int:
     log("Combining chunks ...")
     meta = combine(run, mid, chunks, bool(match.get("swap_teams")), combined, periods, dirs)
     log(f"  {meta['rows']:,} rows -> {combined}")
+
+    if a.full_video:
+        log("Stitching the full annotated video ...")
+        concat_video_segments(run, mid, chunks)
 
     log("Checking attack direction and goalkeeper teams ...")
     res = subprocess.run([sys.executable, str(DIRECTION), "--input", str(combined), "--config", str(a.config),
