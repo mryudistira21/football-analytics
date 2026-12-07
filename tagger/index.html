@@ -1392,7 +1392,7 @@ function renderReview(){
     </div>
     <p class="note" style="margin-top:6px">Numbers you type are remembered per Track B track, so the next candidates from the same track come pre-filled. Wrong team? Change it — the position flips with it.</p></div>`;
   const start=Math.max(0,RV.i-3),rows=l.slice(start,start+25).map((x,j)=>{const k=start+j;const tt=x.side==="away"?1:0;
-    return`<tr data-rvgo="${k}" style="cursor:pointer;${k===RV.i?"outline:2px solid var(--accent)":""}"><td class="mono">${fmt(rvClock(x.t))}</td><td>${PERIODS[x.period]?.replace(" half","")||x.period}</td><td><span class="swatch" style="background:${teamColor(tt)}"></span> ${esc(teamName(tt))}</td><td>${TYPES[x.type]}</td><td>${esc(x.out||"")}${rvKids().has(x.id)?" + int.":""}</td><td>${esc(x.conf)}${x.pr===3?" · low":""}</td><td><span class="chip">${RV_ST[x.st]}</span></td></tr>`}).join("");
+    return`<tr data-rvgo="${k}" style="cursor:pointer;${k===RV.i?"outline:2px solid var(--accent)":""}"><td class="mono">${fmt(rvClock(x.t))}</td><td>${PERIODS[x.period]?.replace(" half","")||x.period}</td><td><span class="swatch" style="background:${teamColor(tt)}"></span> ${esc(teamName(tt))}</td><td>${TYPES[x.type]}</td><td>${esc(x.out||"")}${rvKids().has(x.id)?" + int.":""}</td><td>${esc(x.conf)}${x.pr===3?" · low":""}</td><td><span class="chip">${RV_ST[x.st]}</span>${x.st==="p"?` <button class="btn small" data-rvok="${k}" title="Confirm this event as Track B proposed (one click)">✓</button>`:""}</td></tr>`}).join("");
   const table=`<div class="tablewrap"><table class="grid"><thead><tr><th>Clock</th><th>Half</th><th>Team</th><th>Event</th><th>Out</th><th>Track B</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   return imp+prog+filt+card+table;
 }
@@ -1424,6 +1424,21 @@ function rvAccept(cIn,vals){
     else rvDrop(kid);
   }
   return true;
+}
+function rvQuickVals(c){   // pre-filled values a card would show, for one-click confirm from the table
+  const team=c.side==="away"?1:0,tm=rvTmap();
+  const mp=tm[c.tr],mr=c.to?tm[c.to]:null;
+  const p=(mp&&mp.team===team)?mp.p:(c.tp||"");
+  const rcv=(mr&&mr.team===team)?mr.p:(c.tpto||"");
+  const out=c.out||OUTS[c.type][0];
+  const kid=rvKids().get(c.id),kt=kid?(kid.side==="away"?1:0):null,km=kid?tm[kid.tr]:null;
+  const lp=kid?((km&&km.team===kt)?km.p:(kid.tp||"")):undefined;
+  return{team,type:c.type,out,p,rcv,lp};
+}
+function rvQuick(idx){
+  const l=rvList(),c=l[idx];if(!c||c.st!=="p")return;
+  if(rvAccept(c,rvQuickVals(c))){toast("Confirmed");renderAll()}
+  // a false return means rvAccept already explained why (e.g. a pass with no end point from Track B)
 }
 function rvDrop(c){
   if(c.ev){const i=S.events.findIndex(e=>e.id===c.ev);if(i>=0){const [e]=S.events.splice(i,1);S.events.forEach(s=>{if(s.ast===e.id){s.ast=null;markDirty(s.c)}});markDirty(e.c)}c.ev=null}
@@ -1457,6 +1472,7 @@ function bindReview(){
   on("#rvMiss",()=>{const c=rvCur();if(c&&videoLoaded){Reel.active=false;video.currentTime=c.t;video.pause();setSrc("video");$("#tagPitch").scrollIntoView({block:"center",behavior:"smooth"});toast("Video is here — tag the missed event on the pitch")}});
   ["#rvP","#rvR","#rvL"].forEach(s=>{const el=$(s);if(el)el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(rvAccept())rvAdvance()}})});
   document.querySelectorAll("[data-rvgo]").forEach(tr=>tr.onclick=()=>{RV.i=+tr.dataset.rvgo;renderTab()});
+  document.querySelectorAll("[data-rvok]").forEach(b=>b.onclick=e=>{e.stopPropagation();rvQuick(+b.dataset.rvok)});
 }
 function rvKey(e){   // shortcuts while the Review tab is open and no tag is in progress
   if(S.tab!=="review"||S.tag.stage!=="start"||!S.cand.length)return false;
