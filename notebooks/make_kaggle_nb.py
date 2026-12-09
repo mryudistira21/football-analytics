@@ -22,8 +22,10 @@ Two matches run at the same time (one per T4). A run may last up to 12 hours; a 
 
 **Resume after a failed run:** *Add Input* → *Notebook Output* → pick the previous version of this notebook, then commit again; finished chunks are copied in and skipped.
 
-## If YouTube refuses the download ("Sign in to confirm you're not a bot")
-Kaggle's datacenter IPs get bot-checked by YouTube at random. Two ways past it:
+## Downloads: you usually do NOT need cookies
+The downloader tries mobile/TV YouTube clients first, which normally pass Kaggle's
+datacenter bot check **without any cookies**. Just run. Only if a download still fails
+with "Sign in to confirm you're not a bot" do you need one of these:
 
 * **Cookies (lightweight).** In a browser where you're logged in to YouTube, export your
   cookies as a **Netscape `cookies.txt`** (e.g. the "Get cookies.txt LOCALLY" extension).

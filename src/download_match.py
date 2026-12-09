@@ -138,6 +138,12 @@ def main() -> int:
         print("Note: no JavaScript runtime found, so some YouTube formats may be missing.\n"
               "      Fix once with:  winget install DenoLand.Deno   (then open a new window)\n")
     base_opts = {"js_runtimes": runtimes} if runtimes else {}
+    # Cookie-free first: try YouTube player clients that usually pass the datacenter
+    # bot check without sign-in (mobile / tv apps). yt-dlp tries them in order and uses
+    # the first that returns formats, so no cookies are needed in the common case.
+    # Override with YT_PLAYER_CLIENTS="ios,tv" etc. if YouTube shifts again.
+    clients = [c.strip() for c in os.environ.get("YT_PLAYER_CLIENTS", "ios,android,mweb,tv,web").split(",") if c.strip()]
+    base_opts["extractor_args"] = {"youtube": {"player_client": clients}}
     if a.cookies:
         ck = a.cookies
         if ck.is_dir():   # a Kaggle dataset folder was passed: find the cookie file inside it
