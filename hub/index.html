@@ -111,6 +111,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
     <button role="tab" data-tab="players" aria-selected="false">Players</button>
     <button role="tab" data-tab="scorers" aria-selected="false">Scorers</button>
     <button role="tab" data-tab="status" aria-selected="false">Status</button>
+    <button role="tab" data-tab="scouting" aria-selected="false">Scouting</button>
     <button role="tab" data-tab="analysis" aria-selected="false">My analysis</button>
   </nav>
   <main id="body"><div class="empty">Loading league data…</div></main>
@@ -163,7 +164,7 @@ function render(){
   if(!DATA){return}
   if(view.club){b.innerHTML=renderClub(view.club);wire();return}
   if(view.analysis){b.innerHTML=renderAnalysisDetail(view.analysis);wire();return}
-  b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,scorers:renderScorers,status:renderStatus,analysis:renderAnalysisTab}[view.tab]||renderStandings)();
+  b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,scorers:renderScorers,status:renderStatus,scouting:renderScouting,analysis:renderAnalysisTab}[view.tab]||renderStandings)();
   wire();
 }
 function wire(){
@@ -352,6 +353,29 @@ function renderScorers(){
 }
 
 /* ---------- analysis (import Tagger CSV) ---------- */
+function renderScouting(){
+  const S=DATA.scouting;if(!S)return`<div class="empty">No scouting data yet.</div>`;
+  const H=S.home,A=S.away,bl="#1d5fc4",rd="#d7263d";
+  const p=v=>v==null?"—":Math.round(v*100)+"%",m1=v=>v==null?"—":(+v).toFixed(0)+" m";
+  const bar=(label,hv,av,f)=>{const t=(hv+av)||1,hp=100*hv/t;return`<div style="margin:12px 0">
+    <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span style="color:${bl}">${f(hv)}</span><span class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.04em">${esc(label)}</span><span style="color:${rd}">${f(av)}</span></div>
+    <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;background:rgba(127,127,127,.2);margin-top:4px"><span style="width:${hp}%;background:${bl}"></span><span style="width:${100-hp}%;background:${rd}"></span></div></div>`};
+  const chips=rs=>rs.map(x=>{const c={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[x.res]||"#2a2f37";return`<span style="display:inline-flex;width:20px;height:20px;border-radius:4px;background:${c};color:#fff;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-right:4px">${x.res||"·"}</span>`}).join("");
+  const form=rs=>rs.map(x=>`<tr><td class="muted" style="font-size:11px">${esc(x.round)}</td><td>${esc(x.ha)} · ${esc(x.opp)}</td><td class="n" style="font-weight:700">${x.gf==null?"–":x.gf+"–"+x.ga}</td><td class="n">${x.poss?p(x.poss):"–"}</td></tr>`).join("");
+  const col=(T,c)=>`<div class="card"><div style="font-weight:800;font-size:15px;color:${c};margin-bottom:6px">${esc(T.name)}</div>
+    <div style="font-size:20px;font-weight:800">${T.agg.w}–${T.agg.d}–${T.agg.l} <span class="muted" style="font-size:11px">W-D-L</span></div>
+    <div style="margin:8px 0">${chips(T.rows)}</div>
+    <div class="tablewrap"><table class="tb"><tbody>${form(T.rows)}</tbody></table></div>
+    <div class="muted" style="font-size:11px;margin-top:6px">Rata-rata ${p(T.agg.poss)} bola · ${T.agg.gf}–${T.agg.ga} gol (${T.agg.nknown} skor diketahui)</div></div>`;
+  return`<h2 style="margin:0 0 2px">${esc(S.title)}</h2><div class="muted" style="margin-bottom:10px">${esc(S.when)}</div>
+    <div class="card" style="margin-bottom:12px">${esc(S.verdict)}</div>
+    <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
+      ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>
+    <div class="heat2" style="margin-top:12px">${col(H,bl)}${col(A,rd)}</div>
+    <h3 style="font-size:16px;text-transform:uppercase;margin:16px 0 6px">Kunci laga</h3>
+    <div class="card"><ul style="margin:0;padding-left:18px">${S.keys.map(k=>`<li style="margin-bottom:8px">${esc(k)}</li>`).join("")}</ul></div>
+    <p class="note" style="margin-top:10px">${esc(S.caveat)}<br>Sumber: ${esc(S.source)}</p>`;
+}
 function renderAnalysisTab(){
   return `<div class="toolbar"><label class="btn primary">Import match file<input type="file" id="csvIn" accept=".csv,.json,text/csv,application/json" multiple hidden></label>
     <span class="note">Tagger CSV (Download CSV) for shots and xG, and/or the Track B <code>*_team_report.json</code> for team shape per half. Same match → one entry.</span></div>
