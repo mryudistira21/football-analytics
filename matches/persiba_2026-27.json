@@ -900,7 +900,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    3,
+    1
+   ]
   },
   {
    "match_id": "donggala_persikutim_r4",
@@ -1089,7 +1093,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    1,
+    3
+   ]
   },
   {
    "match_id": "persika_psf_r5",
@@ -1110,7 +1118,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    0,
+    0
+   ]
   },
   {
    "match_id": "gresik_persipa_r5",
@@ -1341,7 +1353,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    2,
+    1
+   ]
   },
   {
    "match_id": "psf_gresik_r6",
