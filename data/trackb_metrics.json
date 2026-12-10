@@ -1,0 +1,934 @@
+{
+ "matches": [
+  {
+   "match_id": "gresik_persika_20261117",
+   "round": "Pekan 2",
+   "home": "Gresik United FC",
+   "away": "Persika Karanganyar",
+   "score": [
+    1,
+    1
+   ],
+   "dir_conf": "conflict",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.532,
+    "block": 70.2,
+    "defline": 56.1,
+    "width": 24.3,
+    "length": 23.5,
+    "press": 0.054,
+    "cp_regain": 0.234,
+    "cp_losses": 64
+   },
+   "away_1": {
+    "poss": 0.468,
+    "block": 24.2,
+    "defline": 15.3,
+    "width": 26.7,
+    "length": 17.8,
+    "press": 0.033,
+    "cp_regain": 0.156,
+    "cp_losses": 64
+   },
+   "terr_1": {
+    "def_third": 0.096,
+    "middle": 0.174,
+    "att_third": 0.73
+   },
+   "home_2": {
+    "poss": 0.453,
+    "block": 21.4,
+    "defline": 14.7,
+    "width": 25.4,
+    "length": 16.2,
+    "press": 0.041,
+    "cp_regain": 0.266,
+    "cp_losses": 79
+   },
+   "away_2": {
+    "poss": 0.547,
+    "block": 34.1,
+    "defline": 25.3,
+    "width": 32.6,
+    "length": 20.0,
+    "press": 0.072,
+    "cp_regain": 0.325,
+    "cp_losses": 80
+   },
+   "terr_2": {
+    "def_third": 0.542,
+    "middle": 0.159,
+    "att_third": 0.299
+   },
+   "home_all": {
+    "poss": 0.489,
+    "block": 23.2,
+    "defline": 15.4,
+    "width": 25.4,
+    "length": 17.5,
+    "press": 0.049,
+    "cp_regain": 0.252,
+    "cp_losses": 143
+   },
+   "away_all": {
+    "poss": 0.511,
+    "block": 26.3,
+    "defline": 17.8,
+    "width": 28.6,
+    "length": 18.8,
+    "press": 0.064,
+    "cp_regain": 0.25,
+    "cp_losses": 144
+   },
+   "terr_all": {
+    "def_third": 0.321,
+    "middle": 0.166,
+    "att_third": 0.513
+   },
+   "phys": {
+    "home": {
+     "distance_km": 28.02,
+     "hi_distance_km": 4.52,
+     "sprint_distance_km": 1.88,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 10152,
+     "touches": 776
+    },
+    "away": {
+     "distance_km": 34.23,
+     "hi_distance_km": 5.28,
+     "sprint_distance_km": 2.23,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 12421,
+     "touches": 660
+    }
+   }
+  },
+  {
+   "match_id": "persiba_gresik_20261113",
+   "round": "Pekan 1",
+   "home": "PERSIBA Bantul",
+   "away": "Gresik United FC",
+   "score": [
+    0,
+    0
+   ],
+   "dir_conf": "high",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.594,
+    "block": 27.8,
+    "defline": 17.9,
+    "width": 25.9,
+    "length": 23.4,
+    "press": 0.054,
+    "cp_regain": 0.225,
+    "cp_losses": 40
+   },
+   "away_1": {
+    "poss": 0.406,
+    "block": 22.0,
+    "defline": 11.0,
+    "width": 30.0,
+    "length": 24.0,
+    "press": 0.034,
+    "cp_regain": 0.122,
+    "cp_losses": 41
+   },
+   "terr_1": {
+    "def_third": 0.169,
+    "middle": 0.232,
+    "att_third": 0.599
+   },
+   "home_2": {
+    "poss": 0.53,
+    "block": 25.0,
+    "defline": 17.4,
+    "width": 28.4,
+    "length": 20.6,
+    "press": 0.079,
+    "cp_regain": 0.16,
+    "cp_losses": 50
+   },
+   "away_2": {
+    "poss": 0.47,
+    "block": 41.8,
+    "defline": 29.2,
+    "width": 25.4,
+    "length": 20.0,
+    "press": 0.064,
+    "cp_regain": 0.224,
+    "cp_losses": 49
+   },
+   "terr_2": {
+    "def_third": 0.503,
+    "middle": 0.257,
+    "att_third": 0.24
+   },
+   "home_all": {
+    "poss": 0.564,
+    "block": 25.4,
+    "defline": 17.4,
+    "width": 27.3,
+    "length": 22.1,
+    "press": 0.06,
+    "cp_regain": 0.189,
+    "cp_losses": 90
+   },
+   "away_all": {
+    "poss": 0.436,
+    "block": 23.7,
+    "defline": 13.3,
+    "width": 29.0,
+    "length": 22.7,
+    "press": 0.057,
+    "cp_regain": 0.178,
+    "cp_losses": 90
+   },
+   "terr_all": {
+    "def_third": 0.329,
+    "middle": 0.244,
+    "att_third": 0.427
+   },
+   "phys": {
+    "home": {
+     "distance_km": 17.27,
+     "hi_distance_km": 3.7,
+     "sprint_distance_km": 1.79,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 5648,
+     "touches": 319
+    },
+    "away": {
+     "distance_km": 18.38,
+     "hi_distance_km": 4.13,
+     "sprint_distance_km": 1.97,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 5831,
+     "touches": 286
+    }
+   }
+  },
+  {
+   "match_id": "persiba_persinga_20261126",
+   "round": "Pekan 4",
+   "home": "PERSIBA Bantul",
+   "away": "Persinga Ngawi",
+   "score": [
+    0,
+    1
+   ],
+   "dir_conf": "medium",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.674,
+    "block": 80.7,
+    "defline": 70.1,
+    "width": 22.4,
+    "length": 22.3,
+    "press": 0.064,
+    "cp_regain": 0.274,
+    "cp_losses": 62
+   },
+   "away_1": {
+    "poss": 0.326,
+    "block": 27.9,
+    "defline": 15.0,
+    "width": 26.6,
+    "length": 18.0,
+    "press": 0.072,
+    "cp_regain": 0.145,
+    "cp_losses": 62
+   },
+   "terr_1": {
+    "def_third": 0.138,
+    "middle": 0.342,
+    "att_third": 0.521
+   },
+   "home_2": {
+    "poss": 0.486,
+    "block": 25.7,
+    "defline": 13.6,
+    "width": 23.8,
+    "length": 25.6,
+    "press": 0.08,
+    "cp_regain": 0.14,
+    "cp_losses": 50
+   },
+   "away_2": {
+    "poss": 0.514,
+    "block": 82.5,
+    "defline": 72.4,
+    "width": 38.0,
+    "length": 30.1,
+    "press": 0.038,
+    "cp_regain": 0.204,
+    "cp_losses": 49
+   },
+   "terr_2": {
+    "def_third": 0.726,
+    "middle": 0.209,
+    "att_third": 0.065
+   },
+   "home_all": {
+    "poss": 0.593,
+    "block": 42.4,
+    "defline": 24.4,
+    "width": 22.7,
+    "length": 23.8,
+    "press": 0.067,
+    "cp_regain": 0.214,
+    "cp_losses": 112
+   },
+   "away_all": {
+    "poss": 0.407,
+    "block": 29.9,
+    "defline": 20.6,
+    "width": 28.2,
+    "length": 23.4,
+    "press": 0.046,
+    "cp_regain": 0.171,
+    "cp_losses": 111
+   },
+   "terr_all": {
+    "def_third": 0.448,
+    "middle": 0.272,
+    "att_third": 0.28
+   },
+   "phys": {
+    "home": {
+     "distance_km": 39.9,
+     "hi_distance_km": 7.42,
+     "sprint_distance_km": 3.44,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 14953,
+     "touches": 482
+    },
+    "away": {
+     "distance_km": 28.7,
+     "hi_distance_km": 5.42,
+     "sprint_distance_km": 2.36,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 10330,
+     "touches": 361
+    }
+   }
+  },
+  {
+   "match_id": "persiba_psf_r7",
+   "round": "Pekan 7",
+   "home": "Persiba Bantul",
+   "away": "Putra Sang Fajar FC",
+   "score": null,
+   "dir_conf": "high",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.608,
+    "block": 84.2,
+    "defline": 74.7,
+    "width": 26.5,
+    "length": 21.1,
+    "press": 0.041,
+    "cp_regain": 0.229,
+    "cp_losses": 35
+   },
+   "away_1": {
+    "poss": 0.392,
+    "block": 24.7,
+    "defline": 13.6,
+    "width": 25.8,
+    "length": 20.5,
+    "press": 0.0,
+    "cp_regain": 0.083,
+    "cp_losses": 36
+   },
+   "terr_1": {
+    "def_third": 0.075,
+    "middle": 0.313,
+    "att_third": 0.613
+   },
+   "home_2": {
+    "poss": 0.419,
+    "block": 36.1,
+    "defline": 26.1,
+    "width": 18.2,
+    "length": 18.7,
+    "press": 0.005,
+    "cp_regain": 0.212,
+    "cp_losses": 33
+   },
+   "away_2": {
+    "poss": 0.581,
+    "block": 74.0,
+    "defline": 66.0,
+    "width": 19.4,
+    "length": 19.9,
+    "press": 0.084,
+    "cp_regain": 0.312,
+    "cp_losses": 32
+   },
+   "terr_2": {
+    "def_third": 0.471,
+    "middle": 0.388,
+    "att_third": 0.141
+   },
+   "home_all": {
+    "poss": 0.525,
+    "block": 72.7,
+    "defline": 55.7,
+    "width": 23.5,
+    "length": 20.3,
+    "press": 0.036,
+    "cp_regain": 0.221,
+    "cp_losses": 68
+   },
+   "away_all": {
+    "poss": 0.475,
+    "block": 26.1,
+    "defline": 15.2,
+    "width": 25.3,
+    "length": 20.4,
+    "press": 0.064,
+    "cp_regain": 0.191,
+    "cp_losses": 68
+   },
+   "terr_all": {
+    "def_third": 0.278,
+    "middle": 0.351,
+    "att_third": 0.371
+   },
+   "phys": {
+    "home": {
+     "distance_km": 23.83,
+     "hi_distance_km": 3.67,
+     "sprint_distance_km": 1.61,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 8717,
+     "touches": 198
+    },
+    "away": {
+     "distance_km": 24.56,
+     "hi_distance_km": 3.76,
+     "sprint_distance_km": 1.69,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 8969,
+     "touches": 169
+    }
+   }
+  },
+  {
+   "match_id": "persibangga_persika_r6",
+   "round": "Pekan 6",
+   "home": "Persibangga Purbalingga",
+   "away": "Persika Karanganyar",
+   "score": null,
+   "dir_conf": "high",
+   "dir_used": "L",
+   "home_1": {
+    "poss": 0.406,
+    "block": 32.2,
+    "defline": 19.9,
+    "width": 26.2,
+    "length": 25.2,
+    "press": 0.04,
+    "cp_regain": 0.078,
+    "cp_losses": 51
+   },
+   "away_1": {
+    "poss": 0.594,
+    "block": 55.8,
+    "defline": 41.3,
+    "width": 32.8,
+    "length": 28.2,
+    "press": 0.046,
+    "cp_regain": 0.16,
+    "cp_losses": 50
+   },
+   "terr_1": {
+    "def_third": 0.665,
+    "middle": 0.248,
+    "att_third": 0.087
+   },
+   "home_2": {
+    "poss": 0.332,
+    "block": 80.7,
+    "defline": 71.4,
+    "width": 25.7,
+    "length": 22.9,
+    "press": 0.037,
+    "cp_regain": 0.111,
+    "cp_losses": 27
+   },
+   "away_2": {
+    "poss": 0.668,
+    "block": 43.4,
+    "defline": 27.2,
+    "width": 22.3,
+    "length": 27.8,
+    "press": 0.0,
+    "cp_regain": 0.185,
+    "cp_losses": 27
+   },
+   "terr_2": {
+    "def_third": 0.113,
+    "middle": 0.312,
+    "att_third": 0.576
+   },
+   "home_all": {
+    "poss": 0.38,
+    "block": 50.0,
+    "defline": 32.7,
+    "width": 25.9,
+    "length": 23.9,
+    "press": 0.038,
+    "cp_regain": 0.09,
+    "cp_losses": 78
+   },
+   "away_all": {
+    "poss": 0.62,
+    "block": 54.4,
+    "defline": 37.3,
+    "width": 31.2,
+    "length": 28.1,
+    "press": 0.043,
+    "cp_regain": 0.169,
+    "cp_losses": 77
+   },
+   "terr_all": {
+    "def_third": 0.479,
+    "middle": 0.269,
+    "att_third": 0.251
+   },
+   "phys": {
+    "home": {
+     "distance_km": 19.95,
+     "hi_distance_km": 4.42,
+     "sprint_distance_km": 2.25,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 6175,
+     "touches": 253
+    },
+    "away": {
+     "distance_km": 18.35,
+     "hi_distance_km": 3.75,
+     "sprint_distance_km": 1.93,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 5697,
+     "touches": 339
+    }
+   }
+  },
+  {
+   "match_id": "persibo_persiba_r6",
+   "round": "Pekan 6",
+   "home": "Persibo Bojonegoro",
+   "away": "Persiba Bantul",
+   "score": null,
+   "dir_conf": "high",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.295,
+    "block": 78.2,
+    "defline": 69.3,
+    "width": 26.5,
+    "length": 24.1,
+    "press": 0.039,
+    "cp_regain": 0.178,
+    "cp_losses": 45
+   },
+   "away_1": {
+    "poss": 0.705,
+    "block": 30.0,
+    "defline": 20.5,
+    "width": 19.7,
+    "length": 11.9,
+    "press": 0.0,
+    "cp_regain": 0.227,
+    "cp_losses": 44
+   },
+   "terr_1": {
+    "def_third": 0.031,
+    "middle": 0.291,
+    "att_third": 0.678
+   },
+   "home_2": {
+    "poss": 0.524,
+    "block": 27.8,
+    "defline": 22.6,
+    "width": 20.4,
+    "length": 15.0,
+    "press": 0.036,
+    "cp_regain": 0.167,
+    "cp_losses": 48
+   },
+   "away_2": {
+    "poss": 0.476,
+    "block": 71.7,
+    "defline": 58.0,
+    "width": 18.5,
+    "length": 21.5,
+    "press": 0.068,
+    "cp_regain": 0.224,
+    "cp_losses": 49
+   },
+   "terr_2": {
+    "def_third": 0.764,
+    "middle": 0.212,
+    "att_third": 0.025
+   },
+   "home_all": {
+    "poss": 0.395,
+    "block": 29.3,
+    "defline": 23.7,
+    "width": 21.4,
+    "length": 15.9,
+    "press": 0.039,
+    "cp_regain": 0.172,
+    "cp_losses": 93
+   },
+   "away_all": {
+    "poss": 0.605,
+    "block": 70.9,
+    "defline": 57.1,
+    "width": 18.7,
+    "length": 18.6,
+    "press": 0.068,
+    "cp_regain": 0.226,
+    "cp_losses": 93
+   },
+   "terr_all": {
+    "def_third": 0.386,
+    "middle": 0.253,
+    "att_third": 0.362
+   },
+   "phys": {
+    "home": {
+     "distance_km": 28.82,
+     "hi_distance_km": 4.75,
+     "sprint_distance_km": 2.19,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 10429,
+     "touches": 357
+    },
+    "away": {
+     "distance_km": 23.83,
+     "hi_distance_km": 4.01,
+     "sprint_distance_km": 1.88,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 8323,
+     "touches": 469
+    }
+   }
+  },
+  {
+   "match_id": "persika_persipa_r4",
+   "round": "Pekan 4",
+   "home": "Persika Karanganyar",
+   "away": "Persipa",
+   "score": null,
+   "dir_conf": "medium",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.447,
+    "block": 66.2,
+    "defline": 51.6,
+    "width": 19.4,
+    "length": 35.7,
+    "press": 0.023,
+    "cp_regain": 0.171,
+    "cp_losses": 41
+   },
+   "away_1": {
+    "poss": 0.553,
+    "block": 28.0,
+    "defline": 17.8,
+    "width": 18.6,
+    "length": 29.0,
+    "press": 0.048,
+    "cp_regain": 0.146,
+    "cp_losses": 41
+   },
+   "terr_1": {
+    "def_third": 0.271,
+    "middle": 0.303,
+    "att_third": 0.427
+   },
+   "home_2": {
+    "poss": 0.465,
+    "block": 84.3,
+    "defline": 76.7,
+    "width": 30.5,
+    "length": 14.0,
+    "press": 0.032,
+    "cp_regain": 0.1,
+    "cp_losses": 30
+   },
+   "away_2": {
+    "poss": 0.535,
+    "block": 31.6,
+    "defline": 20.9,
+    "width": 26.3,
+    "length": 19.4,
+    "press": 0.053,
+    "cp_regain": 0.1,
+    "cp_losses": 30
+   },
+   "terr_2": {
+    "def_third": 0.459,
+    "middle": 0.314,
+    "att_third": 0.226
+   },
+   "home_all": {
+    "poss": 0.455,
+    "block": 66.2,
+    "defline": 51.8,
+    "width": 19.4,
+    "length": 35.3,
+    "press": 0.025,
+    "cp_regain": 0.141,
+    "cp_losses": 71
+   },
+   "away_all": {
+    "poss": 0.545,
+    "block": 31.0,
+    "defline": 20.5,
+    "width": 25.8,
+    "length": 20.2,
+    "press": 0.051,
+    "cp_regain": 0.127,
+    "cp_losses": 71
+   },
+   "terr_all": {
+    "def_third": 0.359,
+    "middle": 0.308,
+    "att_third": 0.332
+   },
+   "phys": {
+    "home": {
+     "distance_km": 19.39,
+     "hi_distance_km": 2.94,
+     "sprint_distance_km": 1.32,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 7964,
+     "touches": 263
+    },
+    "away": {
+     "distance_km": 21.67,
+     "hi_distance_km": 3.2,
+     "sprint_distance_km": 1.33,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 8917,
+     "touches": 256
+    }
+   }
+  },
+  {
+   "match_id": "persika_psf_r5",
+   "round": "Pekan 5",
+   "home": "Persika Karanganyar",
+   "away": "Putra Sang Fajar FC",
+   "score": null,
+   "dir_conf": "medium",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.503,
+    "block": 24.9,
+    "defline": 18.9,
+    "width": 20.0,
+    "length": 15.2,
+    "press": 0.039,
+    "cp_regain": 0.107,
+    "cp_losses": 28
+   },
+   "away_1": {
+    "poss": 0.497,
+    "block": 33.5,
+    "defline": 22.2,
+    "width": 22.8,
+    "length": 20.1,
+    "press": 0.022,
+    "cp_regain": 0.207,
+    "cp_losses": 29
+   },
+   "terr_1": {
+    "def_third": 0.156,
+    "middle": 0.348,
+    "att_third": 0.497
+   },
+   "home_2": {
+    "poss": 0.563,
+    "block": 49.5,
+    "defline": 33.4,
+    "width": 15.5,
+    "length": 24.0,
+    "press": 0.028,
+    "cp_regain": 0.175,
+    "cp_losses": 40
+   },
+   "away_2": {
+    "poss": 0.437,
+    "block": 23.4,
+    "defline": 15.5,
+    "width": 25.6,
+    "length": 16.3,
+    "press": 0.073,
+    "cp_regain": 0.128,
+    "cp_losses": 39
+   },
+   "terr_2": {
+    "def_third": 0.36,
+    "middle": 0.351,
+    "att_third": 0.289
+   },
+   "home_all": {
+    "poss": 0.537,
+    "block": 32.1,
+    "defline": 23.2,
+    "width": 18.2,
+    "length": 16.0,
+    "press": 0.035,
+    "cp_regain": 0.147,
+    "cp_losses": 68
+   },
+   "away_all": {
+    "poss": 0.463,
+    "block": 32.2,
+    "defline": 21.2,
+    "width": 23.5,
+    "length": 19.5,
+    "press": 0.058,
+    "cp_regain": 0.162,
+    "cp_losses": 68
+   },
+   "terr_all": {
+    "def_third": 0.263,
+    "middle": 0.35,
+    "att_third": 0.388
+   },
+   "phys": {
+    "home": {
+     "distance_km": 25.58,
+     "hi_distance_km": 3.46,
+     "sprint_distance_km": 1.41,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 10111,
+     "touches": 317
+    },
+    "away": {
+     "distance_km": 21.58,
+     "hi_distance_km": 2.69,
+     "sprint_distance_km": 1.17,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 9209,
+     "touches": 262
+    }
+   }
+  },
+  {
+   "match_id": "persipa_persiba_20261117",
+   "round": "Pekan 2",
+   "home": "Persipa Pati",
+   "away": "PERSIBA Bantul",
+   "score": [
+    2,
+    2
+   ],
+   "dir_conf": "none",
+   "dir_used": "R",
+   "home_1": {
+    "poss": 0.543,
+    "block": 55.0,
+    "defline": 43.6,
+    "width": 4.0,
+    "length": 28.6,
+    "press": 0.022,
+    "cp_regain": 0.233,
+    "cp_losses": 30
+   },
+   "away_1": {
+    "poss": 0.457,
+    "block": 46.7,
+    "defline": 29.1,
+    "width": 28.9,
+    "length": 31.0,
+    "press": 0.041,
+    "cp_regain": 0.2,
+    "cp_losses": 30
+   },
+   "terr_1": {
+    "def_third": 0.147,
+    "middle": 0.292,
+    "att_third": 0.561
+   },
+   "home_2": {
+    "poss": 0.467,
+    "block": 64.5,
+    "defline": 56.3,
+    "width": 5.8,
+    "length": 9.5,
+    "press": 0.006,
+    "cp_regain": 0.04,
+    "cp_losses": 25
+   },
+   "away_2": {
+    "poss": 0.533,
+    "block": 61.3,
+    "defline": 54.5,
+    "width": 16.0,
+    "length": 21.0,
+    "press": 0.025,
+    "cp_regain": 0.04,
+    "cp_losses": 25
+   },
+   "terr_2": {
+    "def_third": 0.438,
+    "middle": 0.302,
+    "att_third": 0.26
+   },
+   "home_all": {
+    "poss": 0.507,
+    "block": 61.9,
+    "defline": 53.9,
+    "width": 4.9,
+    "length": 9.6,
+    "press": 0.016,
+    "cp_regain": 0.145,
+    "cp_losses": 55
+   },
+   "away_all": {
+    "poss": 0.493,
+    "block": 47.4,
+    "defline": 29.2,
+    "width": 28.3,
+    "length": 30.7,
+    "press": 0.03,
+    "cp_regain": 0.127,
+    "cp_losses": 55
+   },
+   "terr_all": {
+    "def_third": 0.293,
+    "middle": 0.297,
+    "att_third": 0.41
+   },
+   "phys": {
+    "home": {
+     "distance_km": 12.66,
+     "hi_distance_km": 2.21,
+     "sprint_distance_km": 1.02,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 5089,
+     "touches": 137
+    },
+    "away": {
+     "distance_km": 12.9,
+     "hi_distance_km": 2.13,
+     "sprint_distance_km": 1.06,
+     "top_speed_kmh": 32.4,
+     "tracked_player_seconds": 5597,
+     "touches": 123
+    }
+   }
+  }
+ ]
+}
