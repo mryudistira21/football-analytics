@@ -4983,7 +4983,7 @@
  "scouting": {
   "title": "Pekan 8 · Persika vs Persiba",
   "when": "Jumat 12 Desember · Stadion Manahan, Solo · Persika kandang",
-  "verdict": "Dua tim penguasa bola yang sama-sama tumpul. Bedanya di leg 1: Persika lebih efisien, menang 0–1 di Sultan Agung.",
+  "verdict": "Dua tim penguasa bola yang sama-sama fluktuatif. Persiba sempat mandul di kandang lalu pesta 5–2 lawan PSF; Persika efisien tapi tak lagi tak terkalahkan (kalah 2–3 di Persibangga). Di leg 1 Persika menang 0–1 di Sultan Agung.",
   "home": {
    "name": "Persika",
    "short": "PKA",
@@ -5002,9 +5002,9 @@
     {
      "opp": "Persibangga",
      "ha": "A",
-     "gf": null,
-     "ga": null,
-     "res": null,
+     "gf": 2,
+     "ga": 3,
+     "res": "L",
      "round": "Pekan 6",
      "poss": 0.62,
      "block": 54.4,
@@ -5013,9 +5013,9 @@
     {
      "opp": "Persibo",
      "ha": "A",
-     "gf": null,
-     "ga": null,
-     "res": null,
+     "gf": 1,
+     "ga": 0,
+     "res": "W",
      "round": "Pekan 7",
      "poss": 0.503,
      "block": 31.4,
@@ -5048,13 +5048,13 @@
     "poss": 0.5252,
     "cp": 0.179,
     "block": 42.08,
-    "w": 1,
+    "w": 2,
     "d": 2,
-    "l": 0,
-    "gf": 4,
-    "ga": 2,
+    "l": 1,
+    "gf": 7,
+    "ga": 5,
     "n": 5,
-    "nknown": 3
+    "nknown": 5
    }
   },
   "away": {
@@ -5086,9 +5086,9 @@
     {
      "opp": "PSF",
      "ha": "H",
-     "gf": null,
-     "ga": null,
-     "res": null,
+     "gf": 5,
+     "ga": 2,
+     "res": "W",
      "round": "Pekan 7",
      "poss": 0.525,
      "block": 72.7,
@@ -5132,17 +5132,17 @@
     "poss": 0.5488333333333334,
     "cp": 0.1745,
     "block": 47.35,
-    "w": 1,
+    "w": 2,
     "d": 2,
     "l": 2,
-    "gf": 6,
-    "ga": 6,
+    "gf": 11,
+    "ga": 8,
     "n": 6,
-    "nknown": 5
+    "nknown": 6
    }
   },
   "keys": [
-   "Ubah penguasaan jadi gol. Persiba unggul bola hampir tiap laga tapi mandul di kandang (0 gol dalam 3); di tandang lebih berani (menang 3–1 di Persibangga, imbang 2–2 di Persipa).",
+   "Jaga tren gol. Setelah mandul di 2 laga kandang pertama, Persiba pesta 5–2 lawan PSF (Sandi Arta Samosir 2 gol); di tandang pun berani (menang 3–1 di Persibangga, imbang 2–2 di Persipa).",
    "Menit-menit awal. 3 dari 4 gol lawan ke gawang Persiba lahir sebelum menit 30 — start lambat berbahaya lawan Persika yang efisien.",
    "Rebut bola kedua. Keduanya seimbang di counter-press; yang lebih cepat merebut bola kedua mengatur tempo.",
    "Belajar dari leg 1. Persika menang bukan dengan dominasi tapi efisiensi — waspada serangan balik."

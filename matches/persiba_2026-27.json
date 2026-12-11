@@ -1311,7 +1311,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    3,
+    2
+   ]
   },
   {
    "match_id": "persipa_persinga_r6",
@@ -1567,7 +1571,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    0,
+    1
+   ]
   },
   {
    "match_id": "persipa_persibangga_r7",
@@ -1609,7 +1617,11 @@
     ]
    },
    "home_dir_1h": null,
-   "scope": "league"
+   "scope": "league",
+   "score": [
+    5,
+    2
+   ]
   },
   {
    "match_id": "persekabpas_donggala_r7",

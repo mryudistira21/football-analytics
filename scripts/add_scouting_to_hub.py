@@ -29,11 +29,11 @@ PB,PK=rows("bantul"),rows("karanganyar")
 d=json.load(open("hub/data.json"))
 d["scouting"]={
  "title":"Pekan 8 · Persika vs Persiba","when":"Jumat 12 Desember · Stadion Manahan, Solo · Persika kandang",
- "verdict":"Dua tim penguasa bola yang sama-sama tumpul. Bedanya di leg 1: Persika lebih efisien, menang 0–1 di Sultan Agung.",
+ "verdict":"Dua tim penguasa bola yang sama-sama fluktuatif. Persiba sempat mandul di kandang lalu pesta 5–2 lawan PSF; Persika efisien tapi tak lagi tak terkalahkan (kalah 2–3 di Persibangga). Di leg 1 Persika menang 0–1 di Sultan Agung.",
  "home":{"name":"Persika","short":"PKA","rows":PK,"agg":agg(PK)},
  "away":{"name":"Persiba","short":"BTL","rows":PB,"agg":agg(PB)},
  "keys":[
-  "Ubah penguasaan jadi gol. Persiba unggul bola hampir tiap laga tapi mandul di kandang (0 gol dalam 3); di tandang lebih berani (menang 3–1 di Persibangga, imbang 2–2 di Persipa).",
+  "Jaga tren gol. Setelah mandul di 2 laga kandang pertama, Persiba pesta 5–2 lawan PSF (Sandi Arta Samosir 2 gol); di tandang pun berani (menang 3–1 di Persibangga, imbang 2–2 di Persipa).",
   "Menit-menit awal. 3 dari 4 gol lawan ke gawang Persiba lahir sebelum menit 30 — start lambat berbahaya lawan Persika yang efisien.",
   "Rebut bola kedua. Keduanya seimbang di counter-press; yang lebih cepat merebut bola kedua mengatur tempo.",
   "Belajar dari leg 1. Persika menang bukan dengan dominasi tapi efisiensi — waspada serangan balik."],

@@ -112,7 +112,7 @@ ul.keys li:last-child{{border:0}} ul.keys b{{color:var(--ink)}}
 <div class="score-head"><div class="team pk">Persika</div><div class="vs">vs</div><div class="team pb">Persiba</div></div>
 <div class="meta">Jumat 12 Desember · Stadion Manahan, Solo · Persika kandang</div>
 
-<div class="verdict"><b>Dua tim penguasa bola yang sama-sama tumpul.</b> Keduanya rata-rata menang penguasaan bola, tapi tipis dalam menyelesaikan peluang. Bedanya di pertemuan pertama: Persika lebih efisien — menang <b style="color:var(--red)">0–1</b> di Sultan Agung. Di Manahan, PR Persiba sama: ubah dominasi jadi gol.</div>
+<div class="verdict"><b>Dua tim penguasa bola yang sama-sama fluktuatif.</b> Persiba sempat mandul di kandang, lalu pesta <b style="color:var(--red)">5–2</b> lawan PSF (Pekan 7) — tren mulai berbalik. Persika efisien tapi tak lagi tak terkalahkan: kalah <b style="color:var(--blu)">2–3</b> di Persibangga. Di leg 1, Persika menang 0–1 di Sultan Agung.</div>
 
 <div class="panel"><h2>Perbandingan rata-rata (data tracking)</h2>
 <div class="legend"><span style="color:var(--blu)">● Persika ({ak['n']} laga)</span><span style="color:var(--red)">Persiba ({ab['n']} laga) ●</span></div>
@@ -137,7 +137,7 @@ ul.keys li:last-child{{border:0}} ul.keys b{{color:var(--ink)}}
 </div>
 
 <div class="panel"><h2>Kunci laga</h2><ul class="keys">
-<li><b>Ubah penguasaan jadi gol.</b> Persiba unggul bola ({pct(ab['poss'])}) hampir tiap laga tapi mandul di kandang (0 gol dalam 3). Di tandang mereka lebih berani — menang 3–1 di Persibangga, imbang 2–2 di Persipa.</li>
+<li><b>Jaga tren gol.</b> Setelah mandul di 2 laga kandang pertama, Persiba pesta 5–2 lawan PSF (Sandi Arta Samosir 2 gol). Bawa ketajaman itu ke Manahan — di tandang pun mereka berani (menang 3–1 di Persibangga, imbang 2–2 di Persipa).</li>
 <li><b>Menit-menit awal.</b> 3 dari 4 gol lawan ke gawang Persiba musim ini lahir sebelum menit 30. Lawan Persika yang efisien, start lambat berbahaya.</li>
 <li><b>Rebut bola kedua.</b> Keduanya seimbang di counter-press (~{pct(ab['cp'])} vs {pct(ak['cp'])}). Yang lebih cepat merebut bola kedua akan mengatur tempo.</li>
 <li><b>Belajar dari leg 1.</b> Persika menang 0–1 di Bantul dengan main efisien, bukan dominan. Persiba harus waspada serangan balik, bukan cuma menguasai bola.</li>
