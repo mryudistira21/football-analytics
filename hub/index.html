@@ -194,7 +194,7 @@ function renderStandings(){
       ${full?["p","w","d","l","gf","ga"].map(k=>`<td class="n mono">${r[k]??""}</td>`).join(""):""}
       <td class="n"><b>${r.pts}</b></td></tr>`).join("")}</tbody></table></div>`};
   return `${nextMatchCard()}<div class="stand">${g("A")}${g("B")}${g("C")}</div>
-    <p class="note" style="margin-top:12px">Order and points from ileague.id. Group B W/D/L and goals are counted from the official match pages (rounds 1–4); where clubs are level on all of those (PERSIBA and Persibo), ileague's own tiebreak decides. Tap a club for its squad and players to watch.</p>`;
+    <p class="note" style="margin-top:12px">Full table through Pekan 8 from ileague.id (snapshot 16 Dec 2026). Persipa Pati sits on 3 pts after a 3-point deduction. Tap a club for its squad and players to watch.</p>`;
 }
 
 /* ---------- fixtures ---------- */
@@ -223,7 +223,7 @@ function renderFixtures(){
     sch.forEach(f=>{const an=analysisForFixture(f.home,f.away);s+=`<div class="fxrow"><div class="h">${teamCell(f.home)}</div><div class="sc mono">vs</div><div>${teamCell(f.away)}</div>
       <div class="fxmeta"><span>${esc(f.round)} · ${dfmt(f.date)}</span>${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div></div>`});
     s+=`</div>`}
-  s+=`<p class="note" style="margin-top:10px">Group B: every result with scorers (rounds 1–4). Groups A/C: Pekan 2 results only. Import a tagged match or Track B report in <b>My analysis</b> and it tags the fixture here.</p>`;
+  s+=`<p class="note" style="margin-top:10px">Pekan 8 results (all groups) from ileague.id. Earlier rounds show the matches tracked so far; scorer names are filled where known. Import a tagged match or Track B report in <b>My analysis</b> and it tags the fixture here.</p>`;
   return s;
 }
 
@@ -369,7 +369,10 @@ function renderScouting(){
     <div class="muted" style="font-size:11px;margin-top:6px">Rata-rata ${p(T.agg.poss)} bola · ${T.agg.gf}–${T.agg.ga} gol (${T.agg.nknown} skor diketahui)</div></div>`;
   return`<h2 style="margin:0 0 2px">${esc(S.title)}</h2><div class="muted" style="margin-bottom:10px">${esc(S.when)}</div>
     ${S.result?`<div class="card" style="margin-bottom:12px;border-left:4px solid #2ea043"><b>${esc(S.result)}</b></div>`:""}
-    ${S.replay?`<a href="${esc(S.replay)}" style="display:inline-block;margin-bottom:12px;color:${rd};font-weight:700;text-decoration:none">▶ Buka 2D Replay (tracking)</a>`:""}
+    ${(S.replay||S.pressing)?`<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px">
+      ${S.replay?`<a href="${esc(S.replay)}" style="color:${rd};font-weight:700;text-decoration:none">▶ 2D Replay (tracking)</a>`:""}
+      ${S.pressing?`<a href="${esc(S.pressing)}" style="color:${rd};font-weight:700;text-decoration:none">⁍ Pressing &amp; Physical (PPDA)</a>`:""}
+    </div>`:""}
     <div class="card" style="margin-bottom:12px">${esc(S.verdict)}</div>
     <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
       ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>

@@ -1,0 +1,194 @@
+{
+ "gresik_persika_20261117": {
+  "home": {
+   "team": "Gresik United FC",
+   "ppda_proxy": 2.08,
+   "pressing_actions": 106,
+   "opp_buildup_receipts": 220,
+   "receipts_under_pressure": 14
+  },
+  "away": {
+   "team": "Persika Karanganyar",
+   "ppda_proxy": 2.19,
+   "pressing_actions": 127,
+   "opp_buildup_receipts": 278,
+   "receipts_under_pressure": 22
+  },
+  "match_id": "gresik_persika_20261117",
+  "home_name": "Gresik United FC",
+  "away_name": "Persika Karanganyar",
+  "score": [
+   1,
+   1
+  ]
+ },
+ "persiba_gresik_20261113": {
+  "home": {
+   "team": "PERSIBA Bantul",
+   "ppda_proxy": 1.03,
+   "pressing_actions": 79,
+   "opp_buildup_receipts": 81,
+   "receipts_under_pressure": 9
+  },
+  "away": {
+   "team": "Gresik United FC",
+   "ppda_proxy": 1.64,
+   "pressing_actions": 64,
+   "opp_buildup_receipts": 105,
+   "receipts_under_pressure": 10
+  },
+  "match_id": "persiba_gresik_20261113",
+  "home_name": "PERSIBA Bantul",
+  "away_name": "Gresik United FC",
+  "score": [
+   0,
+   0
+  ]
+ },
+ "persiba_persinga_20261126": {
+  "home": {
+   "team": "PERSIBA Bantul",
+   "ppda_proxy": 0.9,
+   "pressing_actions": 99,
+   "opp_buildup_receipts": 89,
+   "receipts_under_pressure": 14
+  },
+  "away": {
+   "team": "Persinga Ngawi",
+   "ppda_proxy": 1.13,
+   "pressing_actions": 119,
+   "opp_buildup_receipts": 135,
+   "receipts_under_pressure": 8
+  },
+  "match_id": "persiba_persinga_20261126",
+  "home_name": "PERSIBA Bantul",
+  "away_name": "Persinga Ngawi",
+  "score": [
+   0,
+   1
+  ]
+ },
+ "persiba_psf_r7": {
+  "home": {
+   "team": "Persiba Bantul",
+   "ppda_proxy": 0.8,
+   "pressing_actions": 51,
+   "opp_buildup_receipts": 41,
+   "receipts_under_pressure": 1
+  },
+  "away": {
+   "team": "Putra Sang Fajar FC",
+   "ppda_proxy": 0.98,
+   "pressing_actions": 42,
+   "opp_buildup_receipts": 41,
+   "receipts_under_pressure": 3
+  },
+  "match_id": "persiba_psf_r7",
+  "home_name": "Persiba Bantul",
+  "away_name": "Putra Sang Fajar FC",
+  "score": null
+ },
+ "persibangga_persika_r6": {
+  "home": {
+   "team": "Persibangga Purbalingga",
+   "ppda_proxy": 2.17,
+   "pressing_actions": 48,
+   "opp_buildup_receipts": 104,
+   "receipts_under_pressure": 1
+  },
+  "away": {
+   "team": "Persika Karanganyar",
+   "ppda_proxy": 1.13,
+   "pressing_actions": 76,
+   "opp_buildup_receipts": 86,
+   "receipts_under_pressure": 3
+  },
+  "match_id": "persibangga_persika_r6",
+  "home_name": "Persibangga Purbalingga",
+  "away_name": "Persika Karanganyar",
+  "score": null
+ },
+ "persibo_persiba_r6": {
+  "home": {
+   "team": "Persibo Bojonegoro",
+   "ppda_proxy": 1.56,
+   "pressing_actions": 112,
+   "opp_buildup_receipts": 175,
+   "receipts_under_pressure": 19
+  },
+  "away": {
+   "team": "Persiba Bantul",
+   "ppda_proxy": 1.68,
+   "pressing_actions": 66,
+   "opp_buildup_receipts": 111,
+   "receipts_under_pressure": 7
+  },
+  "match_id": "persibo_persiba_r6",
+  "home_name": "Persibo Bojonegoro",
+  "away_name": "Persiba Bantul",
+  "score": null
+ },
+ "persika_persipa_r4": {
+  "home": {
+   "team": "Persika Karanganyar",
+   "ppda_proxy": 1.33,
+   "pressing_actions": 64,
+   "opp_buildup_receipts": 85,
+   "receipts_under_pressure": 4
+  },
+  "away": {
+   "team": "Persipa",
+   "ppda_proxy": 1.48,
+   "pressing_actions": 62,
+   "opp_buildup_receipts": 92,
+   "receipts_under_pressure": 7
+  },
+  "match_id": "persika_persipa_r4",
+  "home_name": "Persika Karanganyar",
+  "away_name": "Persipa",
+  "score": null
+ },
+ "persika_psf_r5": {
+  "home": {
+   "team": "Persika Karanganyar",
+   "ppda_proxy": 1.5,
+   "pressing_actions": 62,
+   "opp_buildup_receipts": 93,
+   "receipts_under_pressure": 3
+  },
+  "away": {
+   "team": "Putra Sang Fajar FC",
+   "ppda_proxy": 1.78,
+   "pressing_actions": 65,
+   "opp_buildup_receipts": 116,
+   "receipts_under_pressure": 6
+  },
+  "match_id": "persika_psf_r5",
+  "home_name": "Persika Karanganyar",
+  "away_name": "Putra Sang Fajar FC",
+  "score": null
+ },
+ "persipa_persiba_20261117": {
+  "home": {
+   "team": "Persipa Pati",
+   "ppda_proxy": 1.0,
+   "pressing_actions": 27,
+   "opp_buildup_receipts": 27,
+   "receipts_under_pressure": 3
+  },
+  "away": {
+   "team": "PERSIBA Bantul",
+   "ppda_proxy": 1.1,
+   "pressing_actions": 30,
+   "opp_buildup_receipts": 33,
+   "receipts_under_pressure": 6
+  },
+  "match_id": "persipa_persiba_20261117",
+  "home_name": "Persipa Pati",
+  "away_name": "PERSIBA Bantul",
+  "score": [
+   2,
+   2
+  ]
+ }
+}

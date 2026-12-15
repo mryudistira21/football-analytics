@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Update hub/data.json after Pekan 8.
+
+Sources
+-------
+- Standings: authoritative ileague.id table page
+  (https://ileague.id/table/index/LIGA_NUSANTARA_2026-27), snapshot 2026-12-16,
+  full M/W/D/L/GF/GA/GD/Pts for all three groups through Pekan 8.
+- Fixtures: Pekan 8 results added from matches/persiba_2026-27.json (which carry
+  the ileague FT scores).
+- Status: the analysis-pipeline tab, rebuilt from the config + which matches have
+  a Track B report in runs/.
+
+Run from repo root:  python3 scripts/update_hub_r8.py
+"""
+import json, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+HUB = ROOT / "hub" / "data.json"
+CFG = ROOT / "matches" / "persiba_2026-27.json"
+RUNS = ROOT / "runs"
+
+# ---- authoritative standings (ileague table, 2026-12-16, through Pekan 8) ----
+# rows: short, M, W, D, L, GF, GA, Pts  (GD + rank derived); order = table order
+STAND = {
+    "A": [
+        ("PKB", 7, 6, 0, 1, 16, 3, 18),
+        ("PKT", 7, 4, 2, 1, 15, 7, 14),
+        ("PKO", 7, 3, 1, 3, 12, 6, 10),
+        ("PSK", 7, 3, 1, 3, 11, 10, 10),
+        ("BAT", 7, 3, 0, 4, 17, 9, 9),
+        ("PKN", 6, 2, 2, 2, 12, 9, 8),
+        ("PJU", 7, 0, 0, 7, 3, 42, 0),
+    ],
+    "B": [
+        ("GRS", 8, 4, 4, 0, 11, 4, 16),
+        ("PSF", 8, 5, 1, 2, 10, 7, 16),
+        ("PKA", 8, 4, 2, 2, 10, 7, 14),
+        ("BTL", 8, 3, 2, 3, 13, 10, 11),
+        ("PBO", 8, 2, 3, 3, 5, 6, 9),
+        ("PBG", 8, 2, 2, 4, 9, 13, 8),
+        ("PNG", 8, 1, 3, 4, 6, 10, 6),
+        ("PIP", 8, 1, 3, 4, 5, 12, 3),  # 3-point deduction applied by ileague
+    ],
+    "C": [
+        ("PSD", 8, 5, 2, 1, 10, 4, 17),
+        ("PKP", 8, 4, 2, 2, 12, 10, 14),
+        ("DON", 8, 2, 4, 2, 20, 17, 10),
+        ("PKU", 8, 2, 4, 2, 12, 10, 10),
+        ("PSU", 8, 3, 1, 4, 13, 12, 10),
+        ("PPI", 8, 2, 4, 2, 12, 13, 10),
+        ("PNB", 8, 1, 4, 3, 8, 15, 7),
+        ("NGA", 8, 0, 5, 3, 10, 16, 5),
+    ],
+}
+DEDUCTION = {"PIP": 3}  # clubs with a points deduction (shown as a note)
+
+hub = json.loads(HUB.read_text(encoding="utf-8"))
+by_short = {c["short"]: c for c in hub["clubs"]}
+
+standings = {}
+for g, rows in STAND.items():
+    out = []
+    for rank, (s, m, w, d, l, gf, ga, pts) in enumerate(rows, 1):
+        row = {"short": s, "name": by_short[s]["name"], "rank": rank, "pts": pts,
+               "p": m, "w": w, "d": d, "l": l, "gf": gf, "ga": ga, "gd": gf - ga}
+        if s in DEDUCTION:
+            row["deduction"] = DEDUCTION[s]
+        out.append(row)
+    standings[g] = out
+hub["standings"] = standings
+
+# ---- fixtures: add Pekan 8 results from the config ----
+cfg = json.loads(CFG.read_text(encoding="utf-8"))
+matches = cfg["matches"] if isinstance(cfg, dict) else cfg
+
+# config display name -> short
+name2short = {c["name"].lower(): c["short"] for c in hub["clubs"]}
+alias = {  # config spellings / ileague spellings -> short
+    "persiba bantul": "BTL", "persika karanganyar": "PKA", "persipa": "PIP",
+    "persipa pati": "PIP", "gresik united fc": "GRS", "gresik united": "GRS",
+    "putra sang fajar fc": "PSF", "persinga ngawi": "PNG",
+    "persibangga purbalingga": "PBG", "persibo bojonegoro": "PBO",
+    "ps ngada": "NGA", "ps. ngada": "NGA", "pasuruan united": "PSU",
+    "persipani paniai": "PPI", "persikutim patriot united": "PKU",
+    "perseden denpasar": "PSD", "persinab fc": "PNB", "persinab": "PNB",
+    "donggala united fc": "DON", "persekabpas": "PKP",
+    "batavia fc": "BAT", "persitara jakarta utara": "PJU",
+    "persikota kota tangerang": "PKO", "pekanbaru fc": "PKB",
+    "persekat": "PKT", "pesik kuningan": "PSK", "persikotas nusantara": "PKN",
+}
+def short_of(nm):
+    k = nm.strip().lower()
+    return name2short.get(k) or alias.get(k) or k.upper()[:3]
+
+fixtures = [f for f in hub["fixtures"] if f.get("round") != "Pekan 8"]  # replace any R8
+for m in matches:
+    if m.get("round") != "Pekan 8" or not m.get("score"):
+        continue
+    hg, ag = m["score"]
+    fixtures.append({
+        "date": m.get("date", "2026-12-12"),
+        "home": short_of(m["home"]), "hg": hg, "ag": ag, "away": short_of(m["away"]),
+        "venue": m.get("stadion", ""), "round": "Pekan 8", "group": m.get("group", ""),
+        "scorers_home": [], "scorers_away": [],
+    })
+fixtures.sort(key=lambda f: (f["round"], f.get("date") or "", f["home"]))
+hub["fixtures"] = fixtures
+
+# ---- status: analysis pipeline (Group B only), rebuilt from config + runs/ ----
+# stages use the hub renderer's vocabulary: analysed / queued / ready / needs_times / not_set_up
+tracked = set()
+for d in RUNS.glob("*/report/*_team_report.json"):
+    tracked.add(d.parent.parent.name)
+for d in RUNS.glob("*/"):
+    if list(d.glob("*_tracking.csv")):
+        tracked.add(d.name)
+
+nm = hub.get("next_match", {})
+next_opp = next((s for s in (nm.get("home"), nm.get("away")) if s and s != "BTL"), None)
+
+status = []
+for m in matches:
+    if m.get("group") != "B":          # the Analysis-status tab is Group B only
+        continue
+    mid = m.get("match_id")
+    h, a = short_of(m["home"]), short_of(m["away"])
+    has_report = bool(mid and (RUNS / mid / "report").exists() and
+                      list((RUNS / mid / "report").glob("*_team_report.json")))
+    is_tracked = bool(mid and mid in tracked)
+    has_video = bool(m.get("video_url") and str(m.get("video_url")).startswith("http"))
+    has_periods = bool(m.get("periods", {}).get("1"))
+    if is_tracked and has_report:
+        stage, label, why = "analysed", "Analysed ✓", ["Track B report in runs/"]
+    elif is_tracked:
+        stage, label, why = "queued", "Queued (tracking done)", ["tracking.csv present, report pending"]
+    elif has_video and has_periods:
+        stage, label, why = "ready", "Ready to run", ["video + period times set"]
+    elif has_video:
+        stage, label, why = "needs_times", "Needs period times", ["has video, no 1H/2H splits"]
+    else:
+        stage, label, why = "not_set_up", "Not set up", ["no video link yet"]
+    # 'why' drives the "PERSIBA + next opponent" filter: non-empty only for those rows
+    rel = []
+    if "BTL" in (h, a):
+        rel = ["PERSIBA match"] + why
+    elif next_opp and next_opp in (h, a):
+        rel = ["next opponent"] + why
+    status.append({
+        "match_id": mid, "date": m.get("date", ""), "round": m.get("round", ""),
+        "home": h, "away": a,
+        "hg": (m["score"][0] if m.get("score") else None),
+        "ag": (m["score"][1] if m.get("score") else None),
+        "played": bool(m.get("score")), "stage": stage, "label": label,
+        "why": rel, "notes": " · ".join(why)}  )
+hub["status"] = status
+
+# ---- meta ----
+hub["updated"] = "2026-12-16"
+hub["note"] = ("Standings: ileague.id table (through Pekan 8, snapshot 2026-12-16). "
+               "Fixtures: Pekan 8 FT scores from ileague. Scorers list is older "
+               "(through ~Pekan 4) pending the ileague top-skor page. Status = Track B pipeline.")
+
+HUB.write_text(json.dumps(hub, ensure_ascii=False, indent=1), encoding="utf-8")
+nt = sum(1 for s in status if s["stage"] in ("tracked", "tracking"))
+print(f"standings: A={len(standings['A'])} B={len(standings['B'])} C={len(standings['C'])}")
+print(f"fixtures: {len(fixtures)} (R8 added)")
+print(f"status: {len(status)} rows, {nt} tracked")
+print("Group B order:", " ".join(f"{r['short']}={r['pts']}" for r in standings["B"]))

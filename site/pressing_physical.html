@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PERSIBA — Pressing & Physical</title>
+<meta name="claude:search" content="PERSIBA Bantul and Liga Nusantara pressing and physical dashboard: a tracking-based PPDA pressing index per match and FM-style physical cards (distance, high-intensity, sprint running) per team, built from Track B tracking data. Pressing intensity and running output, not event-data PPDA.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#232b36;--ink:#e6edf3;--mut:#8b949e;--home:#e5383b;--away:#3b82f6;--good:#2ea043;--warn:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.55}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;margin:0 0 10px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:20px 0 8px}
+select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:14px;font-family:inherit;width:100%;max-width:480px}
+.banner{background:rgba(210,153,34,.1);border:1px solid rgba(210,153,34,.4);border-radius:10px;padding:10px 12px;font-size:12.5px;color:#e8d8a8;margin:10px 0 4px}
+.score{font-size:13px;color:var(--mut);margin:6px 0 2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:620px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card.home{border-top:3px solid var(--home)} .card.away{border-top:3px solid var(--away)}
+.tname{font-weight:700;font-size:15px;margin-bottom:2px}
+.big{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.big.home{color:var(--home)} .big.away{color:var(--away)}
+.sub{font-size:12px;color:var(--mut)}
+.statrow{display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+.statrow:last-child{border-bottom:0}
+.statrow b{font-variant-numeric:tabular-nums}
+.bar{height:7px;border-radius:4px;background:#0a0d12;overflow:hidden;margin-top:3px}
+.bar span{display:block;height:100%}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+th,td{text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase}
+td.mono{font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mut);margin-top:14px;line-height:1.7}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
+.pill.press{border-color:var(--good);color:#7ee2a8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>PERSIBA · Pressing &amp; Physical</h1>
+<select id="match"></select>
+<div class="banner" id="banner"></div>
+<div id="out"></div>
+<div class="note">
+<b>How to read this.</b> <b>PPDA (press index)</b> is a <i>tracking proxy</i>: opponent build-up ball-receipts allowed ÷ our pressing closes (within 3 m of the ball) in the opponent's own 60%. <b>Lower = more aggressive pressing.</b> It is not event-data PPDA (we have no confirmed passes/tackles yet) but it is directional and comparable across our tracked matches.<br>
+<b>Physical</b> totals are <i>tracked</i> distance, i.e. only while players were on camera and tracked — so a match with less clean tracking shows less total distance; compare within a match, not across. Top speed is clamped at 32.4 km/h by the pipeline, so it doesn't separate players. The "top running outputs" are the longest-lived <b>track fragments</b>, not named players — shirt-number OCR resolved too few numbers for per-player identity. Fix identity (OCR + re-ID) to turn these into real player cards.
+</div>
+</div>
+<script>
+let PPDA={}, FM={};
+const sx=v=>v==null?"—":v;
+function bar(v,max,col){const pct=max?Math.min(100,100*v/max):0;return `<div class="bar"><span style="width:${pct}%;background:${col}"></span></div>`;}
+function teamPPDA(side,p){
+  if(!p) return `<div class="card ${side}"><div class="tname">${sx(FM.cur?.[side+'_name'])}</div><div class="sub">No PPDA (needs a Track B report)</div></div>`;
+  const hard=p.ppda_proxy!=null&&p.ppda_proxy<=1.1;
+  return `<div class="card ${side}">
+    <div class="tname">${sx(p.team)}${hard?'<span class="pill press">high press</span>':''}</div>
+    <div class="big ${side}">${sx(p.ppda_proxy)}</div><div class="sub">PPDA press index (lower = harder press)</div>
+    <div style="margin-top:10px">
+    <div class="statrow"><span>Pressing closes</span><b>${p.pressing_actions}</b></div>
+    <div class="statrow"><span>Opp build-up receipts allowed</span><b>${p.opp_buildup_receipts}</b></div>
+    <div class="statrow"><span>…of those under pressure</span><b>${p.receipts_under_pressure}</b></div>
+    </div></div>`;
+}
+function teamPhys(side,t,name,maxD){
+  if(!t) return "";
+  const T=t.totals||{};
+  const rows=(t.top||[]).map(p=>`<tr><td>${p.number?('#'+p.number):('frag '+String(p.track_id).slice(-4))}</td>
+    <td class="mono">${p.minutes}</td><td class="mono">${p.distance_m}</td><td class="mono">${p.dist_per_min}</td>
+    <td class="mono">${p.hi_distance_m}</td><td class="mono">${p.sprint_distance_m}</td></tr>`).join("");
+  const col=side==="home"?"var(--home)":"var(--away)";
+  return `<div class="card ${side}">
+    <div class="tname">${name}</div>
+    <div class="statrow"><span>Tracked distance</span><b>${sx(T.distance_km)} km</b></div>${bar(T.distance_km,maxD,col)}
+    <div class="statrow"><span>High-intensity</span><b>${sx(T.hi_distance_km)} km</b></div>
+    <div class="statrow"><span>Sprint distance</span><b>${sx(T.sprint_distance_km)} km</b></div>
+    <div class="statrow"><span>Ball touches (tracked)</span><b>${sx(T.touches)}</b></div>
+    <h2 style="margin:12px 0 2px">Top running outputs <span class="sub">(track fragments)</span></h2>
+    <table><thead><tr><th>Frag</th><th>min</th><th>dist m</th><th>m/min</th><th>HI m</th><th>spr m</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan=6 class="sub">no data</td></tr>'}</tbody></table>
+    <div class="sub" style="margin-top:4px">${t.fragments} tracked fragments total</div></div>`;
+}
+function render(mid){
+  const fm=FM[mid], pp=PPDA[mid];
+  FM.cur=fm||{};
+  const sc=fm?.score?`${fm.score[0]}–${fm.score[1]}`:"";
+  const maxD=Math.max(fm?.teams?.home?.totals?.distance_km||0, fm?.teams?.away?.totals?.distance_km||0,1);
+  document.getElementById("banner").innerHTML=`<b>${fm?.home_name||pp?.home_name} ${sc} ${fm?.away_name||pp?.away_name}</b> · ${fm?.round||""} — all figures are Track B tracking proxies, read the notes below.`;
+  document.getElementById("out").innerHTML=
+    `<h2>Pressing — PPDA index</h2><div class="grid">${teamPPDA("home",pp?.home)}${teamPPDA("away",pp?.away)}</div>
+     <h2>Physical output</h2><div class="grid">${teamPhys("home",fm?.teams?.home,fm?.home_name,maxD)}${teamPhys("away",fm?.teams?.away,fm?.away_name,maxD)}</div>`;
+}
+async function init(){
+  [PPDA,FM]=await Promise.all([fetch("ppda.json").then(r=>r.json()),fetch("fmcards.json").then(r=>r.json())]);
+  const ids=[...new Set([...Object.keys(FM),...Object.keys(PPDA)])];
+  const sel=document.getElementById("match");
+  ids.forEach(id=>{const m=FM[id]||PPDA[id];const o=document.createElement("option");o.value=id;
+    o.textContent=`${m.round?m.round+": ":""}${m.home_name} ${m.score?m.score.join("–"):""} ${m.away_name}`;sel.appendChild(o);});
+  sel.onchange=()=>render(sel.value);
+  render(ids[0]);
+}
+init();
+</script>
+</body>
+</html>

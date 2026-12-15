@@ -1,8 +1,8 @@
 {
  "competition": "Liga Nusantara 2026-27",
- "updated": "2026-11-27",
+ "updated": "2026-12-16",
  "source": "ileague.id",
- "note": "Group B: full results, scorers and W/D/L from the ileague match pages (rounds 1-4). Groups A/C: points from ileague; only Pekan 2 results kept. Kit colours are placeholders. Rebuild with scripts/build_hub_data.py.",
+ "note": "Standings: ileague.id table (through Pekan 8, snapshot 2026-12-16). Fixtures: Pekan 8 FT scores from ileague. Scorers list is older (through ~Pekan 4) pending the ileague top-skor page. Status = Track B pipeline.",
  "clubs": [
   {
    "name": "BATAVIA FC",
@@ -3517,232 +3517,306 @@
    {
     "short": "PKB",
     "name": "Pekanbaru FC",
-    "pts": 9,
-    "rank": 1
-   },
-   {
-    "short": "PSK",
-    "name": "Pesik Kuningan",
-    "pts": 7,
-    "rank": 2
-   },
-   {
-    "short": "BAT",
-    "name": "BATAVIA FC",
-    "pts": 6,
-    "rank": 3
-   },
-   {
-    "short": "PKO",
-    "name": "Persikota Kota Tangerang",
-    "pts": 6,
-    "rank": 4
+    "rank": 1,
+    "pts": 18,
+    "p": 7,
+    "w": 6,
+    "d": 0,
+    "l": 1,
+    "gf": 16,
+    "ga": 3,
+    "gd": 13
    },
    {
     "short": "PKT",
     "name": "Persekat",
-    "pts": 5,
-    "rank": 5
+    "rank": 2,
+    "pts": 14,
+    "p": 7,
+    "w": 4,
+    "d": 2,
+    "l": 1,
+    "gf": 15,
+    "ga": 7,
+    "gd": 8
+   },
+   {
+    "short": "PKO",
+    "name": "Persikota Kota Tangerang",
+    "rank": 3,
+    "pts": 10,
+    "p": 7,
+    "w": 3,
+    "d": 1,
+    "l": 3,
+    "gf": 12,
+    "ga": 6,
+    "gd": 6
+   },
+   {
+    "short": "PSK",
+    "name": "Pesik Kuningan",
+    "rank": 4,
+    "pts": 10,
+    "p": 7,
+    "w": 3,
+    "d": 1,
+    "l": 3,
+    "gf": 11,
+    "ga": 10,
+    "gd": 1
+   },
+   {
+    "short": "BAT",
+    "name": "BATAVIA FC",
+    "rank": 5,
+    "pts": 9,
+    "p": 7,
+    "w": 3,
+    "d": 0,
+    "l": 4,
+    "gf": 17,
+    "ga": 9,
+    "gd": 8
    },
    {
     "short": "PKN",
     "name": "Persikotas Nusantara",
-    "pts": 1,
-    "rank": 6
+    "rank": 6,
+    "pts": 8,
+    "p": 6,
+    "w": 2,
+    "d": 2,
+    "l": 2,
+    "gf": 12,
+    "ga": 9,
+    "gd": 3
    },
    {
     "short": "PJU",
     "name": "Persitara Jakarta Utara",
+    "rank": 7,
     "pts": 0,
-    "rank": 7
+    "p": 7,
+    "w": 0,
+    "d": 0,
+    "l": 7,
+    "gf": 3,
+    "ga": 42,
+    "gd": -39
    }
   ],
   "B": [
    {
+    "short": "GRS",
+    "name": "Gresik United FC",
+    "rank": 1,
+    "pts": 16,
+    "p": 8,
+    "w": 4,
+    "d": 4,
+    "l": 0,
+    "gf": 11,
+    "ga": 4,
+    "gd": 7
+   },
+   {
     "short": "PSF",
     "name": "Putra Sang Fajar FC",
-    "pts": 12,
-    "rank": 1,
-    "p": 4,
-    "w": 4,
-    "d": 0,
-    "l": 0,
-    "gf": 6,
-    "ga": 1,
-    "gd": 5,
-    "gf_1h": 1,
-    "gf_2h": 5,
-    "ga_1h": 0,
-    "ga_2h": 1
+    "rank": 2,
+    "pts": 16,
+    "p": 8,
+    "w": 5,
+    "d": 1,
+    "l": 2,
+    "gf": 10,
+    "ga": 7,
+    "gd": 3
    },
    {
     "short": "PKA",
     "name": "Persika Karanganyar",
-    "pts": 10,
-    "rank": 2,
-    "p": 4,
-    "w": 3,
-    "d": 1,
-    "l": 0,
-    "gf": 6,
-    "ga": 2,
-    "gd": 4,
-    "gf_1h": 4,
-    "gf_2h": 2,
-    "ga_1h": 0,
-    "ga_2h": 2
-   },
-   {
-    "short": "GRS",
-    "name": "Gresik United FC",
-    "pts": 6,
     "rank": 3,
-    "p": 4,
-    "w": 1,
-    "d": 3,
-    "l": 0,
-    "gf": 4,
-    "ga": 3,
-    "gd": 1,
-    "gf_1h": 0,
-    "gf_2h": 4,
-    "ga_1h": 1,
-    "ga_2h": 2
-   },
-   {
-    "short": "PNG",
-    "name": "Persinga Ngawi",
-    "pts": 4,
-    "rank": 4,
-    "p": 4,
-    "w": 1,
-    "d": 1,
-    "l": 2,
-    "gf": 3,
-    "ga": 4,
-    "gd": -1,
-    "gf_1h": 1,
-    "gf_2h": 2,
-    "ga_1h": 2,
-    "ga_2h": 2
-   },
-   {
-    "short": "PBG",
-    "name": "Persibangga Purbalingga",
-    "pts": 4,
-    "rank": 5,
-    "p": 4,
-    "w": 1,
-    "d": 1,
-    "l": 2,
-    "gf": 4,
-    "ga": 6,
-    "gd": -2,
-    "gf_1h": 3,
-    "gf_2h": 1,
-    "ga_1h": 0,
-    "ga_2h": 6
-   },
-   {
-    "short": "PBO",
-    "name": "Persibo Bojonegoro",
-    "pts": 2,
-    "rank": 6,
-    "p": 4,
-    "w": 0,
+    "pts": 14,
+    "p": 8,
+    "w": 4,
     "d": 2,
     "l": 2,
-    "gf": 2,
-    "ga": 4,
-    "gd": -2,
-    "gf_1h": 0,
-    "gf_2h": 2,
-    "ga_1h": 1,
-    "ga_2h": 3
+    "gf": 10,
+    "ga": 7,
+    "gd": 3
    },
    {
     "short": "BTL",
     "name": "PERSIBA Bantul",
-    "pts": 2,
-    "rank": 7,
-    "p": 4,
-    "w": 0,
+    "rank": 4,
+    "pts": 11,
+    "p": 8,
+    "w": 3,
     "d": 2,
-    "l": 2,
-    "gf": 2,
-    "ga": 4,
-    "gd": -2,
-    "gf_1h": 1,
-    "gf_2h": 1,
-    "ga_1h": 3,
-    "ga_2h": 1
+    "l": 3,
+    "gf": 13,
+    "ga": 10,
+    "gd": 3
+   },
+   {
+    "short": "PBO",
+    "name": "Persibo Bojonegoro",
+    "rank": 5,
+    "pts": 9,
+    "p": 8,
+    "w": 2,
+    "d": 3,
+    "l": 3,
+    "gf": 5,
+    "ga": 6,
+    "gd": -1
+   },
+   {
+    "short": "PBG",
+    "name": "Persibangga Purbalingga",
+    "rank": 6,
+    "pts": 8,
+    "p": 8,
+    "w": 2,
+    "d": 2,
+    "l": 4,
+    "gf": 9,
+    "ga": 13,
+    "gd": -4
+   },
+   {
+    "short": "PNG",
+    "name": "Persinga Ngawi",
+    "rank": 7,
+    "pts": 6,
+    "p": 8,
+    "w": 1,
+    "d": 3,
+    "l": 4,
+    "gf": 6,
+    "ga": 10,
+    "gd": -4
    },
    {
     "short": "PIP",
     "name": "Persipa Pati",
-    "pts": 2,
     "rank": 8,
-    "p": 4,
-    "w": 0,
-    "d": 2,
-    "l": 2,
-    "gf": 3,
-    "ga": 6,
-    "gd": -3,
-    "gf_1h": 1,
-    "gf_2h": 2,
-    "ga_1h": 4,
-    "ga_2h": 2
+    "pts": 3,
+    "p": 8,
+    "w": 1,
+    "d": 3,
+    "l": 4,
+    "gf": 5,
+    "ga": 12,
+    "gd": -7,
+    "deduction": 3
    }
   ],
   "C": [
    {
-    "short": "PKP",
-    "name": "Persekabpas",
-    "pts": 10,
-    "rank": 1
-   },
-   {
     "short": "PSD",
     "name": "Perseden Denpasar",
-    "pts": 8,
-    "rank": 2
+    "rank": 1,
+    "pts": 17,
+    "p": 8,
+    "w": 5,
+    "d": 2,
+    "l": 1,
+    "gf": 10,
+    "ga": 4,
+    "gd": 6
    },
    {
-    "short": "PKU",
-    "name": "Persikutim Patriot United",
-    "pts": 5,
-    "rank": 3
-   },
-   {
-    "short": "PSU",
-    "name": "Pasuruan United",
-    "pts": 4,
-    "rank": 4
-   },
-   {
-    "short": "NGA",
-    "name": "PS Ngada",
-    "pts": 4,
-    "rank": 5
-   },
-   {
-    "short": "PPI",
-    "name": "Persipani Paniai",
-    "pts": 3,
-    "rank": 6
-   },
-   {
-    "short": "PNB",
-    "name": "Persinab FC",
-    "pts": 3,
-    "rank": 7
+    "short": "PKP",
+    "name": "Persekabpas",
+    "rank": 2,
+    "pts": 14,
+    "p": 8,
+    "w": 4,
+    "d": 2,
+    "l": 2,
+    "gf": 12,
+    "ga": 10,
+    "gd": 2
    },
    {
     "short": "DON",
     "name": "Donggala United FC",
-    "pts": 2,
-    "rank": 8
+    "rank": 3,
+    "pts": 10,
+    "p": 8,
+    "w": 2,
+    "d": 4,
+    "l": 2,
+    "gf": 20,
+    "ga": 17,
+    "gd": 3
+   },
+   {
+    "short": "PKU",
+    "name": "Persikutim Patriot United",
+    "rank": 4,
+    "pts": 10,
+    "p": 8,
+    "w": 2,
+    "d": 4,
+    "l": 2,
+    "gf": 12,
+    "ga": 10,
+    "gd": 2
+   },
+   {
+    "short": "PSU",
+    "name": "Pasuruan United",
+    "rank": 5,
+    "pts": 10,
+    "p": 8,
+    "w": 3,
+    "d": 1,
+    "l": 4,
+    "gf": 13,
+    "ga": 12,
+    "gd": 1
+   },
+   {
+    "short": "PPI",
+    "name": "Persipani Paniai",
+    "rank": 6,
+    "pts": 10,
+    "p": 8,
+    "w": 2,
+    "d": 4,
+    "l": 2,
+    "gf": 12,
+    "ga": 13,
+    "gd": -1
+   },
+   {
+    "short": "PNB",
+    "name": "Persinab FC",
+    "rank": 7,
+    "pts": 7,
+    "p": 8,
+    "w": 1,
+    "d": 4,
+    "l": 3,
+    "gf": 8,
+    "ga": 15,
+    "gd": -7
+   },
+   {
+    "short": "NGA",
+    "name": "PS Ngada",
+    "rank": 8,
+    "pts": 5,
+    "p": 8,
+    "w": 0,
+    "d": 5,
+    "l": 3,
+    "gf": 10,
+    "ga": 16,
+    "gd": -6
    }
   ]
  },
@@ -4117,6 +4191,39 @@
   },
   {
    "date": "2026-11-30",
+   "time": "15:30",
+   "home": "GRS",
+   "hg": null,
+   "ag": null,
+   "away": "PIP",
+   "venue": "Gelora Joko Samudro",
+   "round": "Pekan 5",
+   "group": "B"
+  },
+  {
+   "date": "2026-11-30",
+   "time": "15:30",
+   "home": "PBG",
+   "hg": null,
+   "ag": null,
+   "away": "BTL",
+   "venue": "Stadion Trisanja, Tegal",
+   "round": "Pekan 5",
+   "group": "B"
+  },
+  {
+   "date": "2026-11-30",
+   "time": "19:00",
+   "home": "PKA",
+   "hg": null,
+   "ag": null,
+   "away": "PSF",
+   "venue": "Stadion Manahan, Solo",
+   "round": "Pekan 5",
+   "group": "B"
+  },
+  {
+   "date": "2026-11-30",
    "time": "",
    "home": "PKB",
    "hg": null,
@@ -4136,6 +4243,17 @@
    "venue": "",
    "round": "Pekan 5",
    "group": "C"
+  },
+  {
+   "date": "2026-11-30",
+   "time": "15:00",
+   "home": "PNG",
+   "hg": null,
+   "ag": null,
+   "away": "PBO",
+   "venue": "Stadion Ketonggo, Ngawi",
+   "round": "Pekan 5",
+   "group": "B"
   },
   {
    "date": "2026-11-30",
@@ -4171,48 +4289,136 @@
    "group": "C"
   },
   {
-   "date": "2026-11-30",
-   "time": "15:00",
-   "home": "PNG",
-   "hg": null,
-   "ag": null,
-   "away": "PBO",
-   "venue": "Stadion Ketonggo, Ngawi",
-   "round": "Pekan 5",
-   "group": "B"
+   "date": "2026-12-12",
+   "home": "BAT",
+   "hg": 2,
+   "ag": 0,
+   "away": "PJU",
+   "venue": "Kebogiro",
+   "round": "Pekan 8",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": []
   },
   {
-   "date": "2026-11-30",
-   "time": "15:30",
+   "date": "2026-12-12",
+   "home": "DON",
+   "hg": 5,
+   "ag": 2,
+   "away": "PPI",
+   "venue": "Kebogiro",
+   "round": "Pekan 8",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
    "home": "GRS",
-   "hg": null,
-   "ag": null,
-   "away": "PIP",
+   "hg": 0,
+   "ag": 0,
+   "away": "PBO",
    "venue": "Gelora Joko Samudro",
-   "round": "Pekan 5",
-   "group": "B"
+   "round": "Pekan 8",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
   },
   {
-   "date": "2026-11-30",
-   "time": "15:30",
+   "date": "2026-12-12",
+   "home": "NGA",
+   "hg": 0,
+   "ag": 4,
+   "away": "PSU",
+   "venue": "Gelora Joko Samudro",
+   "round": "Pekan 8",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
    "home": "PBG",
-   "hg": null,
-   "ag": null,
-   "away": "BTL",
-   "venue": "Stadion Trisanja, Tegal",
-   "round": "Pekan 5",
-   "group": "B"
+   "hg": 1,
+   "ag": 1,
+   "away": "PNG",
+   "venue": "Goentoer Darjono",
+   "round": "Pekan 8",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
   },
   {
-   "date": "2026-11-30",
-   "time": "19:00",
+   "date": "2026-12-12",
    "home": "PKA",
-   "hg": null,
-   "ag": null,
-   "away": "PSF",
-   "venue": "Stadion Manahan, Solo",
-   "round": "Pekan 5",
-   "group": "B"
+   "hg": 1,
+   "ag": 2,
+   "away": "BTL",
+   "venue": "Manahan",
+   "round": "Pekan 8",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
+   "home": "PKO",
+   "hg": 0,
+   "ag": 1,
+   "away": "PKB",
+   "venue": "Benteng Reborn",
+   "round": "Pekan 8",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
+   "home": "PKP",
+   "hg": 2,
+   "ag": 0,
+   "away": "PKU",
+   "venue": "Pasiran",
+   "round": "Pekan 8",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
+   "home": "PKT",
+   "hg": 2,
+   "ag": 0,
+   "away": "PSK",
+   "venue": "Trisanja",
+   "round": "Pekan 8",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
+   "home": "PSD",
+   "hg": 2,
+   "ag": 0,
+   "away": "PNB",
+   "venue": "I Gusti Ngurah Rai",
+   "round": "Pekan 8",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-12",
+   "home": "PSF",
+   "hg": 2,
+   "ag": 0,
+   "away": "PIP",
+   "venue": "Gelora Soepriadi",
+   "round": "Pekan 8",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
   }
  ],
  "players_to_watch": {
@@ -4682,70 +4888,13 @@
    "hg": 0,
    "ag": 0,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run (batch 2)",
-   "why": [
-    "PERSIBA match"
-   ],
-   "notes": ""
-  },
-  {
-   "match_id": null,
-   "date": "2026-11-13",
-   "round": "Pekan 1",
-   "home": "PBO",
-   "away": "PIP",
-   "hg": 0,
-   "ag": 0,
-   "played": true,
-   "stage": "not_set_up",
-   "label": "Not set up",
-   "why": [],
-   "notes": ""
-  },
-  {
-   "match_id": "persika_persinga_20261113",
-   "date": "2026-11-13",
-   "round": "Pekan 1",
-   "home": "PKA",
-   "away": "PNG",
-   "hg": 1,
-   "ag": 0,
-   "played": true,
    "stage": "analysed",
-   "label": "Analysed (Track B)",
-   "why": [],
-   "notes": ""
-  },
-  {
-   "match_id": "psf_persibangga_20261114",
-   "date": "2026-11-14",
-   "round": "Pekan 1",
-   "home": "PSF",
-   "away": "PBG",
-   "hg": 2,
-   "ag": 0,
-   "played": true,
-   "stage": "queued",
-   "label": "Queued (Kaggle batch 1)",
+   "label": "Analysed ✓",
    "why": [
-    "Scouting: next opponent"
+    "PERSIBA match",
+    "Track B report in runs/"
    ],
-   "notes": ""
-  },
-  {
-   "match_id": "gresik_persika_20261117",
-   "date": "2026-11-17",
-   "round": "Pekan 2",
-   "home": "GRS",
-   "away": "PKA",
-   "hg": 1,
-   "ag": 1,
-   "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
-   "why": [],
-   "notes": ""
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persipa_persiba_20261117",
@@ -4756,28 +4905,61 @@
    "hg": 2,
    "ag": 2,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run (batch 2)",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
-    "PERSIBA match"
+    "PERSIBA match",
+    "Track B report in runs/"
    ],
-   "notes": ""
+   "notes": "Track B report in runs/"
   },
   {
-   "match_id": "persibangga_persibo_20261118",
-   "date": "2026-11-18",
-   "round": "Pekan 2",
-   "home": "PBG",
-   "away": "PBO",
-   "hg": 2,
+   "match_id": "persiba_persika_20261121",
+   "date": "2026-11-21",
+   "round": "Pekan 3",
+   "home": "BTL",
+   "away": "PKA",
+   "hg": 0,
    "ag": 1,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (Kaggle batch 1)",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [
-    "Scouting: next opponent"
+    "PERSIBA match",
+    "video + period times set"
    ],
-   "notes": ""
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persika_persinga_20261113",
+   "date": "2026-11-13",
+   "round": "Pekan 1",
+   "home": "PKA",
+   "away": "PNG",
+   "hg": 1,
+   "ag": 0,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "next opponent",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "gresik_persika_20261117",
+   "date": "2026-11-17",
+   "round": "Pekan 2",
+   "home": "GRS",
+   "away": "PKA",
+   "hg": 1,
+   "ag": 1,
+   "played": true,
+   "stage": "analysed",
+   "label": "Analysed ✓",
+   "why": [],
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persinga_psf_20261118",
@@ -4790,52 +4972,11 @@
    "played": true,
    "stage": "needs_times",
    "label": "Needs period times",
-   "why": [],
-   "notes": ""
-  },
-  {
-   "match_id": "persiba_persika_20261121",
-   "date": "2026-11-21",
-   "round": "Pekan 3",
-   "home": "BTL",
-   "away": "PKA",
-   "hg": 0,
-   "ag": 1,
-   "played": true,
-   "stage": "analysed",
-   "label": "Analysed (Track B)",
    "why": [
-    "PERSIBA match"
+    "next opponent",
+    "has video, no 1H/2H splits"
    ],
-   "notes": "Direction corrected to R on 23 Nov; physical + counter-press added 25 Nov."
-  },
-  {
-   "match_id": null,
-   "date": "2026-11-22",
-   "round": "Pekan 3",
-   "home": "PBO",
-   "away": "GRS",
-   "hg": 1,
-   "ag": 1,
-   "played": true,
-   "stage": "not_set_up",
-   "label": "Not set up",
-   "why": [],
-   "notes": ""
-  },
-  {
-   "match_id": null,
-   "date": "2026-11-22",
-   "round": "Pekan 3",
-   "home": "PIP",
-   "away": "PSF",
-   "hg": 0,
-   "ag": 1,
-   "played": true,
-   "stage": "not_set_up",
-   "label": "Not set up",
-   "why": [],
-   "notes": ""
+   "notes": "has video, no 1H/2H splits"
   },
   {
    "match_id": "persinga_persibangga_20261122",
@@ -4846,12 +4987,13 @@
    "hg": 1,
    "ag": 1,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (Kaggle batch 1)",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [
-    "Scouting: next opponent"
+    "next opponent",
+    "video + period times set"
    ],
-   "notes": ""
+   "notes": "video + period times set"
   },
   {
    "match_id": "persiba_persinga_20261126",
@@ -4862,12 +5004,41 @@
    "hg": 0,
    "ag": 1,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (Kaggle batch 1)",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
-    "PERSIBA match"
+    "PERSIBA match",
+    "Track B report in runs/"
    ],
-   "notes": ""
+   "notes": "Track B report in runs/"
+  },
+  {
+   "match_id": "psf_persibangga_20261114",
+   "date": "2026-11-14",
+   "round": "Pekan 1",
+   "home": "PSF",
+   "away": "PBG",
+   "hg": 2,
+   "ag": 0,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persibangga_persibo_20261118",
+   "date": "2026-11-18",
+   "round": "Pekan 2",
+   "home": "PBG",
+   "away": "PBO",
+   "hg": 2,
+   "ag": 1,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
   },
   {
    "match_id": "gresik_persibangga_20261126",
@@ -4878,98 +5049,328 @@
    "hg": 2,
    "ag": 1,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (Kaggle batch 1)",
-   "why": [
-    "Scouting: next opponent"
-   ],
-   "notes": ""
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
   },
   {
-   "match_id": null,
-   "date": "2026-11-26",
+   "match_id": "persibo_persipa_r1",
+   "date": "",
+   "round": "Pekan 1",
+   "home": "PBO",
+   "away": "PIP",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persipa_psf_r3",
+   "date": "",
+   "round": "Pekan 3",
+   "home": "PIP",
+   "away": "PSF",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persibo_gresik_r3",
+   "date": "",
+   "round": "Pekan 3",
+   "home": "PBO",
+   "away": "GRS",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "psf_persibo_r4",
+   "date": "",
+   "round": "Pekan 4",
+   "home": "PSF",
+   "away": "PBO",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persika_persipa_r4",
+   "date": "",
    "round": "Pekan 4",
    "home": "PKA",
    "away": "PIP",
    "hg": 3,
    "ag": 1,
    "played": true,
-   "stage": "not_set_up",
-   "label": "Not set up",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [],
-   "notes": ""
+   "notes": "Track B report in runs/"
   },
   {
-   "match_id": null,
-   "date": "2026-11-26",
-   "round": "Pekan 4",
-   "home": "PSF",
-   "away": "PBO",
-   "hg": 1,
-   "ag": 0,
-   "played": true,
-   "stage": "not_set_up",
-   "label": "Not set up",
-   "why": [],
-   "notes": ""
-  },
-  {
-   "match_id": null,
-   "date": "2026-11-30",
+   "match_id": "persinga_persibo_r5",
+   "date": "",
    "round": "Pekan 5",
    "home": "PNG",
    "away": "PBO",
    "hg": null,
    "ag": null,
    "played": false,
-   "stage": "upcoming",
-   "label": "Not played yet",
-   "why": [],
-   "notes": ""
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "next opponent",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
   },
   {
-   "match_id": null,
-   "date": "2026-11-30",
+   "match_id": "persibangga_persiba_r5",
+   "date": "",
+   "round": "Pekan 5",
+   "home": "PBG",
+   "away": "BTL",
+   "hg": 1,
+   "ag": 3,
+   "played": true,
+   "stage": "queued",
+   "label": "Queued (tracking done)",
+   "why": [
+    "PERSIBA match",
+    "tracking.csv present, report pending"
+   ],
+   "notes": "tracking.csv present, report pending"
+  },
+  {
+   "match_id": "persika_psf_r5",
+   "date": "",
+   "round": "Pekan 5",
+   "home": "PKA",
+   "away": "PSF",
+   "hg": 0,
+   "ag": 0,
+   "played": true,
+   "stage": "analysed",
+   "label": "Analysed ✓",
+   "why": [],
+   "notes": "Track B report in runs/"
+  },
+  {
+   "match_id": "gresik_persipa_r5",
+   "date": "",
    "round": "Pekan 5",
    "home": "GRS",
    "away": "PIP",
    "hg": null,
    "ag": null,
    "played": false,
-   "stage": "upcoming",
-   "label": "Not played yet",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [],
-   "notes": ""
+   "notes": "video + period times set"
   },
   {
-   "match_id": null,
-   "date": "2026-11-30",
-   "round": "Pekan 5",
+   "match_id": "persibangga_persika_r6",
+   "date": "",
+   "round": "Pekan 6",
    "home": "PBG",
-   "away": "BTL",
-   "hg": null,
-   "ag": null,
-   "played": false,
-   "stage": "upcoming",
-   "label": "Not played yet",
-   "why": [
-    "PERSIBA match"
-   ],
-   "notes": ""
+   "away": "PKA",
+   "hg": 3,
+   "ag": 2,
+   "played": true,
+   "stage": "analysed",
+   "label": "Analysed ✓",
+   "why": [],
+   "notes": "Track B report in runs/"
   },
   {
-   "match_id": null,
-   "date": "2026-11-30",
-   "round": "Pekan 5",
-   "home": "PKA",
-   "away": "PSF",
+   "match_id": "persipa_persinga_r6",
+   "date": "",
+   "round": "Pekan 6",
+   "home": "PIP",
+   "away": "PNG",
    "hg": null,
    "ag": null,
    "played": false,
-   "stage": "upcoming",
-   "label": "Not played yet",
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "next opponent",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persibo_persiba_r6",
+   "date": "",
+   "round": "Pekan 6",
+   "home": "PBO",
+   "away": "BTL",
+   "hg": 2,
+   "ag": 1,
+   "played": true,
+   "stage": "analysed",
+   "label": "Analysed ✓",
+   "why": [
+    "PERSIBA match",
+    "Track B report in runs/"
+   ],
+   "notes": "Track B report in runs/"
+  },
+  {
+   "match_id": "psf_gresik_r6",
+   "date": "",
+   "round": "Pekan 6",
+   "home": "PSF",
+   "away": "GRS",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [],
-   "notes": ""
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persinga_gresik_r7",
+   "date": "",
+   "round": "Pekan 7",
+   "home": "PNG",
+   "away": "GRS",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "next opponent",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persibo_persika_r7",
+   "date": "",
+   "round": "Pekan 7",
+   "home": "PBO",
+   "away": "PKA",
+   "hg": 0,
+   "ag": 1,
+   "played": true,
+   "stage": "queued",
+   "label": "Queued (tracking done)",
+   "why": [],
+   "notes": "tracking.csv present, report pending"
+  },
+  {
+   "match_id": "persipa_persibangga_r7",
+   "date": "",
+   "round": "Pekan 7",
+   "home": "PIP",
+   "away": "PBG",
+   "hg": null,
+   "ag": null,
+   "played": false,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persiba_psf_r7",
+   "date": "",
+   "round": "Pekan 7",
+   "home": "BTL",
+   "away": "PSF",
+   "hg": 5,
+   "ag": 2,
+   "played": true,
+   "stage": "analysed",
+   "label": "Analysed ✓",
+   "why": [
+    "PERSIBA match",
+    "Track B report in runs/"
+   ],
+   "notes": "Track B report in runs/"
+  },
+  {
+   "match_id": "persibangga_persinga_r8",
+   "date": "",
+   "round": "Pekan 8",
+   "home": "PBG",
+   "away": "PNG",
+   "hg": 1,
+   "ag": 1,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "next opponent",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "persika_persiba_r8",
+   "date": "",
+   "round": "Pekan 8",
+   "home": "PKA",
+   "away": "BTL",
+   "hg": 1,
+   "ag": 2,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [
+    "PERSIBA match",
+    "video + period times set"
+   ],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "gresik_persibo_r8",
+   "date": "",
+   "round": "Pekan 8",
+   "home": "GRS",
+   "away": "PBO",
+   "hg": 0,
+   "ag": 0,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
+  },
+  {
+   "match_id": "psf_persipa_r8",
+   "date": "",
+   "round": "Pekan 8",
+   "home": "PSF",
+   "away": "PIP",
+   "hg": 2,
+   "ag": 0,
+   "played": true,
+   "stage": "ready",
+   "label": "Ready to run",
+   "why": [],
+   "notes": "video + period times set"
   }
  ],
  "next_match": {
@@ -5150,6 +5551,7 @@
   "caveat": "Dari Track B (tracking video, frame kamera lebar). Jarak lari tak ditampilkan (proksi berisik). Skor 3 laga terbaru (Pekan 6–7) belum masuk.",
   "source": "Track B · skor footballpredictions.ai & ileague.id",
   "result": "HASIL Pekan 8 (12 Des, Manahan): Persika 1–2 Persiba — Persiba menang tandang! Prediksi laga ini terbukti: ketajaman dibawa dari pesta 5–2 lawan PSF.",
-  "replay": "https://claude.ai/artifact/SsMB7JdKwovWZxEpPdwi8f"
+  "replay": "https://claude.ai/artifact/SsMB7JdKwovWZxEpPdwi8f",
+  "pressing": "https://claude.ai/artifact/H7jwrVLp9a6Xbah5Y7Z8Ax"
  }
 }
