@@ -1685,6 +1685,281 @@
    },
    "home_dir_1h": null,
    "scope": "league"
+  },
+  {
+   "match_id": "batavia_persitara_r8",
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Batavia FC",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Kebogiro",
+   "video_url": "https://www.youtube.com/watch?v=o2cHSzb0Z3c",
+   "periods": {
+    "1": [
+     "13:10",
+     "61:35"
+    ],
+    "2": [
+     "77:00",
+     "125:15"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "match_id": "persikota_pekanbaru_r8",
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Pekanbaru FC",
+   "stadion": "Benteng Reborn",
+   "video_url": "https://www.youtube.com/watch?v=O_isaFNa1S8",
+   "periods": {
+    "1": [
+     "10:30",
+     "57:50"
+    ],
+    "2": [
+     "72:40",
+     "122:25"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    0,
+    1
+   ]
+  },
+  {
+   "match_id": "persekat_pesik_r8",
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Pesik Kuningan",
+   "stadion": "Trisanja",
+   "video_url": "https://www.youtube.com/watch?v=olTlZeacSb4",
+   "periods": {
+    "1": [
+     "13:15",
+     "61:05"
+    ],
+    "2": [
+     "70:20",
+     "114:50"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "match_id": "persibangga_persinga_r8",
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persinga Ngawi",
+   "stadion": "Goentoer Darjono",
+   "video_url": "https://www.youtube.com/watch?v=A7R5pqS6htE",
+   "periods": {
+    "1": [
+     "00:00",
+     "25:45"
+    ],
+    "2": [
+     "38:35",
+     "76:30"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    1,
+    1
+   ]
+  },
+  {
+   "match_id": "persika_persiba_r8",
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persiba Bantul",
+   "stadion": "Manahan",
+   "video_url": "https://www.youtube.com/watch?v=z9hzzD6KBNk",
+   "periods": {
+    "1": [
+     "03:50",
+     "55:10"
+    ],
+    "2": [
+     "69:50",
+     "120:10"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    1,
+    2
+   ]
+  },
+  {
+   "match_id": "gresik_persibo_r8",
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Gelora Joko Samudro",
+   "video_url": "https://www.youtube.com/watch?v=2TV8f98gaK4",
+   "periods": {
+    "1": [
+     "15:40",
+     "63:00"
+    ],
+    "2": [
+     "78:40",
+     "128:35"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    0,
+    0
+   ]
+  },
+  {
+   "match_id": "psf_persipa_r8",
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persipa",
+   "stadion": "Gelora Soepriadi",
+   "video_url": "https://www.youtube.com/watch?v=7YmRyINWEYk",
+   "periods": {
+    "1": [
+     "10:20",
+     "56:35"
+    ],
+    "2": [
+     "71:50",
+     "120:00"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "match_id": "donggala_persipani_r8",
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Persipani Paniai",
+   "stadion": "Kebogiro",
+   "video_url": "https://www.youtube.com/watch?v=jE7aZr5X0Uo",
+   "periods": {
+    "1": [
+     "19:30",
+     "67:15"
+    ],
+    "2": [
+     "81:20",
+     "132:30"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    5,
+    2
+   ]
+  },
+  {
+   "match_id": "persekabpas_persikutim_r8",
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Persikutim Patriot United",
+   "stadion": "Pasiran",
+   "video_url": "https://www.youtube.com/watch?v=kuAaiWTPqzI",
+   "periods": {
+    "1": [
+     "11:25",
+     "61:45"
+    ],
+    "2": [
+     "76:40",
+     "127:25"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "match_id": "psngada_pasuruan_r8",
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Pasuruan United",
+   "stadion": "Gelora Joko Samudro",
+   "video_url": "https://www.youtube.com/watch?v=BuS7J5nfWSE",
+   "periods": {
+    "1": [
+     "10:10",
+     "58:15"
+    ],
+    "2": [
+     "75:10",
+     "122:30"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    0,
+    4
+   ]
+  },
+  {
+   "match_id": "perseden_persinab_r8",
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Persinab FC",
+   "stadion": "I Gusti Ngurah Rai",
+   "video_url": "https://www.youtube.com/watch?v=3kdH2KTiL4E",
+   "periods": {
+    "1": [
+     "10:50",
+     "58:15"
+    ],
+    "2": [
+     "73:35",
+     "121:50"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "score": [
+    2,
+    0
+   ]
   }
  ]
 }
