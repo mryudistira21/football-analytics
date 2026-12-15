@@ -368,6 +368,8 @@ function renderScouting(){
     <div class="tablewrap"><table class="tb"><tbody>${form(T.rows)}</tbody></table></div>
     <div class="muted" style="font-size:11px;margin-top:6px">Rata-rata ${p(T.agg.poss)} bola · ${T.agg.gf}–${T.agg.ga} gol (${T.agg.nknown} skor diketahui)</div></div>`;
   return`<h2 style="margin:0 0 2px">${esc(S.title)}</h2><div class="muted" style="margin-bottom:10px">${esc(S.when)}</div>
+    ${S.result?`<div class="card" style="margin-bottom:12px;border-left:4px solid #2ea043"><b>${esc(S.result)}</b></div>`:""}
+    ${S.replay?`<a href="${esc(S.replay)}" style="display:inline-block;margin-bottom:12px;color:${rd};font-weight:700;text-decoration:none">▶ Buka 2D Replay (tracking)</a>`:""}
     <div class="card" style="margin-bottom:12px">${esc(S.verdict)}</div>
     <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
       ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>
