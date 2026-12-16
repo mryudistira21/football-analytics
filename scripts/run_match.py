@@ -402,7 +402,7 @@ def tracker_cmd(video: Path, models: Path, cache: Path, mid: str, c: dict[str, A
         *(["--read-numbers",
            "--numbers-max-reads", str(settings.get("numbers_max_reads", 6)),
            "--numbers-interval", str(settings.get("numbers_interval", 1.0)),
-           "--numbers-min-box-px", str(settings.get("numbers_min_box_px", 55))] if read_numbers else []),
+           "--numbers-min-box-px", str(settings.get("numbers_min_box_px", 40))] if read_numbers else []),
         "--output", str(out_csv), "--overwrite", *extra,
     ]
 

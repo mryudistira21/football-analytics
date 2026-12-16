@@ -417,8 +417,8 @@ class NumberReader:
     so total OCR calls stay near (tracks x max_reads), not (frames x players).
     """
 
-    def __init__(self, device: str, max_reads: int = 6, interval: float = 1.0,
-                 min_box_px: int = 55, min_conf: float = 0.4):
+    def __init__(self, device: str, max_reads: int = 10, interval: float = 0.6,
+                 min_box_px: int = 40, min_conf: float = 0.35):
         self.max_reads, self.interval = max_reads, interval
         self.min_box_px, self.min_conf = min_box_px, min_conf
         self.votes: dict[int, Counter[str]] = defaultdict(Counter)
@@ -450,11 +450,27 @@ class NumberReader:
         cx2, cy2 = min(fw, cx2), min(fh, cy2)
         if cx2 - cx1 < 6 or cy2 - cy1 < 8:
             return None
-        crop = frame[cy1:cy2, cx1:cx2]
-        scale = max(1.0, 70.0 / max(1, crop.shape[0]))  # upscale small crops toward ~70 px tall
-        if scale > 1.0:
-            crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-        return crop
+        return frame[cy1:cy2, cx1:cx2]
+
+    @staticmethod
+    def preprocess_variants(crop: np.ndarray) -> list[np.ndarray]:
+        """Small BGR back-crop -> a few clean grayscale images for OCR.
+
+        Upscales, boosts local contrast (CLAHE) and binarises (Otsu) so a shirt
+        number reads whether it is light-on-dark or dark-on-light. Both Otsu
+        polarities are returned, so OCR sees at least one black-on-white digit.
+        """
+        if crop is None or crop.size == 0:
+            return []
+        g = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
+        h = g.shape[0]
+        if h < 64:
+            s = 64.0 / max(1, h)
+            g = cv2.resize(g, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
+        g = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8)).apply(g)
+        g = cv2.bilateralFilter(g, 5, 40, 40)
+        _, otsu = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        return [g, otsu, 255 - otsu]
 
     def maybe_read(self, tid: int, frame: np.ndarray, box: Any, t: float) -> None:
         if self.count[tid] >= self.max_reads:
@@ -470,16 +486,18 @@ class NumberReader:
         self.last_t[tid] = t
         self.count[tid] += 1
         self.attempts += 1
-        try:
-            found = self._load().readtext(crop, allowlist="0123456789", detail=1,
-                                          text_threshold=0.5, low_text=0.3)
-        except Exception:
-            return
+        reader = self._load()
         best, best_c = None, 0.0
-        for _, text, conf in found:
-            text = "".join(ch for ch in str(text) if ch.isdigit())
-            if 1 <= len(text) <= 2 and conf >= self.min_conf and conf > best_c:
-                best, best_c = text.lstrip("0") or text, float(conf)
+        for var in self.preprocess_variants(crop):
+            try:
+                found = reader.readtext(var, allowlist="0123456789", detail=1,
+                                        text_threshold=0.5, low_text=0.3)
+            except Exception:
+                continue
+            for _, text, conf in found:
+                text = "".join(ch for ch in str(text) if ch.isdigit())
+                if 1 <= len(text) <= 2 and conf >= self.min_conf and conf > best_c:
+                    best, best_c = text.lstrip("0") or text, float(conf)
         if best is not None:
             self.votes[tid][best] += 1
             self.reads += 1
@@ -550,9 +568,9 @@ def main() -> int:
     nums = parser.add_argument_group("shirt numbers (optional OCR)")
     nums.add_argument("--read-numbers", action="store_true",
                       help="read shirt numbers with OCR and write <output>.numbers.csv (needs easyocr; adds time)")
-    nums.add_argument("--numbers-max-reads", type=int, default=6)
-    nums.add_argument("--numbers-interval", type=float, default=1.0)
-    nums.add_argument("--numbers-min-box-px", type=int, default=55)
+    nums.add_argument("--numbers-max-reads", type=int, default=10)
+    nums.add_argument("--numbers-interval", type=float, default=0.6)
+    nums.add_argument("--numbers-min-box-px", type=int, default=40)
     limits = parser.add_argument_group("resource limits (keep the PC usable)")
     limits.add_argument("--cpu-threads", type=int, default=0, help="max CPU threads (0 = default)")
     limits.add_argument("--cpu-cores", type=int, default=0, help="use only the first N logical CPUs (0 = all)")

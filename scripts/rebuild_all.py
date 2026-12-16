@@ -31,6 +31,7 @@ have_tracking = bool(list(RUNS.glob("*/*_tracking.csv")))
 STEPS = [
     ("build_trackb_metrics.py", "team metrics", have_reports),
     ("build_ppda.py",           "PPDA (pressing)", have_tracking),
+    ("build_player_ids.py",     "player identities (OCR numbers -> names)", have_reports),
     ("build_fmcards.py",        "physical cards", have_reports),
     ("build_scouting.py",       "per-team scouting", have_reports),
     ("build_replay_data.py",    "2D replay data", have_tracking),

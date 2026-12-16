@@ -414,7 +414,11 @@ function renderPhysical(){
   if(!ids.length)return`<div class="empty">No physical data. Run <code>scripts/build_fmcards.py</code> and reload.</div>`;
   const fm=FM[anMatch],maxD=Math.max(fm.teams.home.totals.distance_km||0,fm.teams.away.totals.distance_km||0,1);
   const card=(side,col,name,t)=>{const T=t.totals||{};
-    const rows=(t.top||[]).map(p=>`<tr><td>${p.number?("#"+p.number):("frag "+String(p.track_id).slice(-4))}</td>
+    const named=(t.players||[]).filter(p=>p.name).length?t.players:null;
+    const list=named||t.top||[];
+    const label=named?"Players (resolved numbers)":"Top running outputs (track fragments)";
+    const who=p=>named?`${p.name?esc(p.name):"#"+esc(p.number)}${p.number?` <span class="muted">#${esc(p.number)}</span>`:""}`:(p.number?("#"+esc(p.number)):("frag "+String(p.track_id).slice(-4)));
+    const rows=list.map(p=>`<tr><td>${who(p)}</td>
       <td class="n">${p.minutes}</td><td class="n">${p.distance_m}</td><td class="n">${p.dist_per_min}</td><td class="n">${p.sprint_distance_m}</td></tr>`).join("");
     return`<div class="card"><div style="font-weight:800;color:${col}">${esc(name)}</div>
       <div class="tablewrap"><table class="tb"><tbody>
@@ -422,11 +426,11 @@ function renderPhysical(){
       <tr><td>High-intensity</td><td class="n">${T.hi_distance_km??"—"} km</td></tr>
       <tr><td>Sprint distance</td><td class="n">${T.sprint_distance_km??"—"} km</td></tr>
       <tr><td>Ball touches (tracked)</td><td class="n">${T.touches??"—"}</td></tr></tbody></table></div>
-      <div class="k" style="font-size:11px;text-transform:uppercase;margin:10px 0 2px;color:var(--muted)">Top running outputs (track fragments)</div>
-      <div class="tablewrap"><table class="tb"><thead><tr><th>Frag</th><th class="n">min</th><th class="n">dist m</th><th class="n">m/min</th><th class="n">spr m</th></tr></thead>
+      <div class="k" style="font-size:11px;text-transform:uppercase;margin:10px 0 2px;color:var(--muted)">${label}</div>
+      <div class="tablewrap"><table class="tb"><thead><tr><th>${named?"Player":"Frag"}</th><th class="n">min</th><th class="n">dist m</th><th class="n">m/min</th><th class="n">spr m</th></tr></thead>
       <tbody>${rows||'<tr><td colspan="5" class="note">no data</td></tr>'}</tbody></table></div></div>`};
   return picker+`<div class="heat2">${card("home",hc="#d7263d",fm.home_name,fm.teams.home)}${card("away","#1d5fc4",fm.away_name,fm.teams.away)}</div>
-    <p class="note" style="margin-top:10px"><b>Tracked</b> distance = only while players were on camera/tracked, so compare within a match, not across. Identities are unresolved (shirt-number OCR too sparse), so "top outputs" are track fragments, not named players.</p>`;
+    <p class="note" style="margin-top:10px"><b>Tracked</b> distance = only while players were on camera/tracked, so compare within a match, not across. Where shirt numbers were read, fragments are merged into <b>named players</b>; otherwise the list shows the longest track fragments (run the improved OCR on Kaggle to resolve more names).</p>`;
 }
 function renderReplay(){
   const base=(location.hostname.includes("claude")||location.pathname.includes("/artifact"))?"replay_viewer.html":"../site/replay_viewer.html";

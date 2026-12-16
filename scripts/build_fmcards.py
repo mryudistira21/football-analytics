@@ -51,6 +51,13 @@ def process(d):
     totals = json.load(open(pj[0])).get("team_totals", {})
     report = json.load(open(rep[0]))
     nums = load_numbers(d)
+    # resolved identities (track_id -> number + name), when build_player_ids has run
+    pid = glob.glob(str(d / "report" / "*_player_ids.json"))
+    tid_num, tid_name = {}, {}
+    if pid:
+        bt = json.load(open(pid[0])).get("by_track", {})
+        for tid, info in bt.items():
+            tid_num[tid] = info.get("number"); tid_name[tid] = info.get("name")
     rows = defaultdict(list)
     with open(pc[0]) as f:
         for r in csv.DictReader(f):
@@ -61,24 +68,46 @@ def process(d):
             if mins < MIN_MINUTES:
                 continue
             tm = r["team"] if r["team"] in ("home", "away") else ("home" if r["team"] == report.get("home") else "away")
+            tid = r["track_id"]
             rows[tm].append({
-                "track_id": r["track_id"], "number": nums.get(r["track_id"]),
+                "track_id": tid, "number": tid_num.get(tid) or nums.get(tid),
+                "name": tid_name.get(tid),
                 "minutes": round(mins, 1), "distance_m": round(dist),
                 "dist_per_min": round(float(r.get("dist_per_min", 0))),
                 "hi_distance_m": round(float(r.get("hi_distance_m", 0))),
                 "sprint_distance_m": round(float(r.get("sprint_distance_m", 0))),
                 "top_speed_kmh": round(float(r.get("top_speed_kmh", 0)), 1),
             })
+
+    def aggregate_players(side_rows):
+        """Merge fragments that share a resolved number into one named player."""
+        byn = {}
+        for x in side_rows:
+            if not x["number"]:
+                continue
+            p = byn.setdefault(x["number"], {"number": x["number"], "name": x["name"],
+                "minutes": 0.0, "distance_m": 0, "hi_distance_m": 0, "sprint_distance_m": 0,
+                "top_speed_kmh": 0.0, "fragments": 0})
+            p["minutes"] += x["minutes"]; p["distance_m"] += x["distance_m"]
+            p["hi_distance_m"] += x["hi_distance_m"]; p["sprint_distance_m"] += x["sprint_distance_m"]
+            p["top_speed_kmh"] = max(p["top_speed_kmh"], x["top_speed_kmh"])
+            p["name"] = p["name"] or x["name"]; p["fragments"] += 1
+        for p in byn.values():
+            p["minutes"] = round(p["minutes"], 1)
+            p["dist_per_min"] = round(p["distance_m"] / p["minutes"]) if p["minutes"] else 0
+        return sorted(byn.values(), key=lambda p: p["distance_m"], reverse=True)
+
     teams = {}
     for side in ("home", "away"):
         top = sorted(rows[side], key=lambda x: x["distance_m"], reverse=True)[:TOP_N]
         teams[side] = {"totals": totals.get(side, {}), "top": top,
-                       "fragments": len(rows[side])}
+                       "players": aggregate_players(rows[side]), "fragments": len(rows[side])}
+    named = sum(1 for t in teams.values() for p in t["players"] if p.get("name"))
     return {"match_id": report.get("match_id", d.name),
             "home_name": report.get("home"), "away_name": report.get("away"),
             "score": report.get("score"), "round": report.get("round"),
-            "resolved_numbers": sum(1 for t in teams.values() for p in t["top"] if p["number"]),
-            "teams": teams}
+            "resolved_numbers": sum(len(t["players"]) for t in teams.values()),
+            "named_players": named, "teams": teams}
 
 def main():
     out = {}
