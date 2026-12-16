@@ -2,7 +2,7 @@
 """Download match videos for one or more rounds, into per-round folders.
 
 Wraps src/download_match.py (same yt-dlp setup, cookie-free player-client
-rotation; best quality up to --height, any codec/fps, by default). Files land in:
+rotation; best quality between --min-height and --height, any codec/fps, by default). Files land in:
 
     <out>/Pekan N/<GROUP>_<home>_vs_<away>[_babak1|_babak2].mp4
 
@@ -27,8 +27,8 @@ Already-downloaded files are SKIPPED by checking <out> (the folder you pass with
 afterwards, a blank Drive will not stop a re-run from skipping, because the check
 looks at /content. Use --redownload to force.
 
-Full matches are ~1-2 GB each at 720p; a half is roughly half that. --height 480
-for smaller files.
+Full matches are ~1-2 GB each at 720p; a half is roughly half that.
+By default, only formats from 480p through 720p are accepted.
 """
 import argparse, json, os, re, subprocess, sys
 from pathlib import Path
@@ -61,14 +61,17 @@ def main():
     ap.add_argument("--group", help="filter to one group: A, B or C")
     ap.add_argument("--team", help="filter to matches involving this short code, e.g. BTL")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"base output folder (default {DEFAULT_OUT})")
-    ap.add_argument("--height", type=int, default=720, help="max height (480/720/1080, default 720)")
-    ap.add_argument("--fps", type=int, default=0, help="max fps (0 = no cap, grabs HD even if 60fps; 30 stays <=30fps but can cap HD-60-only uploads at 480p)")
+    ap.add_argument("--min-height", type=int, default=480, help="minimum video height (default 480)")
+    ap.add_argument("--height", type=int, default=720, help="maximum video height (default 720)")
+    ap.add_argument("--fps", type=int, default=0, help="max fps (0 = no cap; an FPS cap can exclude HD-only 60fps formats)")
     ap.add_argument("--halves", action="store_true", help="download BOTH halves as separate files")
     ap.add_argument("--half", choices=["first", "second"], help="download only one half")
     ap.add_argument("--redownload", action="store_true", help="re-download even if the file exists")
     ap.add_argument("--cookies", type=Path, help="optional cookies.txt if a video is age/region gated")
     ap.add_argument("--dry-run", action="store_true", help="list what would download, do nothing")
     a = ap.parse_args()
+    if a.min_height < 1 or a.min_height > a.height:
+        ap.error("--min-height must be positive and <= --height")
 
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     matches = cfg["matches"] if isinstance(cfg, dict) else cfg
@@ -116,7 +119,8 @@ def main():
                 print(f"  ✓ already in {out_dir.name}/: {target.name}  (use --redownload to force)")
                 skip += 1; continue
             cmd = [sys.executable, str(DL), m["video_url"], "--out", str(out_dir),
-                   "--name", name0 + suffix, "--height", str(a.height), "--fps", str(a.fps)]
+                   "--name", name0 + suffix, "--min-height", str(a.min_height),
+                   "--height", str(a.height), "--fps", str(a.fps)]
             if a.cookies:
                 cmd += ["--cookies", str(a.cookies)]
             if perkey:
