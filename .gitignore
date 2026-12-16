@@ -28,3 +28,8 @@ __pycache__/
 Thumbs.db
 runs/
 site/replay/*_*.json
+
+# local serve staging
+site/ppda.json
+site/fmcards.json
+_local.html
