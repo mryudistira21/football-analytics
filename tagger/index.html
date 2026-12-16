@@ -219,6 +219,7 @@ table.grid th.n{text-align:right}
     <select id="matchSel"></select>
     <button class="btn small" id="newMatchBtn">New match</button>
     <button class="btn small ghost" id="editMatchBtn">Settings</button>
+    <button class="btn small ghost" id="runAnalysisBtn" title="Get the command to run Track B tracking for this match">Run analysis</button>
   </div>
   <div class="store" id="storeState"><span class="dot"></span><span>Connecting storage…</span></div>
 </header>
@@ -228,9 +229,23 @@ table.grid th.n{text-align:right}
   <button class="btn small primary" id="startRealBtn">Set up my match</button>
 </div>
 
+<section class="panel" id="analysisPanel" hidden style="max-width:1100px;margin:0 auto 16px">
+  <div class="panel-h"><h2>Run Track B analysis</h2><span class="note">Tracking is the heavy step — choose where it runs.</span></div>
+  <div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
+    <button class="btn small primary" type="button" data-anmode="gpu">On my GPU (RTX 2070)</button>
+    <button class="btn small" type="button" data-anmode="cpu">On my CPU (no GPU)</button>
+    <button class="btn small" type="button" data-anmode="kaggle">On Kaggle (2×T4)</button>
+  </div>
+  <div class="note" id="anModeNote" style="margin-bottom:6px"></div>
+  <textarea id="anCmd" class="mono" readonly style="width:100%;height:84px;white-space:pre-wrap"></textarea>
+  <div class="row" style="gap:6px;margin-top:8px"><button class="btn small" type="button" id="anCopy">Copy command</button><button class="btn small ghost" type="button" id="anClose">Close</button></div>
+  <p class="note" id="anWhich" style="margin-top:8px"></p>
+</section>
+
 <section class="panel" id="setupPanel" hidden style="max-width:1500px;margin:0 auto 16px">
   <div class="panel-h"><h2 id="setupTitle">New match</h2><span class="note">Team names, colors and lineups appear in every chart.</span></div>
   <form id="setupForm" class="setup">
+    <div class="field" id="fPrefillField" style="grid-column:1/-1" hidden><label class="label" for="fPrefill">Prefill from a fixture</label><div class="inl" style="flex-wrap:wrap"><select id="fPrefill" style="min-width:320px"><option value="">Choose a match from the league config…</option></select><span class="note">Fills teams, colours, match ID, direction, kick-off times and line-ups from <code>matches/*.json</code> + <code>clubs.json</code>. Edit anything after.</span></div></div>
     <div class="field"><label class="label" for="fName">Match name</label><input type="text" id="fName" placeholder="PERSIBA Bantul vs Gresik United"></div>
     <div class="field"><label class="label" for="fMid">Match ID</label><input type="text" id="fMid" class="mono" placeholder="persiba_gresik_20261113" autocomplete="off" spellcheck="false"><span class="note" id="fMidNote">Optional. Use the match_id from <code>matches/*.json</code> so the Tagger CSV and Track B line up. Blank = automatic. Fixed once the match is created.</span></div>
     <div class="field"><label class="label" for="fHome">Home team</label><div class="inl"><input type="text" id="fHome" placeholder="PERSIBA Bantul"><input type="color" id="fHc" value="#d7263d" aria-label="Home color"></div></div>
@@ -351,6 +366,7 @@ table.grid th.n{text-align:right}
         <button role="tab" data-tab="heat" aria-selected="false">Hot areas</button>
         <button role="tab" data-tab="moments" aria-selected="false">Moments</button>
         <button role="tab" data-tab="review" aria-selected="false">Review (Track B)</button>
+        <button role="tab" data-tab="replay" aria-selected="false">Replay</button>
         <button role="tab" data-tab="log" aria-selected="false">Log</button>
       </div>
       <div class="row" style="margin:0 0 10px;gap:8px"><span class="label">Period</span>
@@ -1494,9 +1510,16 @@ async function reviewExport(){
   try{await dl.save({filename:`${S.match.id}_review.json`,data});toast("Review saved")}catch(err){if(err&&err.code!=="declined")toast("Download didn't work here")}
 }
 
+function renderReplayTab(){
+  const onArtifact=location.hostname.includes("claude")||location.pathname.includes("/artifact");
+  const src=onArtifact?"https://claude.ai/artifact/SsMB7JdKwovWZxEpPdwi8f":"../site/replay_viewer.html";
+  return `<p class="note" style="margin:0 0 8px">Animated Track B tracking — trails, space control, team shape, heatmap. Pick a match inside the viewer.</p>
+    <iframe class="replayframe" src="${src}" style="width:100%;height:72vh;border:1px solid var(--line);border-radius:8px;background:#0d1117"></iframe>`;
+}
 function renderTab(){
   const t=S.tab,b=$("#tabBody");
   const ps=$("#periodSel");if(ps){ps.value=S.f.period;const pn=$("#periodNote");if(pn)pn.textContent=S.f.period==="all"?"":`${AEV().length} of ${S.events.length} events`;}
+  if(t==="replay"){if(!b.querySelector("iframe.replayframe"))b.innerHTML=renderReplayTab();return}
   b.innerHTML={summary:renderSummary,players:renderPlayers,shots:renderShots,passes:renderPasses,network:renderNetwork,heat:renderHeat,moments:renderMoments,review:renderReview,log:renderLog}[t]();
   if(t==="review")bindReview();
   const bind=pairs=>pairs.forEach(([s,k,reset])=>{const el=$(s);if(!el)return;el.value=S.f[k];el.onchange=()=>{S.f[k]=el.value;if(reset)S.f[reset]="all";renderTab()}});
@@ -1558,6 +1581,7 @@ function showSetup(m){
   $("#fHc").value=m?.hc||"#d7263d";$("#fAc").value=m?.ac||"#f2c230";$("#fDir").value=m?.dir||"R";$("#fEtDir").value=m?.etdir||"";$("#fOff").value=m?fmt(m.offset||0):"";
   $("#fLuH").value=lineupText(m?.lu?.h);$("#fLuA").value=lineupText(m?.lu?.a);
   sqRefresh();
+  const pfs=$("#fPrefill");if(pfs)pfs.value="";fillPrefill();
   $("#setupDelete").hidden=!m;$("#fHome").focus();
   $("#setupPanel").scrollIntoView({block:"start",behavior:"smooth"});
 }
@@ -1781,8 +1805,68 @@ var Tele=(()=>{
 })();
 $("#teleBtn").onclick=()=>Tele.open();
 
+/* ---------- league data: one-tap match setup from clubs.json + fixtures ---------- */
+let FIXT=[];
+async function tryFetchJSON(paths){for(const p of paths){try{const r=await fetch(p);if(r.ok)return await r.json()}catch(e){}}return null}
+async function loadLeagueData(){
+  if(!Squads.clubs().length){
+    const cj=await tryFetchJSON(["clubs.json","../data/clubs.json"]);
+    if(cj&&Array.isArray(cj.clubs)){Squads.save(cj);sqRefresh()}
+  }
+  const cfg=await tryFetchJSON(["fixtures.json","../matches/persiba_2026-27.json"]);
+  if(cfg){const ms=cfg.matches||cfg;FIXT=Array.isArray(ms)?ms.filter(m=>m.home&&m.away):[]}
+  fillPrefill();
+}
+function clubBy(name){const n=(name||"").toLowerCase();return Squads.clubs().find(c=>(c.name||"").toLowerCase()===n||(c.short||"").toLowerCase()===n)}
+function fillPrefill(){
+  const sel=$("#fPrefill"),fld=$("#fPrefillField");if(!sel||!fld)return;
+  if(!FIXT.length){fld.hidden=true;return}
+  fld.hidden=!!editing;
+  sel.innerHTML=`<option value="">Choose a match from the league config…</option>`+
+    FIXT.map((m,i)=>`<option value="${i}">${esc((m.round?m.round+": ":"")+m.home+" vs "+m.away+(m.score?` (${m.score.join("–")})`:""))}</option>`).join("");
+}
+function prefillFrom(m){
+  const hc=clubBy(m.home),ac=clubBy(m.away);
+  $("#fName").value=`${m.home} vs ${m.away}`;
+  if(m.match_id){$("#fMid").value=m.match_id}
+  $("#fHome").value=m.home;$("#fAway").value=m.away;
+  const setcol=(el,c)=>{if(c&&/^#?[0-9a-fA-F]{6}$/.test(c))el.value=c[0]==="#"?c:"#"+c};
+  if(hc)setcol($("#fHc"),hc.color);if(ac)setcol($("#fAc"),ac.color);
+  if(m.home_dir_1h==="R"||m.home_dir_1h==="L")$("#fDir").value=m.home_dir_1h;
+  const per=m.periods||{};
+  if(per["1"]&&per["1"][0])$("#fK1").value=per["1"][0];
+  if(per["2"]&&per["2"][0])$("#fK2").value=per["2"][0];
+  const lu=club=>!club||!club.players?"":club.players.map(p=>({n:String(p.number),nm:p.name||""})).sort((a,b)=>(+a.n||999)-(+b.n||999)).map(p=>`${p.n} ${p.nm}`).join("\n");
+  const hl=lu(hc),al=lu(ac);if(hl)$("#fLuH").value=hl;if(al)$("#fLuA").value=al;
+  toast(`Prefilled ${m.home} vs ${m.away}`);
+}
+$("#fPrefill").onchange=e=>{const i=e.target.value;if(i==="")return;prefillFrom(FIXT[+i])};
+
+/* ---------- run-analysis launcher (CPU / GPU / Kaggle commands) ---------- */
+let anMode="gpu";
+function anBuild(){
+  const real=S.match&&!S.match.demo;const mid=real?S.match.id:"<match_id>";
+  const cfg="matches\\persiba_2026-27.json",root="D:\\Video-Bola-Analis";
+  const note=$("#anModeNote"),cmd=$("#anCmd"),which=$("#anWhich");
+  if(anMode==="gpu"){
+    note.textContent="Uses your RTX 2070 — fastest locally. Run in the project folder (PowerShell):";
+    cmd.value=`.\\.venv\\Scripts\\python.exe scripts\\run_match.py --config ${cfg} --match ${mid} --root "${root}" --download --profile balanced`;
+  }else if(anMode==="cpu"){
+    note.textContent="Forces CPU (no GPU) — slower, keeps the GPU free. PowerShell:";
+    cmd.value=`$env:CUDA_VISIBLE_DEVICES=""; .\\.venv\\Scripts\\python.exe scripts\\run_match.py --config ${cfg} --match ${mid} --root "${root}" --download --profile light`;
+  }else{
+    note.textContent="Run on Kaggle's 2×T4. Put this match id in the MATCHES cell of the Track B Kaggle notebook:";
+    cmd.value=`MATCHES = ["${mid}"]`;
+  }
+  which.innerHTML=real?`For <b>${esc(S.match.name||mid)}</b>. Result: ${anMode==="kaggle"?"your Drive":"<code>runs/"+esc(mid)+"</code>"} → import the bundle in the Hub or the Review (Track B) tab. Tracking runs in your terminal, so it won't lock this tagger; keep tagging or close it.`:`Open or create a real match first (use <b>New match → Prefill from a fixture</b>) so the command carries its match id.`;
+}
+$("#runAnalysisBtn").onclick=()=>{$("#analysisPanel").hidden=false;anBuild();$("#analysisPanel").scrollIntoView({block:"start",behavior:"smooth"})};
+document.querySelectorAll("[data-anmode]").forEach(b=>b.onclick=()=>{anMode=b.dataset.anmode;document.querySelectorAll("[data-anmode]").forEach(x=>x.classList.toggle("primary",x===b));anBuild()});
+$("#anClose").onclick=()=>{$("#analysisPanel").hidden=true};
+$("#anCopy").onclick=()=>{const t=$("#anCmd");t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast("Command copied"),()=>toast("Select and copy the text"))}catch(e){toast("Select and copy the text")}};
+
 /* ---------- boot ---------- */
-Squads.load();loadDemo();numFocus();
+Squads.load();loadDemo();numFocus();loadLeagueData();
 (async()=>{
   await Store.init();
   try{S.matches=(await Store.listMatches()).sort((a,b)=>String(a.created).localeCompare(String(b.created)))}catch(e){S.matches=[]}
