@@ -33,3 +33,5 @@ site/replay/*_*.json
 site/ppda.json
 site/fmcards.json
 _local.html
+hub/ppda.json
+hub/fmcards.json

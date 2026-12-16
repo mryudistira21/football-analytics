@@ -31,11 +31,13 @@ PAGES = [
 ]
 
 def stage_data():
+    hub = REPO / "hub"
     for f in ("ppda.json", "fmcards.json"):
         src = REPO / "data" / f
         if src.exists():
             shutil.copy2(src, SITE / f)
-            print(f"  staged data/{f} -> site/{f}")
+            shutil.copy2(src, hub / f)   # the hub's Analysis tab fetches these too
+            print(f"  staged data/{f} -> site/ and hub/")
     # replay JSONs are generated from bundles; build if we have bundles but no output
     have_bundles = list((REPO / "runs").glob("*/*_tracking.csv"))
     have_replay = list((SITE / "replay").glob("*_*.json")) if (SITE / "replay").exists() else []

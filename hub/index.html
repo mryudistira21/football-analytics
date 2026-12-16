@@ -109,10 +109,10 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
     <button role="tab" data-tab="fixtures" aria-selected="false">Fixtures</button>
     <button role="tab" data-tab="clubs" aria-selected="false">Clubs</button>
     <button role="tab" data-tab="players" aria-selected="false">Players</button>
-    <button role="tab" data-tab="scorers" aria-selected="false">Scorers</button>
-    <button role="tab" data-tab="status" aria-selected="false">Status</button>
+    <button role="tab" data-tab="analysis" aria-selected="false">Analysis</button>
+    <button role="tab" data-tab="replay" aria-selected="false">Replay</button>
     <button role="tab" data-tab="scouting" aria-selected="false">Scouting</button>
-    <button role="tab" data-tab="analysis" aria-selected="false">My analysis</button>
+    <button role="tab" data-tab="status" aria-selected="false">Status</button>
   </nav>
   <main id="body"><div class="empty">Loading league data…</div></main>
 </div>
@@ -125,6 +125,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const PL=105,PW=68,MYCLUB="BTL",TAGGER="https://claude.ai/artifact/9d6kEj3CJLuLTadYPLgNBp";
 let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)};
 let DATA=null, byShort={}, byName={}, view={tab:"standings"}, analyses=[], anPeriod="all";
+let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis tab state
 
 /* ---------- storage for imported analyses ---------- */
 const Store={db:null,
@@ -150,6 +151,9 @@ const Store={db:null,
   try{
     const r=await fetch("data.json");DATA=await r.json();
   }catch(e){$("#body").innerHTML=`<div class="empty">Could not load <code>data.json</code>. It must sit next to this page.</div>`;return}
+  // optional analytics data (PPDA + physical); hub still works without them
+  try{PPDA=await (await fetch("ppda.json")).json()}catch(e){PPDA={}}
+  try{FM=await (await fetch("fmcards.json")).json()}catch(e){FM={}}
   DATA.clubs.forEach(c=>{byShort[c.short]=c;byName[c.name.toUpperCase()]=c});
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
@@ -164,7 +168,7 @@ function render(){
   if(!DATA){return}
   if(view.club){b.innerHTML=renderClub(view.club);wire();return}
   if(view.analysis){b.innerHTML=renderAnalysisDetail(view.analysis);wire();return}
-  b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,scorers:renderScorers,status:renderStatus,scouting:renderScouting,analysis:renderAnalysisTab}[view.tab]||renderStandings)();
+  b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,analysis:renderAnalysis,replay:renderReplay,status:renderStatus,scouting:renderScouting}[view.tab]||renderStandings)();
   wire();
 }
 function wire(){
@@ -176,6 +180,8 @@ function wire(){
   document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!confirm("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
   document.querySelectorAll("[data-anper]").forEach(el=>el.onclick=()=>{anPeriod=el.dataset.anper;render()});
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
+  document.querySelectorAll("[data-ansub]").forEach(el=>el.onclick=()=>{anSub=el.dataset.ansub;render()});
+  const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
 }
 const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${cls}"><span class="swatch" style="background:${c?esc(c.color):"#888"}"></span><span>${c?esc(c.name):esc(short)}</span></span>`};
 
@@ -344,7 +350,62 @@ function renderPlayerRows(q){
   document.querySelectorAll("#playerRows [data-club]").forEach(el=>el.onclick=()=>{view={tab:"players",club:el.dataset.club};render();window.scrollTo(0,0)});
 }
 
-/* ---------- scorers ---------- */
+/* ---------- Analysis (consolidated: scorers + pressing + physical + imports) ---------- */
+function renderAnalysis(){
+  const subs=[["scorers","Scorers"],["pressing","Pressing · PPDA"],["physical","Physical"],["imports","Imports"]];
+  const bar=`<div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">${subs.map(([k,l])=>
+    `<button class="btn small ${k===anSub?"primary":""}" data-ansub="${k}">${l}</button>`).join("")}</div>`;
+  const body=({scorers:renderScorers,pressing:renderPressing,physical:renderPhysical,imports:renderAnalysisTab}[anSub]||renderScorers)();
+  return bar+body;
+}
+function matchPicker(store){
+  const ids=Object.keys(store);
+  if(!ids.length)return{ids,picker:""};
+  if(!anMatch||!store[anMatch])anMatch=ids[0];
+  const opt=id=>{const m=store[id];const sc=m.score?m.score.join("–"):"";return`<option value="${esc(id)}" ${id===anMatch?"selected":""}>${esc((m.round?m.round+": ":"")+m.home_name+" "+sc+" "+m.away_name)}</option>`};
+  return{ids,picker:`<select id="anMatch" class="btn small" style="max-width:420px;margin-bottom:12px">${ids.map(opt).join("")}</select>`};
+}
+function renderPressing(){
+  const {ids,picker}=matchPicker(PPDA);
+  if(!ids.length)return`<div class="empty">No pressing data. Run <code>scripts/build_ppda.py</code> and reload.</div>`;
+  const p=PPDA[anMatch],hc="#d7263d",ac="#1d5fc4";
+  const card=(side,col,o)=>{const hard=o.ppda_proxy!=null&&o.ppda_proxy<=1.1;return`<div class="card">
+    <div style="font-weight:800;color:${col}">${esc(o.team)}${hard?` <span class="badge" style="background:#1f7a4a;color:#fff">high press</span>`:""}</div>
+    <div style="font-size:34px;font-weight:800">${o.ppda_proxy??"—"}</div><div class="note">PPDA press index — lower = harder press</div>
+    <div class="tablewrap" style="margin-top:8px"><table class="tb"><tbody>
+    <tr><td>Pressing closes</td><td class="n"><b>${o.pressing_actions}</b></td></tr>
+    <tr><td>Opp build-up receipts allowed</td><td class="n"><b>${o.opp_buildup_receipts}</b></td></tr>
+    <tr><td>…under pressure</td><td class="n"><b>${o.receipts_under_pressure}</b></td></tr>
+    </tbody></table></div></div>`};
+  return picker+`<div class="heat2">${card("home",hc,p.home)}${card("away",ac,p.away)}</div>
+    <p class="note" style="margin-top:10px"><b>Tracking proxy</b>, not event-data PPDA: opponent build-up ball-receipts allowed ÷ our pressing closes (within 3 m of the ball) in the opponent's own 60%. Directional and comparable across our tracked matches.</p>`;
+}
+function renderPhysical(){
+  const {ids,picker}=matchPicker(FM);
+  if(!ids.length)return`<div class="empty">No physical data. Run <code>scripts/build_fmcards.py</code> and reload.</div>`;
+  const fm=FM[anMatch],maxD=Math.max(fm.teams.home.totals.distance_km||0,fm.teams.away.totals.distance_km||0,1);
+  const card=(side,col,name,t)=>{const T=t.totals||{};
+    const rows=(t.top||[]).map(p=>`<tr><td>${p.number?("#"+p.number):("frag "+String(p.track_id).slice(-4))}</td>
+      <td class="n">${p.minutes}</td><td class="n">${p.distance_m}</td><td class="n">${p.dist_per_min}</td><td class="n">${p.sprint_distance_m}</td></tr>`).join("");
+    return`<div class="card"><div style="font-weight:800;color:${col}">${esc(name)}</div>
+      <div class="tablewrap"><table class="tb"><tbody>
+      <tr><td>Tracked distance</td><td class="n"><b>${T.distance_km??"—"} km</b></td></tr>
+      <tr><td>High-intensity</td><td class="n">${T.hi_distance_km??"—"} km</td></tr>
+      <tr><td>Sprint distance</td><td class="n">${T.sprint_distance_km??"—"} km</td></tr>
+      <tr><td>Ball touches (tracked)</td><td class="n">${T.touches??"—"}</td></tr></tbody></table></div>
+      <div class="k" style="font-size:11px;text-transform:uppercase;margin:10px 0 2px;color:var(--muted)">Top running outputs (track fragments)</div>
+      <div class="tablewrap"><table class="tb"><thead><tr><th>Frag</th><th class="n">min</th><th class="n">dist m</th><th class="n">m/min</th><th class="n">spr m</th></tr></thead>
+      <tbody>${rows||'<tr><td colspan="5" class="note">no data</td></tr>'}</tbody></table></div></div>`};
+  return picker+`<div class="heat2">${card("home",hc="#d7263d",fm.home_name,fm.teams.home)}${card("away","#1d5fc4",fm.away_name,fm.teams.away)}</div>
+    <p class="note" style="margin-top:10px"><b>Tracked</b> distance = only while players were on camera/tracked, so compare within a match, not across. Identities are unresolved (shirt-number OCR too sparse), so "top outputs" are track fragments, not named players.</p>`;
+}
+function renderReplay(){
+  const base=(location.hostname.includes("claude")||location.pathname.includes("/artifact"))?"replay_viewer.html":"../site/replay_viewer.html";
+  return `<p class="note" style="margin-bottom:8px">Animated Track B tracking — trails, space control, team shape, heatmap. Pick a match inside the viewer.</p>
+    <iframe src="${base}" style="width:100%;height:78vh;border:1px solid var(--line,#d3dcd5);border-radius:10px;background:#0d1117"></iframe>`;
+}
+
+/* ---------- scorers (a sub-view of Analysis) ---------- */
 function renderScorers(){
   return `<div class="card" style="max-width:520px"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th><th class="n">Goals</th></tr></thead><tbody>
     ${DATA.scorers.map((s,i)=>`<tr class="clickable" data-club="${esc(s.club)}"><td class="n">${i+1}</td><td>${esc(s.name)}</td>
@@ -369,10 +430,7 @@ function renderScouting(){
     <div class="muted" style="font-size:11px;margin-top:6px">Rata-rata ${p(T.agg.poss)} bola · ${T.agg.gf}–${T.agg.ga} gol (${T.agg.nknown} skor diketahui)</div></div>`;
   return`<h2 style="margin:0 0 2px">${esc(S.title)}</h2><div class="muted" style="margin-bottom:10px">${esc(S.when)}</div>
     ${S.result?`<div class="card" style="margin-bottom:12px;border-left:4px solid #2ea043"><b>${esc(S.result)}</b></div>`:""}
-    ${(S.replay||S.pressing)?`<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px">
-      ${S.replay?`<a href="${esc(S.replay)}" style="color:${rd};font-weight:700;text-decoration:none">▶ 2D Replay (tracking)</a>`:""}
-      ${S.pressing?`<a href="${esc(S.pressing)}" style="color:${rd};font-weight:700;text-decoration:none">⁍ Pressing &amp; Physical (PPDA)</a>`:""}
-    </div>`:""}
+    <div class="note" style="margin-bottom:12px">See the <b>Replay</b> and <b>Analysis → Pressing/Physical</b> tabs for the tracking view of this match.</div>
     <div class="card" style="margin-bottom:12px">${esc(S.verdict)}</div>
     <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
       ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>
