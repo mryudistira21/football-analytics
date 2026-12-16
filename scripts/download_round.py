@@ -1,27 +1,34 @@
 #!/usr/bin/env python3
-"""Download every match video for one or more rounds, into per-round folders.
+"""Download match videos for one or more rounds, into per-round folders.
 
 Wraps src/download_match.py (same yt-dlp setup, cookie-free player-client
 rotation, 720p/30fps H.264 by default). Files land in:
 
-    <out>/Pekan N/<GROUP>_<home>_vs_<away>.mp4
+    <out>/Pekan N/<GROUP>_<home>_vs_<away>[_babak1|_babak2].mp4
 
 so you can drop each "Pekan N" folder straight into your Drive
 "Analisis Video Bola" folder.
 
+MODES
+  (default)    one file per match = the FULL video.
+  --halves     TWO files per match, babak 1 and babak 2, cut at the config's
+               period times (keyframe cut, no re-encode — fast, no GPU).
+  --half first|second   just one half.
+
 Examples
 --------
-  # this week's round, all groups, into the default video folder:
-  python scripts/download_round.py 8
+  python scripts/download_round.py 8 --halves            # both halves, every match in Pekan 8
+  python scripts/download_round.py 8 --group B --halves  # both halves, Group B only (4 matches)
+  python scripts/download_round.py 8                     # full videos, every match
+  python scripts/download_round.py all --team BTL --halves
 
-  # rounds 8 and 9, Group B only, straight into your Drive:
-  python scripts/download_round.py 8,9 --group B --out "G:/My Drive/Analisis Video Bola"
+Already-downloaded files are SKIPPED by checking <out> (the folder you pass with
+--out) — NOT your Drive. If you download to /content on Colab and copy to Drive
+afterwards, a blank Drive will not stop a re-run from skipping, because the check
+looks at /content. Use --redownload to force.
 
-  # just PERSIBA's matches across all rounds:
-  python scripts/download_round.py all --team BTL
-
-Already-downloaded files are skipped. Full matches are large (~1-2 GB each at
-720p); use --height 480 for smaller files, or --first / --second for one half.
+Full matches are ~1-2 GB each at 720p; a half is roughly half that. --height 480
+for smaller files.
 """
 import argparse, json, os, re, subprocess, sys
 from pathlib import Path
@@ -44,9 +51,6 @@ SHORT = {  # display name -> short, for tidy filenames
 }
 def short(nm):
     return SHORT.get(nm.strip().lower(), re.sub(r"[^A-Za-z]", "", nm)[:4].upper())
-def sane(s):
-    return re.sub(r"[^A-Za-z0-9]+", "", s)
-
 def round_num(r):
     m = re.search(r"\d+", r or "")
     return m.group() if m else r
@@ -59,7 +63,9 @@ def main():
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"base output folder (default {DEFAULT_OUT})")
     ap.add_argument("--height", type=int, default=720, help="max height (480/720/1080, default 720)")
     ap.add_argument("--fps", type=int, default=30)
-    ap.add_argument("--half", choices=["first", "second"], help="download only one half (needs period times)")
+    ap.add_argument("--halves", action="store_true", help="download BOTH halves as separate files")
+    ap.add_argument("--half", choices=["first", "second"], help="download only one half")
+    ap.add_argument("--redownload", action="store_true", help="re-download even if the file exists")
     ap.add_argument("--cookies", type=Path, help="optional cookies.txt if a video is age/region gated")
     ap.add_argument("--dry-run", action="store_true", help="list what would download, do nothing")
     a = ap.parse_args()
@@ -67,6 +73,14 @@ def main():
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     matches = cfg["matches"] if isinstance(cfg, dict) else cfg
     want = None if a.rounds.lower() == "all" else {round_num(f"Pekan {x.strip()}") for x in a.rounds.split(",")}
+
+    # which parts to grab per match
+    if a.halves:
+        parts = [("first", "_babak1", "1"), ("second", "_babak2", "2")]
+    elif a.half:
+        parts = [(a.half, "_babak1" if a.half == "first" else "_babak2", "1" if a.half == "first" else "2")]
+    else:
+        parts = [(None, "", None)]  # full video
 
     jobs = []
     for m in matches:
@@ -86,37 +100,44 @@ def main():
 
     if not jobs:
         print("No matches matched those filters."); return 1
-    print(f"{len(jobs)} match video(s) to download into {a.out}\n")
+    total = len(jobs) * len(parts)
+    kind = "both halves" if a.halves else (a.half + " half" if a.half else "full video")
+    print(f"{len(jobs)} match(es) x {len(parts)} part = {total} file(s) to download ({kind}) into {a.out}\n")
 
     ok = skip = fail = 0
     for rn, m, h, aw in jobs:
         out_dir = a.out / f"Pekan {rn}"
-        name = f"{m.get('group','?')}_{h}_vs_{aw}"
-        suffix = {"first": "_babak1", "second": "_babak2"}.get(a.half, "")
-        target = out_dir / f"{name}{suffix}.mp4"
-        label = f"Pekan {rn} · {m.get('group','?')} · {m['home']} vs {m['away']}"
-        if target.exists():
-            print(f"  ✓ already have: {target.name}"); skip += 1; continue
-        if a.dry_run:
-            print(f"  would download: {label} -> {target}"); continue
-        cmd = [sys.executable, str(DL), url, "--out", str(out_dir), "--name", name + suffix,
-               "--height", str(a.height), "--fps", str(a.fps)]
-        if a.cookies:
-            cmd += ["--cookies", str(a.cookies)]
-        if a.half:
-            per = m.get("periods", {}).get("1" if a.half == "first" else "2")
-            if not per:
-                print(f"  ! no period times for {label}, skipping half"); fail += 1; continue
-            cmd += ["--start", per[0], "--end", per[1]]
-        print(f"\n▶ {label}")
-        rc = subprocess.run(cmd).returncode
-        if rc == 0:
-            ok += 1
-        else:
-            fail += 1; print(f"  ! failed (exit {rc}): {label}")
+        name0 = f"{m.get('group','?')}_{h}_vs_{aw}"
+        label0 = f"Pekan {rn} · {m.get('group','?')} · {m['home']} vs {m['away']}"
+        for half, suffix, perkey in parts:
+            target = out_dir / f"{name0}{suffix}.mp4"
+            label = label0 + (f" [{suffix[1:]}]" if suffix else " [full]")
+            if target.exists() and not a.redownload:
+                print(f"  ✓ already in {out_dir.name}/: {target.name}  (use --redownload to force)")
+                skip += 1; continue
+            cmd = [sys.executable, str(DL), m["video_url"], "--out", str(out_dir),
+                   "--name", name0 + suffix, "--height", str(a.height), "--fps", str(a.fps)]
+            if a.cookies:
+                cmd += ["--cookies", str(a.cookies)]
+            if perkey:
+                per = m.get("periods", {}).get(perkey)
+                if not per:
+                    print(f"  ! no period times for {label}, skipping this half"); fail += 1; continue
+                cmd += ["--start", per[0], "--end", per[1]]
+            if a.dry_run:
+                print(f"  would download: {label} -> {target}"); continue
+            print(f"\n▶ {label}")
+            rc = subprocess.run(cmd).returncode
+            if rc == 0:
+                ok += 1
+            else:
+                fail += 1; print(f"  ! FAILED (exit {rc}): {label}")
 
-    print(f"\nDone. downloaded {ok}, skipped {skip}, failed {fail}.")
-    print(f"Folders are under: {a.out}  (one 'Pekan N' per round — move them into your Drive).")
+    print(f"\nDone. downloaded {ok}, skipped {skip}, failed {fail}  (of {total}).")
+    if fail:
+        print("Some downloads FAILED — usually YouTube's bot wall on a datacenter IP. "
+              "Pass --cookies cookies.txt (see the Colab notebook) and re-run; skips are free.")
+    print(f"Folders are under: {a.out}  (one 'Pekan N' per round).")
     return 0 if fail == 0 else 2
 
 if __name__ == "__main__":
