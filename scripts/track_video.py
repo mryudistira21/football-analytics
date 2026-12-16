@@ -1180,6 +1180,17 @@ def main() -> int:
             metadata["numbers_ocr_attempts"] = number_reader.attempts
             print(f"Shirt numbers: {len(num_rows)} tracks got a number "
                   f"from {number_reader.attempts:,} OCR attempts -> {num_path}")
+        if team_embeddings:
+            # Per-track appearance vectors, for post-hoc re-ID (merging the many
+            # fragments of one player). Keyed with the chunk offset so they line up
+            # with the final tracking CSV and the shirt-number rows.
+            emb_tids = np.array([t + args.track_id_offset for t in team_embeddings], dtype=np.int64)
+            emb_mat = np.vstack([np.asarray(team_embeddings[t], dtype=np.float32) for t in team_embeddings])
+            emb_path = output.with_suffix(".embeddings.npz")
+            np.savez_compressed(emb_path, track_ids=emb_tids, embeddings=emb_mat)
+            metadata["embeddings_file"] = str(emb_path)
+            metadata["embeddings_tracks"] = int(len(emb_tids))
+            print(f"Appearance vectors saved for {len(emb_tids)} tracks -> {emb_path}")
         write_meta()
         print(f"\nTracking output written ({completion_status}): {output}")
         print(f"Metadata: {meta_path}")

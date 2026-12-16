@@ -540,7 +540,34 @@ def combine(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool,
     }
     out_csv.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     combine_numbers(run, mid, chunks, swap, out_csv.with_name(f"{mid}_track_map.csv"))
+    combine_embeddings(run, mid, chunks, out_csv.with_name(f"{mid}_track_embeddings.npz"))
     return meta
+
+
+def combine_embeddings(run: Path, mid: str, chunks: list[dict[str, Any]], out_npz: Path) -> int:
+    """Concatenate every chunk's per-track appearance vectors into one file (for re-ID).
+
+    Track ids are already chunk-offset, so they stay unique across chunks.
+    """
+    try:
+        import numpy as np
+    except ImportError:
+        return 0
+    ids, mats = [], []
+    for c in chunks:
+        p = run / "chunks" / (chunk_name(mid, c) + ".embeddings.npz")
+        if not p.is_file():
+            continue
+        try:
+            z = np.load(p)
+            ids.append(z["track_ids"]); mats.append(z["embeddings"])
+        except Exception:
+            continue
+    if not ids:
+        return 0
+    np.savez_compressed(out_npz, track_ids=np.concatenate(ids),
+                        embeddings=np.vstack(mats).astype("float32"))
+    return int(sum(len(x) for x in ids))
 
 
 def combine_numbers(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool, out_csv: Path) -> int:
@@ -576,7 +603,7 @@ def bundle(run: Path, mid: str) -> Path:
                 if f.is_file():
                     zf.write(f, f"{sub}/{f.name}")
         for name in (f"{mid}_tracking.meta.json", f"{mid}_direction.json", f"{mid}_candidates.csv", f"{mid}_track_map.csv",
-                     f"{mid}_tracking.csv"):
+                     f"{mid}_track_embeddings.npz", f"{mid}_tracking.csv"):
             f = run / name
             if f.exists():   # the tracking CSV compresses ~5x, so the whole match travels in one file
                 zf.write(f, f.name)

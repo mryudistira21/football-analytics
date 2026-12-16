@@ -235,6 +235,7 @@ table.grid th.n{text-align:right}
     <button class="btn small primary" type="button" data-anmode="gpu">On my GPU (RTX 2070)</button>
     <button class="btn small" type="button" data-anmode="cpu">On my CPU (no GPU)</button>
     <button class="btn small" type="button" data-anmode="kaggle">On Kaggle (2×T4)</button>
+    <button class="btn small" type="button" data-anmode="round">Kaggle — whole round (×2 accounts)</button>
   </div>
   <div class="note" id="anModeNote" style="margin-bottom:6px"></div>
   <textarea id="anCmd" class="mono" readonly style="width:100%;height:84px;white-space:pre-wrap"></textarea>
@@ -1843,7 +1844,7 @@ function prefillFrom(m){
 $("#fPrefill").onchange=e=>{const i=e.target.value;if(i==="")return;prefillFrom(FIXT[+i])};
 
 /* ---------- run-analysis launcher (CPU / GPU / Kaggle commands) ---------- */
-let anMode="gpu";
+let anMode="gpu", anRound=null;
 function anBuild(){
   const real=S.match&&!S.match.demo;const mid=real?S.match.id:"<match_id>";
   const cfg="matches\\persiba_2026-27.json",root="D:\\Video-Bola-Analis";
@@ -1854,11 +1855,26 @@ function anBuild(){
   }else if(anMode==="cpu"){
     note.textContent="Forces CPU (no GPU) — slower, keeps the GPU free. PowerShell:";
     cmd.value=`$env:CUDA_VISIBLE_DEVICES=""; .\\.venv\\Scripts\\python.exe scripts\\run_match.py --config ${cfg} --match ${mid} --root "${root}" --download --profile light`;
-  }else{
+  }else if(anMode==="kaggle"){
     note.textContent="Run on Kaggle's 2×T4. Put this match id in the MATCHES cell of the Track B Kaggle notebook:";
     cmd.value=`MATCHES = ["${mid}"]`;
+    which.innerHTML=real?`For <b>${esc(S.match.name||mid)}</b>. Result lands in your Drive → import the bundle in the Hub or the Review (Track B) tab.`:`Open or create a real match first (use <b>New match → Prefill from a fixture</b>) so the command carries its match id.`;
+    return;
+  }else{ // whole round, split across 2 Kaggle accounts
+    const rounds=[...new Set(FIXT.map(m=>m.round).filter(Boolean))];
+    if(!rounds.length){note.textContent="Load the league config first (clubs/fixtures didn't load).";cmd.value="";which.textContent="";return;}
+    if(!anRound||!rounds.includes(anRound))anRound=(real&&S.match.round)||rounds[rounds.length-1];
+    note.innerHTML=`Pick a round — its ready matches are split across 2 Kaggle accounts. Paste each MATCHES into the notebook's first cell. `+
+      `<select id="anRound" class="btn small">${rounds.map(r=>`<option value="${esc(r)}" ${r===anRound?"selected":""}>${esc(r)}</option>`).join("")}</select>`;
+    const ready=FIXT.filter(m=>m.round===anRound&&m.match_id&&String(m.video_url||"").startsWith("http")&&m.periods&&m.periods["1"]);
+    const buckets=[[],[]];ready.forEach((m,i)=>buckets[i%2].push(m.match_id));
+    cmd.value=buckets.map((b,i)=>`# Kaggle account ${i+1} (${b.length})\nMATCHES = [${b.map(x=>`"${x}"`).join(", ")}]`).join("\n\n");
+    const skipped=FIXT.filter(m=>m.round===anRound&&!(m.match_id&&String(m.video_url||"").startsWith("http")&&m.periods&&m.periods["1"]));
+    which.innerHTML=`${ready.length} ready in ${esc(anRound)}, split 2 ways.${skipped.length?` ${skipped.length} not ready (missing id/video/times).`:""} Download each bundle into <code>runs/</code>, then run <code>Rebuild Data.bat</code>.`;
+    const rs=document.getElementById("anRound");if(rs)rs.onchange=()=>{anRound=rs.value;anBuild()};
+    return;
   }
-  which.innerHTML=real?`For <b>${esc(S.match.name||mid)}</b>. Result: ${anMode==="kaggle"?"your Drive":"<code>runs/"+esc(mid)+"</code>"} → import the bundle in the Hub or the Review (Track B) tab. Tracking runs in your terminal, so it won't lock this tagger; keep tagging or close it.`:`Open or create a real match first (use <b>New match → Prefill from a fixture</b>) so the command carries its match id.`;
+  which.innerHTML=real?`For <b>${esc(S.match.name||mid)}</b>. Result: <code>runs/${esc(mid)}</code> → import the bundle in the Hub or the Review (Track B) tab. Tracking runs in your terminal, so it won't lock this tagger; keep tagging or close it.`:`Open or create a real match first (use <b>New match → Prefill from a fixture</b>) so the command carries its match id.`;
 }
 $("#runAnalysisBtn").onclick=()=>{$("#analysisPanel").hidden=false;anBuild();$("#analysisPanel").scrollIntoView({block:"start",behavior:"smooth"})};
 document.querySelectorAll("[data-anmode]").forEach(b=>b.onclick=()=>{anMode=b.dataset.anmode;document.querySelectorAll("[data-anmode]").forEach(x=>x.classList.toggle("primary",x===b));anBuild()});

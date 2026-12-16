@@ -53,11 +53,13 @@ def process(d):
     nums = load_numbers(d)
     # resolved identities (track_id -> number + name), when build_player_ids has run
     pid = glob.glob(str(d / "report" / "*_player_ids.json"))
-    tid_num, tid_name = {}, {}
+    tid_num, tid_name, tid_ident = {}, {}, {}
+    have_reid = False
     if pid:
-        bt = json.load(open(pid[0])).get("by_track", {})
-        for tid, info in bt.items():
+        pj = json.load(open(pid[0])); have_reid = bool(pj.get("reid"))
+        for tid, info in pj.get("by_track", {}).items():
             tid_num[tid] = info.get("number"); tid_name[tid] = info.get("name")
+            tid_ident[tid] = info.get("identity")
     rows = defaultdict(list)
     with open(pc[0]) as f:
         for r in csv.DictReader(f):
@@ -65,13 +67,13 @@ def process(d):
                 mins = float(r["minutes"]); dist = float(r["distance_m"])
             except (ValueError, KeyError):
                 continue
-            if mins < MIN_MINUTES:
-                continue
+            # keep tiny fragments: with re-ID they merge into a player. The per-fragment
+            # MIN_MINUTES floor is applied only to the 'top outputs' fallback list below.
             tm = r["team"] if r["team"] in ("home", "away") else ("home" if r["team"] == report.get("home") else "away")
             tid = r["track_id"]
             rows[tm].append({
                 "track_id": tid, "number": tid_num.get(tid) or nums.get(tid),
-                "name": tid_name.get(tid),
+                "name": tid_name.get(tid), "identity": tid_ident.get(tid),
                 "minutes": round(mins, 1), "distance_m": round(dist),
                 "dist_per_min": round(float(r.get("dist_per_min", 0))),
                 "hi_distance_m": round(float(r.get("hi_distance_m", 0))),
@@ -80,26 +82,35 @@ def process(d):
             })
 
     def aggregate_players(side_rows):
-        """Merge fragments that share a resolved number into one named player."""
-        byn = {}
+        """Merge fragments into players: by re-ID identity when available, else by
+        resolved shirt number. A merged player (>=2 fragments) or a numbered one is
+        kept; lone unnamed fragments are left to the 'top outputs' list."""
+        groups = {}
         for x in side_rows:
-            if not x["number"]:
+            key = ("id", x["identity"]) if x.get("identity") else (("num", x["number"]) if x["number"] else None)
+            if key is None:
                 continue
-            p = byn.setdefault(x["number"], {"number": x["number"], "name": x["name"],
+            p = groups.setdefault(key, {"number": x["number"], "name": x["name"],
                 "minutes": 0.0, "distance_m": 0, "hi_distance_m": 0, "sprint_distance_m": 0,
                 "top_speed_kmh": 0.0, "fragments": 0})
             p["minutes"] += x["minutes"]; p["distance_m"] += x["distance_m"]
             p["hi_distance_m"] += x["hi_distance_m"]; p["sprint_distance_m"] += x["sprint_distance_m"]
             p["top_speed_kmh"] = max(p["top_speed_kmh"], x["top_speed_kmh"])
-            p["name"] = p["name"] or x["name"]; p["fragments"] += 1
-        for p in byn.values():
+            p["number"] = p["number"] or x["number"]; p["name"] = p["name"] or x["name"]
+            p["fragments"] += 1
+        out = []
+        for p in groups.values():
+            if not (p["number"] or p["fragments"] >= 2):
+                continue
             p["minutes"] = round(p["minutes"], 1)
             p["dist_per_min"] = round(p["distance_m"] / p["minutes"]) if p["minutes"] else 0
-        return sorted(byn.values(), key=lambda p: p["distance_m"], reverse=True)
+            out.append(p)
+        return sorted(out, key=lambda p: p["distance_m"], reverse=True)
 
     teams = {}
     for side in ("home", "away"):
-        top = sorted(rows[side], key=lambda x: x["distance_m"], reverse=True)[:TOP_N]
+        top = sorted([x for x in rows[side] if x["minutes"] >= MIN_MINUTES],
+                     key=lambda x: x["distance_m"], reverse=True)[:TOP_N]
         teams[side] = {"totals": totals.get(side, {}), "top": top,
                        "players": aggregate_players(rows[side]), "fragments": len(rows[side])}
     named = sum(1 for t in teams.values() for p in t["players"] if p.get("name"))
