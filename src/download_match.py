@@ -1,9 +1,10 @@
 """Download a match video from YouTube with yt-dlp, ready for the Tagger.
 
 Light on CPU, memory and disk by default:
-  * 720p, H.264 (avc1) in .mp4, so every browser plays it in the Tagger.
-  * 30 fps cap: picks YouTube's own 30 fps stream when there is one. Half the
-    frames of 60 fps, half the file size, and no re-encoding.
+  * 480p minimum and 720p maximum by default; resolution is prioritized for
+    player tracking, ball detection and shirt-number OCR.
+  * No FPS cap by default. At the same resolution, H.264, lower FPS, AAC and
+    MP4 are preferred when available.
   * --start/--end trims WITHOUT re-encoding: the cut snaps to the nearest
     keyframe (usually within a few seconds), so the CPU stays idle.
     Add --exact only if you need frame-precise cuts (re-encodes, slower).
@@ -25,7 +26,7 @@ JAVASCRIPT RUNTIME
 Usage:
     python src/download_match.py URL --name persiba_vs_gresik
     python src/download_match.py URL --start 17:00 --end 37:00 --name test20
-    python src/download_match.py URL --height 1080 --fps 60
+    python src/download_match.py URL --min-height 480 --height 720
     python src/download_match.py URL --list
 For personal analysis only: the footage belongs to the league or broadcaster.
 """
@@ -56,17 +57,14 @@ def js_runtimes() -> dict:
     return {}
 
 
-def format_selector(height: int, fps: int) -> str:
-    # Resolution is the priority (it drives tracking + OCR quality), so only cap
-    # height, never codec or fps. A hard fps/avc1 filter here was silently dropping
-    # 720p60/1080p60 VP9 rungs and falling back to a 360p H.264 stream.
-    # fps is applied as a cap ONLY when the user explicitly asks for one (>0);
-    # H.264/30fps are preferred among same-resolution streams via format_sort below.
-    h = f"[height<={height}]"
-    if fps:  # user asked for an fps cap: try within it, then fall back to any fps
+def format_selector(min_height: int, height: int, fps: int) -> str:
+    # Enforce the quality floor and maximum resolution. Do not silently fall back
+    # to 360p when the source has no format at or above min_height.
+    h = f"[height>={min_height}][height<={height}]"
+    if fps:  # user explicitly requested an FPS cap
         f = f"[fps<={fps}]"
         return f"bv*{h}{f}+ba/b{h}{f}/bv*{h}+ba/b{h}"
-    return f"bv*{h}+ba/b{h}"
+    return f"bv*{h}+ba/b{h}
 
 
 # Pick, among streams allowed by the selector: highest resolution, then H.264
@@ -115,8 +113,9 @@ def resolve_output(info: dict, out_dir: Path, stem: str) -> Path | None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Download a match video for tagging.")
     ap.add_argument("url")
-    ap.add_argument("--height", type=int, default=720, help="max height: 480, 720 (default), 1080")
-    ap.add_argument("--fps", type=int, default=0, help="max frame rate (0 = no cap, default; grabs HD even when it's 60fps). Set 30 to stay <=30fps, but that can cap uploads whose only HD rung is 60fps at 480p.")
+    ap.add_argument("--min-height", type=int, default=480, help="minimum video height (default 480)")
+    ap.add_argument("--height", type=int, default=720, help="maximum video height (default 720)")
+    ap.add_argument("--fps", type=int, default=0, help="max frame rate (0 = no cap; an FPS cap can exclude HD-only 60fps formats)")
     ap.add_argument("--start", help="start time mm:ss or hh:mm:ss (download only a part)")
     ap.add_argument("--end", help="end time mm:ss or hh:mm:ss")
     ap.add_argument("--exact", action="store_true", help="frame-precise cuts (re-encodes: slow, CPU-heavy)")
@@ -129,6 +128,8 @@ def main() -> int:
                     "(gets past the 'confirm you're not a bot' check on datacenter IPs)")
     ap.add_argument("--list", action="store_true", help="list available qualities and exit")
     a = ap.parse_args()
+    if a.min_height < 1 or a.min_height > a.height:
+        ap.error("--min-height must be positive and <= --height")
 
     try:
         import yt_dlp
@@ -181,7 +182,7 @@ def main() -> int:
     stem = a.name or "%(title).80B"
     opts = {
         **base_opts,
-        "format": format_selector(a.height, a.fps),
+        "format": format_selector(a.min_height, a.height, a.fps),
         "format_sort": FORMAT_SORT,
         "merge_output_format": "mp4",
         "outtmpl": str(out_dir / f"{stem}.%(ext)s"),
@@ -199,6 +200,25 @@ def main() -> int:
 
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(a.url, download=False)
+
+        # Fail clearly rather than silently accepting a low-resolution fallback.
+        available_heights = sorted({
+            int(fmt["height"])
+            for fmt in (info.get("formats") or [])
+            if fmt.get("vcodec") not in (None, "none")
+            and fmt.get("height") is not None
+        })
+        qualifying_heights = [
+            h for h in available_heights if a.min_height <= h <= a.height
+        ]
+        if not qualifying_heights:
+            available = ", ".join(map(str, available_heights)) or "none reported"
+            print(
+                f"No video format between {a.min_height}p and {a.height}p is "
+                f"available for this YouTube video. Available heights: {available}."
+            )
+            print("The downloader will not save a video below the configured minimum.")
+            return 2
 
         # Disk check before a single byte is written.
         est = estimate_bytes(info)
