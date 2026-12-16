@@ -276,16 +276,21 @@ function renderClub(short){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
   const st=(DATA.standings[c.group]||[]).find(r=>r.short===short);
   const fx=DATA.fixtures.filter(f=>f.home===short||f.away===short);
+  const kit=(label,col)=>col?`<span class="badge" title="${label}"><span class="swatch" style="background:${esc(col[0]==="#"?col:"#"+col)}"></span> ${label}</span>`:"";
+  const prof=[c.nickname?`“${esc(c.nickname)}”`:"",c.city?esc(c.city):"",c.stadium?("🏟 "+esc(c.stadium)):"",c.founded?("est. "+esc(c.founded)):""].filter(Boolean).join(" · ");
   return `<button class="btn small back" data-back="${esc(view.tab||"clubs")}">← Back</button>
     <div class="card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <span class="bar swatch" style="width:16px;height:16px;background:${esc(c.color)}"></span>
       <h2 style="font-size:24px">${esc(c.name)}</h2>
       <span class="badge">Group ${esc(c.group)}</span>${st?`<span class="badge">#${st.rank} · ${st.pts} pts</span>`:""}
-      <span class="badge">${c.players.length} players</span></div>
-      <div class="kv"></div>
+      <span class="badge">${c.players.length} players</span>
+      ${kit("Home kit",c.color)}${kit("Away kit",c.away_color)}</div>
+      ${prof?`<p class="note" style="margin-top:6px">${prof}</p>`:""}
+      ${st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""}
       ${fx.filter(f=>f.hg!=null).length?`<p class="note">Results: ${fx.filter(f=>f.hg!=null).map(f=>`${esc(byShort[f.home].name)} ${f.hg}–${f.ag} ${esc(byShort[f.away].name)}`).join(" · ")}</p>`:""}
       ${fx.filter(f=>f.hg==null).length?`<p class="note">Next: ${fx.filter(f=>f.hg==null).map(f=>`${esc(byShort[f.home].name)} vs ${esc(byShort[f.away].name)} (${esc(f.date)})`).join(" · ")}</p>`:""}
     </div>
+    ${clubTrackForm(short)}
     ${playersToWatch(short)}
     ${clubProfile(short)}
     <h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Squad</h3>
@@ -300,6 +305,24 @@ function playersToWatch(short){
     <div class="note" style="margin:2px 0 6px">${esc(p.role)} · ${st.starts??0} starts${st.sub_apps?` + ${st.sub_apps} sub`:""} · ~${st.minutes??0}' · ${st.goals??0} goal${st.goals===1?"":"s"}${st.pens?` (${st.pens} pen)`:""}</div>
     <div style="font-size:13px">${esc(p.why)}</div></div>`}).join("")}</div>
   <p class="note" style="margin-top:6px">${esc(DATA.ptw_basis||"")}</p>`;
+}
+
+/* ---------- club tracked form (from scouting_teams.json) ---------- */
+function clubTrackForm(short){
+  const T=SCT[short];if(!T||!T.rows.length)return"";
+  const col=byShort[short]?.color||"#1d5fc4";
+  const p=v=>v==null?"—":Math.round(v*100)+"%";
+  const chip=r=>{const c={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[r.res]||"#2a2f37";return`<span style="display:inline-flex;width:20px;height:20px;border-radius:4px;background:${c};color:#fff;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-right:4px" title="${esc(r.ha)} ${esc(r.opp)} ${r.gf==null?"":r.gf+"–"+r.ga}">${r.res||"·"}</span>`;};
+  const a=T.agg;
+  return `<h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Form — Track B (${a.n} tracked)</h3>
+  <div class="card">
+    <div style="font-size:20px;font-weight:800">${a.w}–${a.d}–${a.l} <span class="muted" style="font-size:11px">W-D-L</span> <span class="muted" style="font-size:12px;margin-left:8px">${a.gf}–${a.ga} goals</span></div>
+    <div style="margin:8px 0">${T.rows.map(chip).join("")}</div>
+    <div class="note">Avg possession <b style="color:${col}">${p(a.poss)}</b> · counter-press regain <b>${p(a.cp)}</b> · block height <b>${a.block?a.block.toFixed(0)+" m":"—"}</b></div>
+    <div class="tablewrap" style="margin-top:8px"><table class="tb"><thead><tr><th>Round</th><th>Match</th><th class="n">Score</th><th class="n">Poss</th></tr></thead><tbody>
+    ${T.rows.map(r=>`<tr><td class="muted" style="font-size:11px">${esc(r.round)}</td><td>${esc(r.ha)} · ${esc(r.opp)}</td><td class="n" style="font-weight:700">${r.gf==null?"–":r.gf+"–"+r.ga}</td><td class="n">${r.poss?p(r.poss):"–"}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="note" style="margin-top:6px">Averages from Track B tracking of this club's tracked matches. See the <b>Analysis</b> and <b>Replay</b> tabs for a specific match.</p></div>`;
 }
 
 /* ---------- scouting profile from stored Track B reports ---------- */
@@ -339,18 +362,20 @@ function clubProfile(short){
 
 /* ---------- players ---------- */
 function allPlayers(){const out=[];DATA.clubs.forEach(c=>c.players.forEach(p=>out.push({...p,club:c.short,clubName:c.name,color:c.color})));return out}
+const HAS_POS=()=>allPlayers().some(p=>p.position);
 function renderPlayers(){
   return `<div class="toolbar"><input type="search" id="playerSearch" placeholder="Search ${allPlayers().length} players by name, number or club…"></div>
-    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>`;
+    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${HAS_POS()?"<th>Pos</th>":""}<th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>
+    <p class="note" style="margin-top:8px">Tap a player to open their club's page — squad, standing and the club's <b>Track B form</b>. Per-player tracking stats (minutes, distance, touches) need shirt-number recognition, which isn't resolved yet, so analytics live at club/team level for now.</p>`;
 }
 function renderPlayerRows(q){
-  q=(q||"").trim().toLowerCase();
+  q=(q||"").trim().toLowerCase();const pos=HAS_POS();
   let rows=allPlayers();
-  if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q));
+  if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q)||(p.position||"").toLowerCase().includes(q));
   rows=rows.slice(0,400);
-  $("#playerRows").innerHTML=rows.map(p=>`<tr class="clickable" data-club="${esc(p.club)}"><td class="n">${p.number}</td><td>${esc(p.name)}</td>
+  $("#playerRows").innerHTML=rows.map(p=>`<tr class="clickable" data-club="${esc(p.club)}"><td class="n">${p.number}</td><td>${esc(p.name)}</td>${pos?`<td>${esc(p.position||"")}</td>`:""}
     <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td></tr>`).join("")
-    ||`<tr><td colspan="3" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
+    ||`<tr><td colspan="${pos?4:3}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
   document.querySelectorAll("#playerRows [data-club]").forEach(el=>el.onclick=()=>{view={tab:"players",club:el.dataset.club};render();window.scrollTo(0,0)});
 }
 

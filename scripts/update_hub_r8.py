@@ -155,6 +155,16 @@ for m in matches:
         "why": rel, "notes": " · ".join(why)}  )
 hub["status"] = status
 
+# ---- enrich clubs with home stadium from the config (real data) ----
+stad = {}
+for m in matches:
+    s = short_of(m["home"]); v = m.get("stadion")
+    if v and s not in stad:
+        stad[s] = v
+for c in hub["clubs"]:
+    if c["short"] in stad and not c.get("stadium"):
+        c["stadium"] = stad[c["short"]]
+
 # ---- meta ----
 hub["updated"] = "2026-12-16"
 hub["note"] = ("Standings: ileague.id table (through Pekan 8, snapshot 2026-12-16). "

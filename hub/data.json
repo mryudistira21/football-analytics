@@ -151,7 +151,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Kebogiro"
   },
   {
    "name": "Donggala United FC",
@@ -285,7 +286,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Kebogiro"
   },
   {
    "name": "Gresik United FC",
@@ -444,7 +446,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Gelora Joko Samudro"
   },
   {
    "name": "Pasuruan United",
@@ -603,7 +606,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "UNS"
   },
   {
    "name": "Pekanbaru FC",
@@ -752,7 +756,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Mini Gelora Hang Tuah"
   },
   {
    "name": "Perseden Denpasar",
@@ -911,7 +916,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "I Gusti Ngurah Rai"
   },
   {
    "name": "Persekabpas",
@@ -1070,7 +1076,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Pasiran"
   },
   {
    "name": "Persekat",
@@ -1224,7 +1231,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Trisanja"
   },
   {
    "name": "PERSIBA Bantul",
@@ -1383,7 +1391,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Sultan Agung"
   },
   {
    "name": "Persibangga Purbalingga",
@@ -1517,7 +1526,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Trisanja"
   },
   {
    "name": "Persibo Bojonegoro",
@@ -1676,7 +1686,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Letjen H. Soedirman"
   },
   {
    "name": "Persika Karanganyar",
@@ -1830,7 +1841,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Manahan"
   },
   {
    "name": "Persikota Kota Tangerang",
@@ -1989,7 +2001,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Benteng Reborn"
   },
   {
    "name": "Persikotas Nusantara",
@@ -2148,7 +2161,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Galuh Ciamis"
   },
   {
    "name": "Persikutim Patriot United",
@@ -2307,7 +2321,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Kudungga Sangatta"
   },
   {
    "name": "Persinab FC",
@@ -2466,7 +2481,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Brawijaya"
   },
   {
    "name": "Persinga Ngawi",
@@ -2620,7 +2636,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Ketonggo Ngawi"
   },
   {
    "name": "Persipa Pati",
@@ -2779,7 +2796,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Moch. Soebroto"
   },
   {
    "name": "Persipani Paniai",
@@ -2928,7 +2946,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Gelora Bangkalan"
   },
   {
    "name": "Persitara Jakarta Utara",
@@ -3087,7 +3106,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Wibawa Mukti"
   },
   {
    "name": "Pesik Kuningan",
@@ -3226,7 +3246,8 @@
      "position": ""
     }
    ],
-   "group": "A"
+   "group": "A",
+   "stadium": "Kebogiro"
   },
   {
    "name": "PS Ngada",
@@ -3360,7 +3381,8 @@
      "position": ""
     }
    ],
-   "group": "C"
+   "group": "C",
+   "stadium": "Gelora Joko Samudro"
   },
   {
    "name": "Putra Sang Fajar FC",
@@ -3509,7 +3531,8 @@
      "position": ""
     }
    ],
-   "group": "B"
+   "group": "B",
+   "stadium": "Gelora Soepriadi"
   }
  ],
  "standings": {

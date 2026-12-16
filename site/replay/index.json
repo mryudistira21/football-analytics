@@ -1,1 +1,93 @@
-{"matches":[{"id":"gresik_persika_20261117","home":"Gresik","away":"Persika","score":"1–1","round":"Pekan 2"},{"id":"persiba_gresik_20261113","home":"Persiba","away":"Gresik","score":"0–0","round":"Pekan 1"},{"id":"persiba_persinga_20261126","home":"Persiba","away":"Persinga","score":"0–1","round":"Pekan 4"},{"id":"persiba_psf_r7","home":"Persiba Bantul","away":"PSF","score":"5–2","round":"Pekan 7"},{"id":"persibangga_persiba_r5","home":"Persibangga","away":"Persiba Bantul","score":"1–3","round":"Pekan 5"},{"id":"persibangga_persika_r6","home":"Persibangga","away":"Persika","score":"3–2","round":"Pekan 6"},{"id":"persibo_persiba_r6","home":"Persibo","away":"Persiba Bantul","score":"2–1","round":"Pekan 6"},{"id":"persibo_persika_r7","home":"Persibo","away":"Persika","score":"0–1","round":"Pekan 7"},{"id":"persika_persipa_r4","home":"Persika","away":"Persipa","score":"3–1","round":"Pekan 4"},{"id":"persika_psf_r5","home":"Persika","away":"PSF","score":"0–0","round":"Pekan 5"},{"id":"persipa_persiba_20261117","home":"Persipa","away":"Persiba","score":"2–2","round":"Pekan 2"}]}
+{
+ "matches": [
+  {
+   "id": "gresik_persika_20261117",
+   "home": "Gresik United FC",
+   "away": "Persika Karanganyar",
+   "score": [
+    1,
+    1
+   ],
+   "round": "Pekan 2"
+  },
+  {
+   "id": "persiba_gresik_20261113",
+   "home": "PERSIBA Bantul",
+   "away": "Gresik United FC",
+   "score": [
+    0,
+    0
+   ],
+   "round": "Pekan 1"
+  },
+  {
+   "id": "persiba_persinga_20261126",
+   "home": "PERSIBA Bantul",
+   "away": "Persinga Ngawi",
+   "score": [
+    0,
+    1
+   ],
+   "round": "Pekan 4"
+  },
+  {
+   "id": "persiba_psf_r7",
+   "home": "Persiba Bantul",
+   "away": "Putra Sang Fajar FC",
+   "score": null,
+   "round": "Pekan 7"
+  },
+  {
+   "id": "persibangga_persiba_r5",
+   "home": "persibangga_persiba_r5",
+   "away": "",
+   "score": null,
+   "round": ""
+  },
+  {
+   "id": "persibangga_persika_r6",
+   "home": "Persibangga Purbalingga",
+   "away": "Persika Karanganyar",
+   "score": null,
+   "round": "Pekan 6"
+  },
+  {
+   "id": "persibo_persiba_r6",
+   "home": "Persibo Bojonegoro",
+   "away": "Persiba Bantul",
+   "score": null,
+   "round": "Pekan 6"
+  },
+  {
+   "id": "persibo_persika_r7",
+   "home": "persibo_persika_r7",
+   "away": "",
+   "score": null,
+   "round": ""
+  },
+  {
+   "id": "persika_persipa_r4",
+   "home": "Persika Karanganyar",
+   "away": "Persipa",
+   "score": null,
+   "round": "Pekan 4"
+  },
+  {
+   "id": "persika_psf_r5",
+   "home": "Persika Karanganyar",
+   "away": "Putra Sang Fajar FC",
+   "score": null,
+   "round": "Pekan 5"
+  },
+  {
+   "id": "persipa_persiba_20261117",
+   "home": "Persipa Pati",
+   "away": "PERSIBA Bantul",
+   "score": [
+    2,
+    2
+   ],
+   "round": "Pekan 2"
+  }
+ ]
+}
