@@ -27,16 +27,16 @@ PAGES = [
     ("Liga Nusantara Hub", "hub/index.html", "Standings, fixtures, scorers, status, scouting."),
     ("2D Replay", "site/replay_viewer.html", "Animated tracking: trails, space control, team shape, heatmap."),
     ("Pressing & Physical", "site/pressing_physical.html", "PPDA press index + physical cards."),
-    ("Matchday 8 review", "site/md8_review.html", "Sofascore-style MD8 comparison."),
+    ("Matchday review (Pekan 8)", "site/md8_review.html", "Sofascore-style MD8 comparison. Switchable matchups live in the Hub → Scouting tab."),
 ]
 
 def stage_data():
     hub = REPO / "hub"
-    for f in ("ppda.json", "fmcards.json"):
+    for f in ("ppda.json", "fmcards.json", "scouting_teams.json"):
         src = REPO / "data" / f
         if src.exists():
             shutil.copy2(src, SITE / f)
-            shutil.copy2(src, hub / f)   # the hub's Analysis tab fetches these too
+            shutil.copy2(src, hub / f)   # the hub's Analysis/Scouting tabs fetch these too
             print(f"  staged data/{f} -> site/ and hub/")
     # replay JSONs are generated from bundles; build if we have bundles but no output
     have_bundles = list((REPO / "runs").glob("*/*_tracking.csv"))

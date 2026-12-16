@@ -126,6 +126,7 @@ const PL=105,PW=68,MYCLUB="BTL",TAGGER="https://claude.ai/artifact/9d6kEj3CJLuLT
 let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)};
 let DATA=null, byShort={}, byName={}, view={tab:"standings"}, analyses=[], anPeriod="all";
 let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis tab state
+let SCT={}, scoutH=null, scoutA=null;                // scouting: per-team data + picked matchup
 
 /* ---------- storage for imported analyses ---------- */
 const Store={db:null,
@@ -154,6 +155,7 @@ const Store={db:null,
   // optional analytics data (PPDA + physical); hub still works without them
   try{PPDA=await (await fetch("ppda.json")).json()}catch(e){PPDA={}}
   try{FM=await (await fetch("fmcards.json")).json()}catch(e){FM={}}
+  try{SCT=(await (await fetch("scouting_teams.json")).json()).teams||{}}catch(e){SCT={}}
   DATA.clubs.forEach(c=>{byShort[c.short]=c;byName[c.name.toUpperCase()]=c});
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
@@ -182,6 +184,8 @@ function wire(){
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
   document.querySelectorAll("[data-ansub]").forEach(el=>el.onclick=()=>{anSub=el.dataset.ansub;render()});
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
+  const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
+  const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
 }
 const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${cls}"><span class="swatch" style="background:${c?esc(c.color):"#888"}"></span><span>${c?esc(c.name):esc(short)}</span></span>`};
 
@@ -414,9 +418,8 @@ function renderScorers(){
 }
 
 /* ---------- analysis (import Tagger CSV) ---------- */
-function renderScouting(){
-  const S=DATA.scouting;if(!S)return`<div class="empty">No scouting data yet.</div>`;
-  const H=S.home,A=S.away,bl="#1d5fc4",rd="#d7263d";
+function scoutHelpers(){
+  const bl="#1d5fc4",rd="#d7263d";
   const p=v=>v==null?"—":Math.round(v*100)+"%",m1=v=>v==null?"—":(+v).toFixed(0)+" m";
   const bar=(label,hv,av,f)=>{const t=(hv+av)||1,hp=100*hv/t;return`<div style="margin:12px 0">
     <div style="display:flex;justify-content:space-between;font-weight:700;font-size:14px"><span style="color:${bl}">${f(hv)}</span><span class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.04em">${esc(label)}</span><span style="color:${rd}">${f(av)}</span></div>
@@ -428,6 +431,10 @@ function renderScouting(){
     <div style="margin:8px 0">${chips(T.rows)}</div>
     <div class="tablewrap"><table class="tb"><tbody>${form(T.rows)}</tbody></table></div>
     <div class="muted" style="font-size:11px;margin-top:6px">Rata-rata ${p(T.agg.poss)} bola · ${T.agg.gf}–${T.agg.ga} gol (${T.agg.nknown} skor diketahui)</div></div>`;
+  return{bl,rd,p,m1,bar,chips,form,col};
+}
+function renderCuratedScouting(S,hp){
+  const H=S.home,A=S.away,{bl,rd,p,m1,bar,col}=hp;
   return`<h2 style="margin:0 0 2px">${esc(S.title)}</h2><div class="muted" style="margin-bottom:10px">${esc(S.when)}</div>
     ${S.result?`<div class="card" style="margin-bottom:12px;border-left:4px solid #2ea043"><b>${esc(S.result)}</b></div>`:""}
     <div class="note" style="margin-bottom:12px">See the <b>Replay</b> and <b>Analysis → Pressing/Physical</b> tabs for the tracking view of this match.</div>
@@ -438,6 +445,28 @@ function renderScouting(){
     <h3 style="font-size:16px;text-transform:uppercase;margin:16px 0 6px">Kunci laga</h3>
     <div class="card"><ul style="margin:0;padding-left:18px">${S.keys.map(k=>`<li style="margin-bottom:8px">${esc(k)}</li>`).join("")}</ul></div>
     <p class="note" style="margin-top:10px">${esc(S.caveat)}<br>Sumber: ${esc(S.source)}</p>`;
+}
+function renderMatchupCompare(h,a,hp){
+  const H=SCT[h],A=SCT[a],{bl,rd,p,m1,bar,col}=hp;
+  if(!H||!A)return`<div class="empty">Pick two tracked teams above.</div>`;
+  return`<h2 style="margin:0 0 10px">${esc(H.name)} <span class="muted">vs</span> ${esc(A.name)}</h2>
+    <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
+      ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>
+    <div class="heat2" style="margin-top:12px">${col(H,bl)}${col(A,rd)}</div>
+    <p class="note" style="margin-top:10px">Data comparison from Track B tracking averages across each team's tracked matches. Only Pekan 8 (Persika vs Persiba) has a written preview. Check the <b>Analysis → Pressing/Physical</b> and <b>Replay</b> tabs for a specific tracked match.</p>`;
+}
+function renderScouting(){
+  const hp=scoutHelpers(),feat=DATA.scouting,teams=Object.keys(SCT);
+  if(!scoutH)scoutH=(feat&&feat.home&&feat.home.short)||teams[0];
+  if(!scoutA)scoutA=(feat&&feat.away&&feat.away.short)||teams[1];
+  const opts=sel=>teams.map(s=>`<option value="${s}" ${s===sel?"selected":""}>${esc(SCT[s].name)}</option>`).join("");
+  const picker=teams.length?`<div class="card" style="margin-bottom:14px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Scout a matchup</span>
+    <select id="scoutH" class="btn small">${opts(scoutH)}</select><span class="muted">vs</span><select id="scoutA" class="btn small">${opts(scoutA)}</select>
+    </div><span class="note">Any two tracked teams. Pekan 8 (Persika vs Persiba) carries the full written preview; others show the data comparison.</span></div>`:"";
+  const isFeat=feat&&feat.home&&scoutH===feat.home.short&&scoutA===feat.away.short;
+  const body=isFeat?renderCuratedScouting(feat,hp):(teams.length?renderMatchupCompare(scoutH,scoutA,hp):(feat?renderCuratedScouting(feat,hp):`<div class="empty">No scouting data yet.</div>`));
+  return picker+body;
 }
 function renderAnalysisTab(){
   return `<div class="toolbar"><label class="btn primary">Import match file<input type="file" id="csvIn" accept=".csv,.json,text/csv,application/json" multiple hidden></label>

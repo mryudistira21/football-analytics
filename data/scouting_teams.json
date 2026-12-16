@@ -1,0 +1,347 @@
+{
+ "generated": "2026-12-16",
+ "teams": {
+  "BTL": {
+   "name": "Persiba",
+   "short": "BTL",
+   "rows": [
+    {
+     "opp": "Gresik",
+     "ha": "H",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 1",
+     "poss": 0.564,
+     "block": 25.4,
+     "cp": 0.189
+    },
+    {
+     "opp": "Persipa",
+     "ha": "A",
+     "gf": 2,
+     "ga": 2,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.493,
+     "block": 47.4,
+     "cp": 0.127
+    },
+    {
+     "opp": "Persinga",
+     "ha": "H",
+     "gf": 0,
+     "ga": 1,
+     "res": "L",
+     "round": "Pekan 4",
+     "poss": 0.593,
+     "block": 42.4,
+     "cp": 0.214
+    },
+    {
+     "opp": "Persibo",
+     "ha": "A",
+     "gf": 1,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 6",
+     "poss": 0.605,
+     "block": 70.9,
+     "cp": 0.226
+    },
+    {
+     "opp": "PSF",
+     "ha": "H",
+     "gf": 5,
+     "ga": 2,
+     "res": "W",
+     "round": "Pekan 7",
+     "poss": 0.525,
+     "block": 72.7,
+     "cp": 0.221
+    }
+   ],
+   "agg": {
+    "poss": 0.556,
+    "cp": 0.1954,
+    "block": 51.76,
+    "w": 1,
+    "d": 2,
+    "l": 2,
+    "gf": 8,
+    "ga": 7,
+    "n": 5,
+    "nknown": 5
+   }
+  },
+  "GRS": {
+   "name": "Gresik",
+   "short": "GRS",
+   "rows": [
+    {
+     "opp": "Persiba",
+     "ha": "A",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 1",
+     "poss": 0.436,
+     "block": 23.7,
+     "cp": 0.178
+    },
+    {
+     "opp": "Persika",
+     "ha": "H",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.489,
+     "block": 23.2,
+     "cp": 0.252
+    }
+   ],
+   "agg": {
+    "poss": 0.4625,
+    "cp": 0.215,
+    "block": 23.45,
+    "w": 0,
+    "d": 2,
+    "l": 0,
+    "gf": 1,
+    "ga": 1,
+    "n": 2,
+    "nknown": 2
+   }
+  },
+  "PBG": {
+   "name": "Persibangga",
+   "short": "PBG",
+   "rows": [
+    {
+     "opp": "Persika",
+     "ha": "H",
+     "gf": 3,
+     "ga": 2,
+     "res": "W",
+     "round": "Pekan 6",
+     "poss": 0.38,
+     "block": 50.0,
+     "cp": 0.09
+    }
+   ],
+   "agg": {
+    "poss": 0.38,
+    "cp": 0.09,
+    "block": 50.0,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 3,
+    "ga": 2,
+    "n": 1,
+    "nknown": 1
+   }
+  },
+  "PBO": {
+   "name": "Persibo",
+   "short": "PBO",
+   "rows": [
+    {
+     "opp": "Persiba",
+     "ha": "H",
+     "gf": 2,
+     "ga": 1,
+     "res": "W",
+     "round": "Pekan 6",
+     "poss": 0.395,
+     "block": 29.3,
+     "cp": 0.172
+    }
+   ],
+   "agg": {
+    "poss": 0.395,
+    "cp": 0.172,
+    "block": 29.3,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 1,
+    "n": 1,
+    "nknown": 1
+   }
+  },
+  "PIP": {
+   "name": "Persipa",
+   "short": "PIP",
+   "rows": [
+    {
+     "opp": "Persiba",
+     "ha": "H",
+     "gf": 2,
+     "ga": 2,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.507,
+     "block": 61.9,
+     "cp": 0.145
+    },
+    {
+     "opp": "Persika",
+     "ha": "A",
+     "gf": 1,
+     "ga": 3,
+     "res": "L",
+     "round": "Pekan 4",
+     "poss": 0.545,
+     "block": 31.0,
+     "cp": 0.127
+    }
+   ],
+   "agg": {
+    "poss": 0.526,
+    "cp": 0.136,
+    "block": 46.45,
+    "w": 0,
+    "d": 1,
+    "l": 1,
+    "gf": 3,
+    "ga": 5,
+    "n": 2,
+    "nknown": 2
+   }
+  },
+  "PKA": {
+   "name": "Persika",
+   "short": "PKA",
+   "rows": [
+    {
+     "opp": "Gresik",
+     "ha": "A",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.511,
+     "block": 26.3,
+     "cp": 0.25
+    },
+    {
+     "opp": "Persipa",
+     "ha": "H",
+     "gf": 3,
+     "ga": 1,
+     "res": "W",
+     "round": "Pekan 4",
+     "poss": 0.455,
+     "block": 66.2,
+     "cp": 0.141
+    },
+    {
+     "opp": "PSF",
+     "ha": "H",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 5",
+     "poss": 0.537,
+     "block": 32.1,
+     "cp": 0.147
+    },
+    {
+     "opp": "Persibangga",
+     "ha": "A",
+     "gf": 2,
+     "ga": 3,
+     "res": "L",
+     "round": "Pekan 6",
+     "poss": 0.62,
+     "block": 54.4,
+     "cp": 0.169
+    }
+   ],
+   "agg": {
+    "poss": 0.5308,
+    "cp": 0.1767,
+    "block": 44.75,
+    "w": 1,
+    "d": 2,
+    "l": 1,
+    "gf": 6,
+    "ga": 5,
+    "n": 4,
+    "nknown": 4
+   }
+  },
+  "PNG": {
+   "name": "Persinga",
+   "short": "PNG",
+   "rows": [
+    {
+     "opp": "Persiba",
+     "ha": "A",
+     "gf": 1,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 4",
+     "poss": 0.407,
+     "block": 29.9,
+     "cp": 0.171
+    }
+   ],
+   "agg": {
+    "poss": 0.407,
+    "cp": 0.171,
+    "block": 29.9,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 1,
+    "ga": 0,
+    "n": 1,
+    "nknown": 1
+   }
+  },
+  "PSF": {
+   "name": "PSF",
+   "short": "PSF",
+   "rows": [
+    {
+     "opp": "Persika",
+     "ha": "A",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 5",
+     "poss": 0.463,
+     "block": 32.2,
+     "cp": 0.162
+    },
+    {
+     "opp": "Persiba",
+     "ha": "A",
+     "gf": 2,
+     "ga": 5,
+     "res": "L",
+     "round": "Pekan 7",
+     "poss": 0.475,
+     "block": 26.1,
+     "cp": 0.191
+    }
+   ],
+   "agg": {
+    "poss": 0.469,
+    "cp": 0.1765,
+    "block": 29.15,
+    "w": 0,
+    "d": 1,
+    "l": 1,
+    "gf": 2,
+    "ga": 5,
+    "n": 2,
+    "nknown": 2
+   }
+  }
+ }
+}
