@@ -57,15 +57,21 @@ def js_runtimes() -> dict:
 
 
 def format_selector(height: int, fps: int) -> str:
-    f = f"[fps<={fps}]" if fps else ""
+    # Resolution is the priority (it drives tracking + OCR quality), so only cap
+    # height, never codec or fps. A hard fps/avc1 filter here was silently dropping
+    # 720p60/1080p60 VP9 rungs and falling back to a 360p H.264 stream.
+    # fps is applied as a cap ONLY when the user explicitly asks for one (>0);
+    # H.264/30fps are preferred among same-resolution streams via format_sort below.
     h = f"[height<={height}]"
-    return "/".join([
-        f"bv*{h}{f}[vcodec^=avc1]+ba[ext=m4a]",   # H.264 + AAC at the fps cap: no re-encode, plays everywhere
-        f"bv*{h}{f}+ba",                          # any codec at the fps cap
-        f"bv*{h}[vcodec^=avc1]+ba[ext=m4a]",      # no stream at the cap: take H.264 at any fps
-        f"bv*{h}+ba",
-        f"b{h}",                                  # last resort: combined stream
-    ])
+    if fps:  # user asked for an fps cap: try within it, then fall back to any fps
+        f = f"[fps<={fps}]"
+        return f"bv*{h}{f}+ba/b{h}{f}/bv*{h}+ba/b{h}"
+    return f"bv*{h}+ba/b{h}"
+
+
+# Pick, among streams allowed by the selector: highest resolution, then H.264
+# (so a same-res H.264 beats VP9), then lower fps (smaller files), then AAC/mp4.
+FORMAT_SORT = ["res", "vcodec:h264", "+fps", "acodec:aac", "ext:mp4:m4a"]
 
 
 def estimate_bytes(info: dict) -> float | None:
@@ -110,7 +116,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Download a match video for tagging.")
     ap.add_argument("url")
     ap.add_argument("--height", type=int, default=720, help="max height: 480, 720 (default), 1080")
-    ap.add_argument("--fps", type=int, default=30, help="max frame rate (default 30; 0 = no cap)")
+    ap.add_argument("--fps", type=int, default=0, help="max frame rate (0 = no cap, default; grabs HD even when it's 60fps). Set 30 to stay <=30fps, but that can cap uploads whose only HD rung is 60fps at 480p.")
     ap.add_argument("--start", help="start time mm:ss or hh:mm:ss (download only a part)")
     ap.add_argument("--end", help="end time mm:ss or hh:mm:ss")
     ap.add_argument("--exact", action="store_true", help="frame-precise cuts (re-encodes: slow, CPU-heavy)")
@@ -176,6 +182,7 @@ def main() -> int:
     opts = {
         **base_opts,
         "format": format_selector(a.height, a.fps),
+        "format_sort": FORMAT_SORT,
         "merge_output_format": "mp4",
         "outtmpl": str(out_dir / f"{stem}.%(ext)s"),
         "restrictfilenames": a.name is None,

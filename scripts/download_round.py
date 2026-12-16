@@ -2,7 +2,7 @@
 """Download match videos for one or more rounds, into per-round folders.
 
 Wraps src/download_match.py (same yt-dlp setup, cookie-free player-client
-rotation, 720p/30fps H.264 by default). Files land in:
+rotation; best quality up to --height, any codec/fps, by default). Files land in:
 
     <out>/Pekan N/<GROUP>_<home>_vs_<away>[_babak1|_babak2].mp4
 
@@ -62,7 +62,7 @@ def main():
     ap.add_argument("--team", help="filter to matches involving this short code, e.g. BTL")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"base output folder (default {DEFAULT_OUT})")
     ap.add_argument("--height", type=int, default=720, help="max height (480/720/1080, default 720)")
-    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--fps", type=int, default=0, help="max fps (0 = no cap, grabs HD even if 60fps; 30 stays <=30fps but can cap HD-60-only uploads at 480p)")
     ap.add_argument("--halves", action="store_true", help="download BOTH halves as separate files")
     ap.add_argument("--half", choices=["first", "second"], help="download only one half")
     ap.add_argument("--redownload", action="store_true", help="re-download even if the file exists")
