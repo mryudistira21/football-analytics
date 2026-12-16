@@ -74,7 +74,12 @@ def main():
     stage_data()
     landing(a.port)
     url = f"http://localhost:{a.port}/_local.html"
-    Handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(REPO))
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        """Serve HTML/JSON as UTF-8 so dashes and dots don't garble."""
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                          ".html": "text/html; charset=utf-8",
+                          ".json": "application/json; charset=utf-8"}
+    Handler = functools.partial(Handler, directory=str(REPO))
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", a.port), Handler) as httpd:
         print(f"\nServing at {url}\n(Ctrl+C to stop)")
