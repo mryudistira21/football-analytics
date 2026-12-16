@@ -64,7 +64,7 @@ def format_selector(min_height: int, height: int, fps: int) -> str:
     if fps:  # user explicitly requested an FPS cap
         f = f"[fps<={fps}]"
         return f"bv*{h}{f}+ba/b{h}{f}/bv*{h}+ba/b{h}"
-    return f"bv*{h}+ba/b{h}
+    return f"bv*{h}+ba/b{h}"
 
 
 # Pick, among streams allowed by the selector: highest resolution, then H.264
