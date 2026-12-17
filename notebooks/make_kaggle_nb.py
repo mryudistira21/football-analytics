@@ -70,7 +70,8 @@ COOKIES_FILE = None
 
 code("""
 # 2 · Setup (about 3–5 min)
-import os, sys, json, glob, shutil, subprocess, socket, time, re
+import os, sys, json, glob, shutil, subprocess, time, re
+from urllib.request import urlopen
 from pathlib import Path
 
 os.chdir("/kaggle/working")   # re-runnable: cell 3 chdir's into REPO and cell 4 deletes it,
@@ -135,22 +136,27 @@ POT_LOG_FILE = open("/kaggle/working/bgutil-pot-provider.log", "w")
 POT_PROCESS = subprocess.Popen(POT_CMD, cwd=POT_CWD, stdout=POT_LOG_FILE,
                                stderr=subprocess.STDOUT, start_new_session=True)
 
-# Wait until the local token service is listening before the downloader starts.
+# Wait for the documented health endpoint and verify the running provider version.
 POT_READY = False
+POT_HEALTH = None
 for _ in range(30):
     if POT_PROCESS.poll() is not None:
         break
     try:
-        with socket.create_connection(("127.0.0.1", 4416), timeout=1):
+        with urlopen("http://127.0.0.1:4416/ping", timeout=2) as response:
+            POT_HEALTH = json.loads(response.read().decode("utf-8"))
+        if POT_HEALTH.get("version") == "2.0.2":
             POT_READY = True
             break
-    except OSError:
+    except Exception:
         time.sleep(1)
 
 if not POT_READY:
     POT_LOG_FILE.flush()
     details = Path("/kaggle/working/bgutil-pot-provider.log").read_text(errors="replace")[-4000:]
-    raise RuntimeError("BgUtils PO-token provider did not start.\n" + details)
+    raise RuntimeError(
+        f"BgUtils PO-token provider did not become healthy (reported: {POT_HEALTH}).\n" + details
+    )
 
 # Official yt-dlp guidance recommends mweb with a PO-token provider for GVS requests.
 os.environ["YT_PLAYER_CLIENTS"] = "mweb"
@@ -216,7 +222,7 @@ print(subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total", "--fo
 GPUS = ",".join(str(i) for i in range(max(1, len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip().splitlines()))))
 print("GPUs used:", GPUS)
 
-"""))
+""")
 
 code("""
 # 3 · Run (smoke test + full match per match, one per GPU). Progress prints every 30 s.
