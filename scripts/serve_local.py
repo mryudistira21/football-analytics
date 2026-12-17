@@ -11,6 +11,10 @@ What it does (all CPU, no analysis, no GPU):
      file://, so a server is required). Add --open to open the browser too
      ("Lihat Web.bat" does).
 
+Edits made in the hub and tagger while served from here are saved in data/local/
+(git-ignored, with backups), not in the browser. "Write to data/…" buttons in the
+hub copy them into data/clubs.json / data/match_events.json when you choose to.
+
 None of this touches the Track B tracking (that's the GPU step — keep it on
 Kaggle). Stop the server with Ctrl+C.
 
@@ -18,11 +22,49 @@ Kaggle). Stop the server with Ctrl+C.
     python scripts/serve_local.py --open     # ...and open the landing page
     python scripts/serve_local.py --port 8080
 """
-import argparse, functools, http.server, shutil, socketserver, subprocess, sys, webbrowser
+import argparse, datetime, functools, http.server, json, os, re, shutil, socketserver, subprocess, sys, webbrowser
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SITE = REPO / "site"
+
+# ---- where the hub/tagger keep your edits when run from here ----
+# data/local/ is git-ignored: git push never uploads it and git pull never touches it.
+# Each save keeps the previous file in data/local/backups/ (last 50 per file).
+LOCAL = REPO / "data" / "local"
+EDIT_FILES = {"clubs": "club_edits.json", "fixtures": "fixture_edits.json"}
+# Files the hub may write into the repo, only when you press "Write to data/…".
+REPO_FILES = {"clubs.json": REPO / "data" / "clubs.json",
+              "match_events.json": REPO / "data" / "match_events.json"}
+KEY_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+MAX_BODY = 16 * 1024 * 1024
+
+
+def _read_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def _backup(path):
+    if not path.exists():
+        return
+    bdir = LOCAL / "backups"
+    bdir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    shutil.copy2(path, bdir / f"{path.stem}-{stamp}{path.suffix}")
+    old = sorted(bdir.glob(f"{path.stem}-*{path.suffix}"))
+    for f in old[:-50]:
+        f.unlink(missing_ok=True)
+
+
+def _write_json(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _backup(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
 
 PAGES = [
     ("Tagger", "tagger/index.html", "Tag passes/shots on a match video (pick the file in the page)."),
@@ -80,16 +122,76 @@ def main():
     landing(a.port)
     url = f"http://localhost:{a.port}/_local.html"
     class Handler(http.server.SimpleHTTPRequestHandler):
-        """Serve HTML/JSON as UTF-8 so dashes and dots don't garble."""
+        """Serve HTML/JSON as UTF-8, plus a tiny API so edits land in data/local/."""
         extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
                           ".html": "text/html; charset=utf-8",
                           ".json": "application/json; charset=utf-8"}
+
+        def _send(self, code, obj):
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path.split("?")[0] == "/api/edits":
+                out = {"ok": True, "dir": "data/local"}
+                for kind, name in EDIT_FILES.items():
+                    out[kind] = _read_json(LOCAL / name, {})
+                return self._send(200, out)
+            return super().do_GET()
+
+        def do_POST(self):
+            # Only this computer, only our own pages (a JSON body from another site
+            # needs a CORS preflight, which this server never grants).
+            host = self.client_address[0]
+            if not (host in ("127.0.0.1", "::1") or host.startswith("::ffff:127.")):
+                return self._send(403, {"ok": False, "error": "edits can only be saved from this computer"})
+            origin = self.headers.get("Origin")
+            if origin and origin.split("://", 1)[-1] != self.headers.get("Host", ""):
+                return self._send(403, {"ok": False, "error": "wrong origin"})
+            if not self.headers.get("Content-Type", "").startswith("application/json"):
+                return self._send(415, {"ok": False, "error": "send JSON"})
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > MAX_BODY:
+                return self._send(413, {"ok": False, "error": "body too large or empty"})
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+            except ValueError:
+                return self._send(400, {"ok": False, "error": "bad JSON"})
+            parts = self.path.split("?")[0].strip("/").split("/")
+            if len(parts) == 3 and parts[:2] == ["api", "edits"] and parts[2] in EDIT_FILES:
+                key = str(body.get("key", ""))
+                if not KEY_RE.match(key):
+                    return self._send(400, {"ok": False, "error": "bad key"})
+                path = LOCAL / EDIT_FILES[parts[2]]
+                data = _read_json(path, {})
+                if body.get("delete"):
+                    data.pop(key, None)
+                elif isinstance(body.get("value"), dict):
+                    data[key] = body["value"]
+                else:
+                    return self._send(400, {"ok": False, "error": "value must be an object"})
+                _write_json(path, data)
+                return self._send(200, {"ok": True, "file": f"data/local/{EDIT_FILES[parts[2]]}"})
+            if len(parts) == 3 and parts[:2] == ["api", "repo"] and parts[2] in REPO_FILES:
+                obj = body.get("data")
+                if not isinstance(obj, dict):
+                    return self._send(400, {"ok": False, "error": "data must be an object"})
+                path = REPO_FILES[parts[2]]
+                _write_json(path, obj)
+                return self._send(200, {"ok": True, "file": f"data/{parts[2]}"})
+            return self._send(404, {"ok": False, "error": "unknown endpoint"})
     Handler = functools.partial(Handler, directory=str(REPO))
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", a.port), Handler) as httpd:
         print(f"\nServing at {url}")
         print(f"  Hub:    http://localhost:{a.port}/hub/index.html")
         print(f"  Tagger: http://localhost:{a.port}/tagger/index.html")
+        print(f"Your hub/tagger edits are saved in {LOCAL.relative_to(REPO)}{os.sep} (not uploaded to GitHub).")
         print("(Ctrl+C to stop)")
         if a.open and not a.no_open:
             try: webbrowser.open(url)

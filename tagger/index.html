@@ -1829,6 +1829,7 @@ async function loadLeagueData(){
   const cfg=await tryFetchJSON(["fixtures.json","../matches/persiba_2026-27.json"]);
   if(cfg){const ms=cfg.matches||cfg;FIXT=Array.isArray(ms)?ms.filter(m=>m.home&&m.away):[]}
   HUBEV=await tryFetchJSON(["match_events.json","../data/match_events.json"]);
+  await loadHubLocal();
   fillPrefill();
 }
 function clubBy(name){const n=(name||"").toLowerCase().trim();if(!n)return null;const cs=Squads.clubs();const al={"persipa":"pip"}[n];
@@ -1870,7 +1871,12 @@ $("#fPrefill").onchange=e=>{const i=e.target.value;if(i==="")return;prefillFrom(
 const shortOf=name=>{const c=clubBy(name);return c?c.short:null};
 const rnumOf=r=>String(r||"").replace(/\D/g,"")||"x";
 function hubKeyFor(f){const h=shortOf(f.home),a=shortOf(f.away);return h&&a?`${rnumOf(f.round)}_${h}_${a}`:null}
+// Served by scripts/serve_local.py: the hub keeps its edits in data/local/ (via /api/edits).
+let HUBLOCAL=null;
+async function loadHubLocal(){if(location.protocol==="file:")return;try{const r=await fetch("/api/edits",{cache:"no-store"});
+  if(r.ok){const j=await r.json();if(j&&j.ok)HUBLOCAL=j}}catch(e){}}
 function hubDetailsFor(key){
+  if(HUBLOCAL&&HUBLOCAL.fixtures&&HUBLOCAL.fixtures[key])return HUBLOCAL.fixtures[key];
   try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");if(o[key])return o[key]}catch(e){}
   return HUBEV&&HUBEV.matches&&HUBEV.matches[key]||null;
 }
@@ -1907,16 +1913,22 @@ function openHubPanel(){
     <div class="note" style="margin-top:6px">Starting XI: home ${ed.xi.home.length||"—"} · away ${ed.xi.away.length||"—"} ${ed.xi.home.length&&ed.xi.away.length?"":"(use Settings → From squads → Pick XI to send line-ups)"}</div>`;
   $("#hubLocal").hidden=onArtifact;$("#hubLocal").disabled=!key;
   $("#hubHow").innerHTML=onArtifact?`Download the file, then in the hub open this fixture → <b>Edit match → Fill from Tagger…</b> and pick it.`
-    :`<b>Send to the hub on this computer</b> fills the match straight away in the hub opened from <code>Lihat Web.bat</code> (it keeps any subs, cards and notes already there). For the online hub, download the file and use <b>Edit match → Fill from Tagger…</b>.`;
+    :`<b>Send to the hub on this computer</b> fills the match straight away in the hub opened from <code>serve_local.py</code> / <code>Lihat Web.bat</code> (saved in <code>data/local/</code>) (it keeps any subs, cards and notes already there). For the online hub, download the file and use <b>Edit match → Fill from Tagger…</b>.`;
   $("#hubPanel").hidden=false;$("#hubPanel").scrollIntoView({block:"start",behavior:"smooth"});
 }
 $("#sendHubBtn").onclick=openHubPanel;
 $("#hubClose").onclick=()=>{$("#hubPanel").hidden=true};
-$("#hubLocal").onclick=()=>{if(!HUBSEND||!HUBSEND.key)return;const {key,ed}=HUBSEND;
-  try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}"),prev=o[key]||{};
-    o[key]={...prev,hg:ed.hg,ag:ed.ag,goals:ed.goals,
-      xi:{home:ed.xi.home.length?ed.xi.home:((prev.xi&&prev.xi.home)||[]),away:ed.xi.away.length?ed.xi.away:((prev.xi&&prev.xi.away)||[])},
-      subs:prev.subs||[],cards:prev.cards||[],notes:prev.notes||""};
+const mergeHubEd=(prev,ed)=>({...prev,hg:ed.hg,ag:ed.ag,goals:ed.goals,
+  xi:{home:ed.xi.home.length?ed.xi.home:((prev.xi&&prev.xi.home)||[]),away:ed.xi.away.length?ed.xi.away:((prev.xi&&prev.xi.away)||[])},
+  subs:prev.subs||[],cards:prev.cards||[],notes:prev.notes||""});
+$("#hubLocal").onclick=async()=>{if(!HUBSEND||!HUBSEND.key)return;const {key,ed}=HUBSEND;
+  await loadHubLocal();
+  if(HUBLOCAL){const value=mergeHubEd((HUBLOCAL.fixtures||{})[key]||{},ed);
+    try{const r=await fetch("/api/edits/fixtures",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key,value})});
+      if(r.ok){HUBLOCAL.fixtures=HUBLOCAL.fixtures||{};HUBLOCAL.fixtures[key]=value;toast("Sent to data/local/ — open (or refresh) the hub and tap this match");return}}catch(e){}
+    toast("Couldn't save to data/local/. Is serve_local.py still running?");return}
+  try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");
+    o[key]=mergeHubEd(o[key]||{},ed);
     localStorage.setItem("hub:fixture_edits",JSON.stringify(o));toast("Sent — open (or refresh) the hub and tap this match")}
   catch(e){toast("Couldn't write to the hub here. Use the download instead.")}};
 $("#hubDownload").onclick=async()=>{if(!HUBSEND)return;const {fx,key,ed}=HUBSEND;

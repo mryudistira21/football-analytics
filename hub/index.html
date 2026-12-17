@@ -123,6 +123,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
     <h1>Liga Nusantara</h1>
     <span class="sub" id="sub"></span>
     <span class="spacer"></span>
+    <button class="btn small" id="checksBtn" type="button" title="Things to update">Checks</button>
     <a class="btn small" id="taggerLink" href="#" target="_blank" rel="noopener">Pitchside Tagger ↗</a>
   </header>
   <nav class="tabs" id="tabs" role="tablist">
@@ -153,6 +154,25 @@ let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis ta
 let SCT={}, scoutH=null, scoutA=null;                // scouting: per-team data + picked matchup
 
 /* ---------- storage for imported analyses ---------- */
+// Running from scripts/serve_local.py: edits are files in data/local/ (git-ignored),
+// so they don't depend on one browser. Older edits kept in this browser move there once.
+const LocalApi={on:false,data:{clubs:{},fixtures:{}},moved:0,
+  async init(){if(!IS_LOCAL||location.protocol==="file:")return;
+    try{const r=await fetch("/api/edits",{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.ok)return;
+      this.on=true;this.data={clubs:j.clubs||{},fixtures:j.fixtures||{}}}catch(e){return}
+    let done=false;try{done=localStorage.getItem("hub:moved_to_files")==="1"}catch(e){}
+    if(done)return;
+    for(const [kind,ls] of [["clubs","hub:club_edits"],["fixtures","hub:fixture_edits"]]){
+      let o={};try{o=JSON.parse(localStorage.getItem(ls)||"{}")}catch(e){}
+      for(const [k,v] of Object.entries(o))if(!(k in this.data[kind])&&v&&typeof v==="object"&&await this.put(kind,k,v))this.moved++}
+    try{localStorage.setItem("hub:moved_to_files","1")}catch(e){}
+  },
+  async put(kind,key,value){try{const r=await fetch("/api/edits/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(value==null?{key,delete:true}:{key,value})});if(!r.ok)return false;
+    if(value==null)delete this.data[kind][key];else this.data[kind][key]=JSON.parse(JSON.stringify(value));return true}catch(e){return false}},
+  async writeRepo(name,obj){try{const r=await fetch("/api/repo/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:obj})});
+    return r.ok}catch(e){return false}}
+};
 const Store={db:null,
   async init(){try{if(window.claude&&claude.use){const db=await claude.use("db");if(db){this.db=db;return}}}catch(e){}},
   async list(){
@@ -176,6 +196,7 @@ const CLUB_FIELDS=[["name","Club name","text"],["color","Home kit colour","color
   ["nickname","Nickname","text"],["city","City","text"],["stadium","Stadium","text"],["founded","Founded","text"],
   ["coach","Head coach","text"],["website","Website","url"],["notes","Notes","textarea"]];
 const PLAYER_FIELDS=[["number","Shirt number","number"],["name","Name (as on the starting list)","text"],["full_name","Full name","text"],
+  ["joined","Joined this club on (if he arrived mid-season)","date"],
   ["position","Position","select:|GK|CB|LB|RB|WB|DM|CM|AM|LW|RW|ST"],["dob","Date of birth","date"],["foot","Strong foot","select:|Right|Left|Both"],
   ["height_cm","Height (cm)","number"],["weight_kg","Weight (kg)","number"],["nationality","Nationality","text"],["birthplace","Birthplace","text"],
   ["history","Club history — one per line: club | from | to","history"],["source","Source (link or site name)","text"],["notes","Notes","textarea"]];
@@ -184,19 +205,23 @@ const Edits={
   async load(){
     if(Store.db){try{const s=await Store.db.collection("club_edits").get();const o={};
       s.docs.filter(d=>d.exists).forEach(d=>{try{o[d.id]=JSON.parse(d.data().json)}catch(e){}});return o}catch(e){}}
+    if(LocalApi.on)return JSON.parse(JSON.stringify(LocalApi.data.clubs));
     try{return JSON.parse(localStorage.getItem("hub:club_edits")||"{}")}catch(e){return{}}
   },
   async save(short,club){
     const json=JSON.stringify(cleanClub(club));
     if(Store.db){try{await Store.db.doc("club_edits/"+short).set({json,updated:new Date().toISOString()});return true}catch(e){console.warn("db save failed",e)}}
+    if(LocalApi.on)return LocalApi.put("clubs",short,JSON.parse(json));
     try{const o=JSON.parse(localStorage.getItem("hub:club_edits")||"{}");o[short]=JSON.parse(json);localStorage.setItem("hub:club_edits",JSON.stringify(o));return true}catch(e){return false}
   },
   async reset(short){
     if(Store.db){try{await Store.db.doc("club_edits/"+short).delete()}catch(e){}}
+    if(LocalApi.on){await LocalApi.put("clubs",short,null);return}
     try{const o=JSON.parse(localStorage.getItem("hub:club_edits")||"{}");delete o[short];localStorage.setItem("hub:club_edits",JSON.stringify(o))}catch(e){}
   }
 };
 function cleanClub(c){const o=JSON.parse(JSON.stringify(c));delete o._edited;return o}
+function hashOf(o){const s=JSON.stringify(o);let x=2166136261;for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return(x>>>0).toString(36)}
 function applyClub(club){
   const i=DATA.clubs.findIndex(x=>x.short===club.short);
   if(i>=0)DATA.clubs[i]=club;else DATA.clubs.push(club);
@@ -289,6 +314,51 @@ function renderPlayerProfile(short,idx){
     ${!(p.dob||p.foot||p.height_cm||p.weight_kg||(p.history||[]).length)?`<p class="note" style="margin-top:10px">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`:""}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-editplayer="${esc(short)}|${idx}">Edit player</button>${p.left?"":`<button class="btn" data-transfer="${esc(short)}|${idx}">Transfer to another club…</button>`}</div></div>`;
 }
+/* ---------- data checks: things to update ---------- */
+function dataChecks(){
+  const fix=[],fill=[],cn=s=>byShort[s]?.name||s;
+  DATA.clubs.forEach(c=>{
+    const act=activePlayers(c),by={};act.forEach(p=>{(by[p.number]=by[p.number]||[]).push(p)});
+    Object.entries(by).forEach(([no,ps])=>{if(ps.length>1)fix.push({t:`Two current ${c.name} players wear #${no}: ${ps.map(p=>p.name).join(" and ")}.`,
+      acts:ps.map(p=>[`Edit ${p.name}`,`data-editplayer="${c.short}|${c.players.indexOf(p)}"`])})});
+    formerPlayers(c).forEach(f=>{
+      const heir=act.find(p=>+p.number===+f.number&&!p.joined);
+      if(heir&&f.left&&f.left.date)fix.push({t:`${heir.name} wears #${f.number} at ${c.name}, the number ${f.name} had until ${f.left.date}. Set the date ${heir.name} joined, so older matches show the right player.`,
+        acts:[[`Edit ${heir.name}`,`data-editplayer="${c.short}|${c.players.indexOf(heir)}"`]]});
+      if(f.left&&f.left.to&&byShort[f.left.to]&&f.pid&&!byShort[f.left.to].players.some(x=>x.pid===f.pid&&!x.left))
+        fix.push({t:`${f.name} left ${c.name} for ${cn(f.left.to)}, but isn't in ${cn(f.left.to)}'s squad.`,
+          acts:[[`Open ${f.name}`,`data-pview="${c.short}|${c.players.indexOf(f)}"`]]});
+    });
+    if(c._edited&&c._base&&BASE[c.short]&&c._base!==hashOf(BASE[c.short]))
+      fix.push({t:`The repo data for ${c.name} changed (e.g. after git pull) since you edited it. Your version is still shown.`,
+        acts:[["Keep my version",`data-keepclub="${c.short}"`],["Use the repo version",`data-resetclub="${c.short}"`]]});
+  });
+  DATA.fixtures.forEach(f=>{const ed=f.ed,k=fxKey(f),lab=`${f.round||""} · ${cn(f.home)} vs ${cn(f.away)}`;if(!ed)return;
+    const goals=ed.goals||[],gh=goals.filter(g=>g.side==="home").length,ga=goals.filter(g=>g.side==="away").length,act=[["Edit match",`data-editmatch="${k}"`]];
+    if(goals.length&&f.hg!=null&&(gh!==f.hg||ga!==f.ag))fix.push({t:`${lab}: score ${f.hg}–${f.ag}, but the goals entered make ${gh}–${ga}.`,acts:act});
+    const noSc=goals.filter(g=>g.scorer===""||g.scorer==null).length;
+    if(noSc)fill.push({t:`${lab}: ${noSc} goal${noSc>1?"s":""} without a scorer.`,acts:act});
+    ["home","away"].forEach(sd=>{const n=(ed.xi&&ed.xi[sd]||[]).length;if(n&&n!==11)fix.push({t:`${lab}: ${cn(sideTeam(f,sd))} starting XI has ${n} players.`,acts:act})});
+  });
+  const unk=DATA.fixtures.filter(f=>f.hg==null&&f.score_unknown).length;
+  if(unk)fill.push({t:`${unk} played match${unk>1?"es have":" has"} no score yet (shown as ? – ?).`,acts:[["Open fixtures",`data-tabgo="fixtures"`]]});
+  const thr=DATA.standings_round||0,today=todayLocal();
+  const due=DATA.fixtures.filter(f=>rnumOf(f.round)>thr&&f.hg==null&&f.date&&f.date<today);
+  due.forEach(f=>fill.push({t:`${f.round} · ${cn(f.home)} vs ${cn(f.away)} was on ${f.date} — enter the result for the live table.`,acts:[["Edit match",`data-editmatch="${fxKey(f)}"`]]}));
+  return{fix,fill};
+}
+function updateChecksBadge(){const b=$("#checksBtn");if(!b)return;const {fix,fill}=dataChecks();
+  b.textContent=fix.length?`⚠ ${fix.length} to fix`:fill.length?`${fill.length} to fill in`:"✓ Data OK";
+  b.style.borderColor=fix.length?"var(--warn)":"";b.style.color=fix.length?"var(--warn)":""}
+function renderChecks(){
+  const {fix,fill}=dataChecks();
+  const item=(x,warn)=>`<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0;${warn?"border-color:var(--warn)":""}"><span style="flex:1 1 320px">${esc(x.t)}</span>
+    ${x.acts.map(([l,a])=>`<button class="btn small" ${a}>${esc(l)}</button>`).join("")}</div>`;
+  return`<h2 style="font-size:20px;text-transform:uppercase;margin:4px 0 8px">Things to update</h2>
+    ${fix.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:10px 0 4px;color:var(--warn)">To fix (${fix.length})</h3>${fix.map(x=>item(x,true)).join("")}`:`<p class="note">Nothing to fix.</p>`}
+    ${fill.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 4px">To fill in (${fill.length})</h3>${fill.map(x=>item(x,false)).join("")}`:""}
+    <p class="note" style="margin-top:12px">Checks shirt numbers after transfers, transfers that didn't finish saving, edits the repo data has moved on from, scores that don't match the goals, starting XIs that aren't 11, and results still to enter. The button at the top shows the count.</p>`;
+}
 function todayLocal(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function renderTransfer(short,idx){
   const c=byShort[short],p=c&&c.players[idx];if(!p)return`<div class="empty">Player not found.</div>`;
@@ -318,11 +388,27 @@ function playerSeasonBox(short,no,clubLabel){
     <div class="note" style="margin-bottom:6px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-const saveWhere=()=>Store.db?"Saved in this hub's database, so it's there on every device you open the hub on.":"Saved in this browser only (running locally). Export clubs.json to keep it in the repo.";
+const saveWhere=()=>Store.db?"Saved in this hub's database, so it's there on every device you open the hub on."
+  :LocalApi.on?"Saved in data/local/ in your repo folder — any browser on this computer sees it, and it's never pushed to GitHub."
+  :"Saved in this browser only. Run scripts/serve_local.py to save into data/local/ instead.";
+function clubsExport(){
+  const clubs=DATA.clubs.map(c=>{const o=cleanClub(c);delete o.group;delete o._base;return o});
+  return{season:DATA.season||"2026/27",competition:DATA.competition||"Liga Nusantara",
+    note:"Exported from the Liga Nusantara Hub, including manual club/player edits. Save as data/clubs.json, then run Rebuild Data.",clubs};
+}
+function matchesExport(){
+  const matches={};
+  DATA.fixtures.forEach(f=>{if(f.ed)matches[fxKey(f)]={round:f.round,home:f.home,away:f.away,...JSON.parse(JSON.stringify(f.ed))}});
+  return Object.keys(matches).length?{note:"Match details entered in the Liga Nusantara Hub (scores, goals, line-ups, subs, cards). Save as data/match_events.json, then run Rebuild Data.",matches}:null;
+}
+async function writeRepo(name){
+  const obj=name==="clubs.json"?clubsExport():matchesExport();
+  if(!obj){toastHub("No match details entered yet");return}
+  if(!confirm(`Write your current ${name==="clubs.json"?"clubs and players":"match details"} into data/${name}?\n\nThat file is part of the repo: it goes to GitHub when you commit and push. The old file is kept in data/local/backups/. Then run scripts/update_hub_r8.py to rebuild the hub data.`))return;
+  toastHub(await LocalApi.writeRepo(name,obj)?`Written to data/${name}`:"Could not write — is serve_local.py running?");
+}
 async function exportClubs(){
-  const clubs=DATA.clubs.map(c=>{const o=cleanClub(c);delete o.group;return o});
-  const text=JSON.stringify({season:DATA.season||"2026/27",competition:DATA.competition||"Liga Nusantara",
-    note:"Exported from the Liga Nusantara Hub, including manual club/player edits. Save as data/clubs.json, then run Rebuild Data.",clubs},null,1);
+  const text=JSON.stringify(clubsExport(),null,1);
   try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
     if(dl){await dl.save({filename:"clubs.json",data:text});toastHub("clubs.json saved");return}}}
   catch(e){if(e&&e.code==="declined")return;console.warn(e)}
@@ -333,7 +419,7 @@ function toastHub(msg){let t=document.getElementById("hubToast");if(!t){t=docume
   t.style.cssText="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:50";document.body.appendChild(t)}
   t.textContent=msg;t.style.opacity="1";clearTimeout(t._h);t._h=setTimeout(()=>{t.style.opacity="0"},2200)}
 async function saveClubEdit(short,club){
-  club._edited=true;applyClub(club);
+  club._edited=true;if(BASE[short])club._base=hashOf(BASE[short]);applyClub(club);
   const ok=await Edits.save(short,club);toastHub(ok?"Saved":"Could not save — try again");return ok;
 }
 
@@ -351,15 +437,18 @@ const FxEdits={
   async load(){
     if(Store.db){try{const s=await Store.db.collection("fixture_edits").get();const o={};
       s.docs.filter(d=>d.exists).forEach(d=>{try{o[d.id]=JSON.parse(d.data().json)}catch(e){}});return o}catch(e){}}
+    if(LocalApi.on)return JSON.parse(JSON.stringify(LocalApi.data.fixtures));
     try{return JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}")}catch(e){return{}}
   },
   async save(key,ed){
     const json=JSON.stringify(ed);
     if(Store.db){try{await Store.db.doc("fixture_edits/"+key).set({json,updated:new Date().toISOString()});return true}catch(e){console.warn("db save failed",e)}}
+    if(LocalApi.on)return LocalApi.put("fixtures",key,ed);
     try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");o[key]=ed;localStorage.setItem("hub:fixture_edits",JSON.stringify(o));return true}catch(e){return false}
   },
   async reset(key){
     if(Store.db){try{await Store.db.doc("fixture_edits/"+key).delete()}catch(e){}}
+    if(LocalApi.on){await LocalApi.put("fixtures",key,null);return}
     try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");delete o[key];localStorage.setItem("hub:fixture_edits",JSON.stringify(o))}catch(e){}
   }
 };
@@ -566,10 +655,9 @@ function cleanMatch(M){
   return out;
 }
 async function exportMatches(){
-  const matches={};
-  DATA.fixtures.forEach(f=>{if(f.ed)matches[fxKey(f)]={round:f.round,home:f.home,away:f.away,...JSON.parse(JSON.stringify(f.ed))}});
-  if(!Object.keys(matches).length){toastHub("No match details entered yet");return}
-  const text=JSON.stringify({note:"Match details entered in the Liga Nusantara Hub (scores, goals, line-ups, subs, cards). Save as data/match_events.json, then run Rebuild Data.",matches},null,1);
+  const obj=matchesExport();
+  if(!obj){toastHub("No match details entered yet");return}
+  const text=JSON.stringify(obj,null,1);
   try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
     if(dl){await dl.save({filename:"match_events.json",data:text});toastHub("match_events.json saved");return}}}
   catch(e){if(e&&e.code==="declined")return;console.warn(e)}
@@ -581,6 +669,8 @@ async function exportMatches(){
 (async()=>{
   $("#taggerLink").href=IS_LOCAL?"../tagger/index.html":TAGGER;
   await Store.init();
+  if(!Store.db)await LocalApi.init();
+  $("#checksBtn").onclick=()=>{view={tab:view.tab,checks:1};render();window.scrollTo(0,0)};
   try{
     const r=await fetch("data.json");DATA=await r.json();
   }catch(e){$("#body").innerHTML=`<div class="empty">Could not load <code>data.json</code>. It must sit next to this page.</div>`;return}
@@ -597,6 +687,7 @@ async function exportMatches(){
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
   render();
+  if(LocalApi.moved)toastHub(`Moved ${LocalApi.moved} saved edit${LocalApi.moved>1?"s":""} from this browser into data/local/`);
 })();
 
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
@@ -605,6 +696,8 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 function render(){
   const b=$("#body");
   if(!DATA){return}
+  updateChecksBadge();
+  if(view.checks){b.innerHTML=renderChecks();wire();return}
   if(view.addMatch){b.innerHTML=renderAddMatch();wire();return}
   if(view.editMatch){b.innerHTML=renderEditMatch(view.editMatch);wire();return}
   if(view.match){b.innerHTML=renderMatch(view.match);wire();return}
@@ -635,6 +728,10 @@ function wire(){
   document.querySelectorAll("[data-addplayer]").forEach(el=>el.onclick=()=>go({edit:{type:"player",short:el.dataset.addplayer,idx:-1}}));
   document.querySelectorAll("[data-editplayer]").forEach(el=>el.onclick=()=>{const [s,i]=sp(el.dataset.editplayer);go({edit:{type:"player",short:s,idx:i}})});
   document.querySelectorAll("[data-exportclubs]").forEach(el=>el.onclick=exportClubs);
+  document.querySelectorAll("[data-tabgo]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.tabgo};document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===view.tab));render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-keepclub]").forEach(el=>el.onclick=async()=>{const s=el.dataset.keepclub;
+    if(await saveClubEdit(s,JSON.parse(JSON.stringify(byShort[s]))))render()});
+  document.querySelectorAll("[data-writerepo]").forEach(el=>el.onclick=()=>writeRepo(el.dataset.writerepo));
   document.querySelectorAll('input[type="color"]').forEach(el=>el.oninput=()=>{delete el.dataset.empty;const t=document.getElementById(el.id+"_t");if(t)t.textContent=el.value});
   document.querySelectorAll("[data-clearcolor]").forEach(el=>el.onclick=()=>{const i=document.getElementById(el.dataset.clearcolor);i.dataset.empty="1";const t=document.getElementById(i.id+"_t");if(t)t.textContent="not set"});
   document.querySelectorAll("[data-saveclub]").forEach(el=>el.onclick=async()=>{
@@ -647,8 +744,10 @@ function wire(){
     const p=readForm("pf_",PLAYER_FIELDS,old);
     if(p.number===undefined||p.number===""||isNaN(p.number)||!p.name){alert("Shirt number and name are required.");return}
     p.number=Math.round(p.number);
-    const clash=c.players.findIndex((x,i)=>i!==idx&&+x.number===p.number);
-    if(clash>=0&&!confirm(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
+    const clash=c.players.findIndex((x,i)=>i!==idx&&!x.left&&+x.number===p.number);
+    if(clash>=0&&!p.left&&!confirm(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
+    const prev=c.players.filter((x,i)=>i!==idx&&x.left&&+x.number===p.number&&x.left.date).sort((a,b)=>b.left.date.localeCompare(a.left.date))[0];
+    if(prev&&!p.joined&&!p.left&&confirm(`#${p.number} was worn by ${prev.name} until ${prev.left.date}.\n\nSet ${p.name}'s "joined" date to ${prev.left.date}, so older matches still show ${prev.name}? (You can change the date later.)`))p.joined=prev.left.date;
     const players=c.players.slice();if(idx>=0)players[idx]=p;else players.push(p);
     players.sort((a,b)=>(+a.number||999)-(+b.number||999));
     if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({player:{short,idx:players.indexOf(p)}})});
@@ -835,7 +934,7 @@ function renderFixtures(){
     <select id="fxRound" class="btn small"><option value="">All rounds</option>${rounds.map(r=>`<option ${r===fxRound?"selected":""}>${esc(r)}</option>`).join("")}</select>
     <select id="fxGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===fxGroup?"selected":""}>Group ${g}</option>`).join("")}</select>
     <button class="btn small" data-addmatch="1">+ Add match</button>
-    <button class="btn small" data-exportmatches="1">Export match data</button>
+    ${LocalApi.on?`<button class="btn small" data-writerepo="match_events.json">Write to data/match_events.json</button>`:""}<button class="btn small" data-exportmatches="1">Export match data</button>
     <span class="note">Tap a match to see or enter the score, scorers, line-ups, subs and cards.${nEd?` ${nEd} with details.`:""}</span></div>`;
   if(nUnk)s+=`<p class="note" style="margin:0 0 8px"><b>? – ?</b> = played, score not entered yet (${nUnk} here) — open the match and use Edit match.</p>`;
   if(!fxRound&&!fxGroup)s+=nextMatchCard();
@@ -881,7 +980,7 @@ function renderClubs(){
   const order=[...DATA.clubs].sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
   const nEd=DATA.clubs.filter(c=>c._edited).length;
   return `<div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
-    <button class="btn small" data-exportclubs="1">Export clubs.json</button>
+    ${LocalApi.on?`<button class="btn small" data-writerepo="clubs.json">Write to data/clubs.json</button>`:""}<button class="btn small" data-exportclubs="1">Export clubs.json</button>
     <span class="note">${nEd?`${nEd} club${nEd>1?"s":""} edited. `:""}Open a club to edit it or its players. Export saves everything (with your edits) as <code>data/clubs.json</code> for the repo.</span></div>
   <div class="grid-cards">${order.map(c=>`<div class="card clubcard" data-club="${esc(c.short)}">
     <span class="bar" style="background:${esc(c.color)}"></span>

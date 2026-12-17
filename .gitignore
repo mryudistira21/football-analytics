@@ -10,6 +10,8 @@ data/*.png
 data/heat*
 data/*.db
 data/lineups/
+# hub/tagger edits saved by scripts/serve_local.py (yours only; never pushed)
+data/local/
 *.sqlite
 !data/.gitkeep
 
