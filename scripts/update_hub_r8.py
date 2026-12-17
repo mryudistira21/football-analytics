@@ -155,6 +155,23 @@ for m in matches:
         "why": rel, "notes": " · ".join(why)}  )
 hub["status"] = status
 
+# ---- sync clubs from data/clubs.json (squads + editable profile fields) ----
+# data/clubs.json is the source of truth: the hub's "Export clubs.json" writes it,
+# including player DOB / foot / height / weight / club history and club details.
+# Keep only the hub-computed group (and a stadium the source doesn't set).
+src_clubs = {c["short"]: c for c in json.loads((ROOT / "data" / "clubs.json").read_text(encoding="utf-8"))["clubs"]}
+for c in hub["clubs"]:
+    s = src_clubs.get(c["short"])
+    if not s:
+        continue
+    keep = {"group": c.get("group")}
+    if not s.get("stadium") and c.get("stadium"):
+        keep["stadium"] = c["stadium"]
+    c.clear()
+    c.update(json.loads(json.dumps(s)))
+    c.update({k: v for k, v in keep.items() if v})
+    c.pop("_edited", None)
+
 # ---- enrich clubs with home stadium from the config (real data) ----
 stad = {}
 for m in matches:

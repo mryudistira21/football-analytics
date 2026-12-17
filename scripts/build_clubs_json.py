@@ -697,6 +697,22 @@ for name, short, color, block in CLUBS:
 
 out = Path(__file__).resolve().parents[1] / "data" / "clubs.json"
 out.parent.mkdir(parents=True, exist_ok=True)
+# Guard: data/clubs.json may hold hand-entered details from the hub's editor
+# (DOB, foot, height, club history, nicknames...). Regenerating from the raw
+# ileague scrape would erase them, so refuse unless --force is passed.
+import sys
+BASE_CLUB = {"name", "short", "color", "source", "players"}
+BASE_PLAYER = {"number", "name", "position"}
+if out.exists() and "--force" not in sys.argv:
+    try:
+        cur = json.loads(out.read_text(encoding="utf-8")).get("clubs", [])
+    except ValueError:
+        cur = []
+    edited = any(set(c) - BASE_CLUB or any(set(pl) - BASE_PLAYER or pl.get("position") for pl in c.get("players", []))
+                 for c in cur)
+    if edited:
+        sys.exit("data/clubs.json has manual edits (player profiles / club details from the hub). "
+                 "Regenerating would erase them. Re-run with --force only if you really want the raw ileague rosters.")
 out.write_text(json.dumps({
     "season": SEASON,
     "competition": "Liga Nusantara 2026-27",

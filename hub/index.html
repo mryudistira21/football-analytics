@@ -94,6 +94,15 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:var(--ink);color:var(--surface);padding:8px 14px;border-radius:6px;font-size:13px;z-index:20}
 @media (max-width:560px){.top h1{font-size:23px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.ef{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
+.ef-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.ef-f input,.ef-f select,.ef-f textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;box-sizing:border-box}
+.ef-f textarea{resize:vertical;font-family:var(--fm,inherit)}
+.ef-wide{grid-column:1/-1}
+.ef-color{display:flex;align-items:center;gap:8px}
+.ef-color input[type=color]{width:46px;height:32px;padding:2px;flex:none}
+.pl.clickable{cursor:pointer;border-radius:6px}
+.pl.clickable:hover{background:var(--surface-2)}
 </style>
 </head>
 <body>
@@ -145,6 +154,134 @@ const Store={db:null,
   }
 };
 
+/* ---------- editable clubs & players ---------- */
+// Edited clubs are stored whole (as JSON text) per club: in the hub's database when
+// published (synced across devices), else in this browser. They overlay data.json.
+const CLUB_FIELDS=[["name","Club name","text"],["color","Home kit colour","color"],["away_color","Away kit colour","color"],
+  ["nickname","Nickname","text"],["city","City","text"],["stadium","Stadium","text"],["founded","Founded","text"],
+  ["coach","Head coach","text"],["website","Website","url"],["notes","Notes","textarea"]];
+const PLAYER_FIELDS=[["number","Shirt number","number"],["name","Name (as on the starting list)","text"],["full_name","Full name","text"],
+  ["position","Position","select:|GK|CB|LB|RB|WB|DM|CM|AM|LW|RW|ST"],["dob","Date of birth","date"],["foot","Strong foot","select:|Right|Left|Both"],
+  ["height_cm","Height (cm)","number"],["weight_kg","Weight (kg)","number"],["nationality","Nationality","text"],["birthplace","Birthplace","text"],
+  ["history","Club history — one per line: club | from | to","history"],["source","Source (link or site name)","text"],["notes","Notes","textarea"]];
+let BASE={};          // original clubs from data.json, for "Reset to original"
+const Edits={
+  async load(){
+    if(Store.db){try{const s=await Store.db.collection("club_edits").get();const o={};
+      s.docs.filter(d=>d.exists).forEach(d=>{try{o[d.id]=JSON.parse(d.data().json)}catch(e){}});return o}catch(e){}}
+    try{return JSON.parse(localStorage.getItem("hub:club_edits")||"{}")}catch(e){return{}}
+  },
+  async save(short,club){
+    const json=JSON.stringify(cleanClub(club));
+    if(Store.db){try{await Store.db.doc("club_edits/"+short).set({json,updated:new Date().toISOString()});return true}catch(e){console.warn("db save failed",e)}}
+    try{const o=JSON.parse(localStorage.getItem("hub:club_edits")||"{}");o[short]=JSON.parse(json);localStorage.setItem("hub:club_edits",JSON.stringify(o));return true}catch(e){return false}
+  },
+  async reset(short){
+    if(Store.db){try{await Store.db.doc("club_edits/"+short).delete()}catch(e){}}
+    try{const o=JSON.parse(localStorage.getItem("hub:club_edits")||"{}");delete o[short];localStorage.setItem("hub:club_edits",JSON.stringify(o))}catch(e){}
+  }
+};
+function cleanClub(c){const o=JSON.parse(JSON.stringify(c));delete o._edited;return o}
+function applyClub(club){
+  const i=DATA.clubs.findIndex(x=>x.short===club.short);
+  if(i>=0)DATA.clubs[i]=club;else DATA.clubs.push(club);
+  byShort[club.short]=club;byName[club.name.toUpperCase()]=club;
+}
+function ageOf(dob){if(!dob)return null;const d=new Date(dob);if(isNaN(d))return null;const n=new Date();
+  let a=n.getFullYear()-d.getFullYear();const m=n.getMonth()-d.getMonth();if(m<0||(m===0&&n.getDate()<d.getDate()))a--;return a>=0&&a<80?a:null}
+const histToText=h=>(h||[]).map(x=>[x.club,x.from,x.to].filter(v=>v!=null&&v!=="").join(" | ")).join("\n");
+const textToHist=t=>t.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(p=>p[0]).map(p=>({club:p[0],from:p[1]||"",to:p[2]||""}));
+const safeUrl=u=>/^https:\/\//i.test(u||"")?u:"";
+function fieldInput(id,label,type,val){
+  const v=val==null?"":val;
+  if(type==="textarea"||type==="history")
+    return`<label class="ef-f ef-wide"><span>${esc(label)}</span><textarea id="${id}" rows="${type==="history"?4:2}" placeholder="${type==="history"?"Persiba Bantul | 2024 | now&#10;PSIM Yogyakarta | 2022 | 2024":""}">${esc(type==="history"?histToText(val):v)}</textarea></label>`;
+  if(type.startsWith("select:")){const opts=type.slice(7).split("|");if(v&&!opts.includes(v))opts.push(v);
+    return`<label class="ef-f"><span>${esc(label)}</span><select id="${id}">${opts.map(o=>`<option value="${esc(o)}" ${o===v?"selected":""}>${esc(o||"—")}</option>`).join("")}</select></label>`}
+  if(type==="color")
+    return`<label class="ef-f"><span>${esc(label)}</span><span class="ef-color"><input type="color" id="${id}" value="${esc(/^#[0-9a-f]{6}$/i.test(v)?v:"#888888")}" ${v?"":"data-empty=\"1\""}><span class="note" id="${id}_t">${v?esc(v):"not set"}</span>${id==="cf_color"?"":`<button class="btn small" type="button" data-clearcolor="${id}">clear</button>`}</span></label>`;
+  return`<label class="ef-f"><span>${esc(label)}</span><input type="${type==="url"?"url":type}" id="${id}" value="${esc(v)}"${type==="number"?' step="any"':""}></label>`;
+}
+function readField(id,type){
+  const el=document.getElementById(id);if(!el)return undefined;
+  if(type==="history")return textToHist(el.value);
+  if(type==="number")return el.value.trim()===""?"":Number(el.value);
+  if(type==="color")return el.dataset.empty?"":el.value;
+  return el.value.trim();
+}
+function readForm(prefix,fields,into){
+  const out={...into};
+  for(const [k,,t] of fields){const v=readField(prefix+k,t);
+    if(v===""||v==null||(Array.isArray(v)&&!v.length))delete out[k];else out[k]=v}
+  return out;
+}
+function renderEditClub(short){
+  const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
+  return`<button class="btn small back" data-goclub="${esc(short)}">← Back to club</button>
+  <div class="card"><h2 style="margin:0 0 10px">Edit club — ${esc(c.name)}</h2>
+    <div class="ef">${CLUB_FIELDS.map(([k,l,t])=>fieldInput("cf_"+k,l,t,c[k])).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-saveclub="${esc(short)}">Save club</button>
+      <button class="btn" data-goclub="${esc(short)}">Cancel</button>
+      ${c._edited?`<button class="btn" data-resetclub="${esc(short)}">Reset club to original</button>`:""}</div>
+    <p class="note" style="margin-top:10px">${saveWhere()} Squad players are edited one by one from the club page.</p></div>`;
+}
+function renderEditPlayer(short,idx){
+  const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
+  const p=idx>=0?c.players[idx]:{};if(idx>=0&&!p)return`<div class="empty">Player not found.</div>`;
+  return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
+  <div class="card"><h2 style="margin:0 0 10px">${idx>=0?`Edit player — #${esc(p.number)} ${esc(p.name)}`:`Add player — ${esc(c.name)}`}</h2>
+    <div class="ef">${PLAYER_FIELDS.map(([k,l,t])=>fieldInput("pf_"+k,l,t,p[k])).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-saveplayer="${esc(short)}|${idx}">Save player</button>
+      <button class="btn" data-goclub="${esc(short)}">Cancel</button>
+      ${idx>=0?`<button class="btn" data-delplayer="${esc(short)}|${idx}">Delete player</button>`:""}</div>
+    <p class="note" style="margin-top:10px">${saveWhere()} The shirt number is what links a player to Track B's shirt-number reading.</p></div>`;
+}
+function renderPlayerProfile(short,idx){
+  const c=byShort[short],p=c&&c.players[idx];if(!p)return`<div class="empty">Player not found.</div>`;
+  const age=ageOf(p.dob),src=safeUrl(p.source);
+  const row=(k,v)=>v==null||v===""?"":`<tr><td class="muted">${esc(k)}</td><td>${v}</td></tr>`;
+  const hist=(p.history||[]).length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Club history</h3>
+    <div class="tablewrap"><table class="tb"><thead><tr><th>Club</th><th>From</th><th>To</th></tr></thead><tbody>
+    ${p.history.map(h=>`<tr><td>${esc(h.club)}</td><td>${esc(h.from)}</td><td>${esc(h.to)}</td></tr>`).join("")}</tbody></table></div>`:"";
+  return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
+  <div class="card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <span class="num" style="font-size:22px">#${esc(p.number)}</span><h2 style="margin:0;font-size:24px">${esc(p.full_name||p.name)}</h2>
+    ${p.position?`<span class="badge">${esc(p.position)}</span>`:""}
+    <span class="badge"><span class="swatch" style="background:${esc(c.color)}"></span> ${esc(c.name)}</span></div>
+    ${p.full_name&&p.full_name!==p.name?`<p class="note" style="margin:4px 0 0">Listed as ${esc(p.name)}</p>`:""}
+    <div class="tablewrap" style="margin-top:10px"><table class="tb"><tbody>
+      ${row("Age",age!=null?`${age} <span class="muted">(born ${esc(p.dob)})</span>`:(p.dob?esc(p.dob):""))}
+      ${row("Strong foot",p.foot?esc(p.foot):"")}
+      ${row("Height",p.height_cm?esc(p.height_cm)+" cm":"")}
+      ${row("Weight",p.weight_kg?esc(p.weight_kg)+" kg":"")}
+      ${row("Nationality",p.nationality?esc(p.nationality):"")}
+      ${row("Birthplace",p.birthplace?esc(p.birthplace):"")}
+      ${row("Source",src?`<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src)}</a>`:(p.source?esc(p.source):""))}
+    </tbody></table></div>
+    ${p.notes?`<p style="margin-top:10px;white-space:pre-wrap">${esc(p.notes)}</p>`:""}
+    ${hist}
+    ${!(p.dob||p.foot||p.height_cm||p.weight_kg||(p.history||[]).length)?`<p class="note" style="margin-top:10px">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`:""}
+    <div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" data-editplayer="${esc(short)}|${idx}">Edit player</button></div></div>`;
+}
+const saveWhere=()=>Store.db?"Saved in this hub's database, so it's there on every device you open the hub on.":"Saved in this browser only (running locally). Export clubs.json to keep it in the repo.";
+async function exportClubs(){
+  const clubs=DATA.clubs.map(c=>{const o=cleanClub(c);delete o.group;return o});
+  const text=JSON.stringify({season:DATA.season||"2026/27",competition:DATA.competition||"Liga Nusantara",
+    note:"Exported from the Liga Nusantara Hub, including manual club/player edits. Save as data/clubs.json, then run Rebuild Data.",clubs},null,1);
+  try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
+    if(dl){await dl.save({filename:"clubs.json",data:text});toastHub("clubs.json saved");return}}}
+  catch(e){if(e&&e.code==="declined")return;console.warn(e)}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.download="clubs.json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function toastHub(msg){let t=document.getElementById("hubToast");if(!t){t=document.createElement("div");t.id="hubToast";
+  t.style.cssText="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;z-index:50";document.body.appendChild(t)}
+  t.textContent=msg;t.style.opacity="1";clearTimeout(t._h);t._h=setTimeout(()=>{t.style.opacity="0"},2200)}
+async function saveClubEdit(short,club){
+  club._edited=true;applyClub(club);
+  const ok=await Edits.save(short,club);toastHub(ok?"Saved":"Could not save — try again");return ok;
+}
+
 /* ---------- boot ---------- */
 (async()=>{
   $("#taggerLink").href=TAGGER;
@@ -156,7 +293,10 @@ const Store={db:null,
   try{PPDA=await (await fetch("ppda.json")).json()}catch(e){PPDA={}}
   try{FM=await (await fetch("fmcards.json")).json()}catch(e){FM={}}
   try{SCT=(await (await fetch("scouting_teams.json")).json()).teams||{}}catch(e){SCT={}}
-  DATA.clubs.forEach(c=>{byShort[c.short]=c;byName[c.name.toUpperCase()]=c});
+  DATA.clubs.forEach(c=>{BASE[c.short]=JSON.parse(JSON.stringify(c));byShort[c.short]=c;byName[c.name.toUpperCase()]=c});
+  try{const ed=await Edits.load();
+    for(const [short,club] of Object.entries(ed)){const base=BASE[short];if(!base||!club)continue;
+      applyClub({...club,short,group:base.group,players:Array.isArray(club.players)?club.players:base.players,_edited:true})}}catch(e){console.warn(e)}
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
   render();
@@ -168,6 +308,8 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 function render(){
   const b=$("#body");
   if(!DATA){return}
+  if(view.edit){const e=view.edit;b.innerHTML=e.type==="club"?renderEditClub(e.short):renderEditPlayer(e.short,e.idx);wire();return}
+  if(view.player){b.innerHTML=renderPlayerProfile(view.player.short,view.player.idx);wire();return}
   if(view.club){b.innerHTML=renderClub(view.club);wire();return}
   if(view.analysis){b.innerHTML=renderAnalysisDetail(view.analysis);wire();return}
   b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,analysis:renderAnalysis,replay:renderReplay,status:renderStatus,scouting:renderScouting}[view.tab]||renderStandings)();
@@ -176,13 +318,47 @@ function render(){
 function wire(){
   document.querySelectorAll("[data-club]").forEach(el=>el.onclick=()=>{view={tab:view.tab||"clubs",club:el.dataset.club};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-back]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.back};render()});
-  const ps=$("#playerSearch");if(ps){ps.oninput=()=>renderPlayerRows(ps.value);ps.focus()}
+  const ps=$("#playerSearch");if(ps){ps.oninput=()=>renderPlayerRows(ps.value);renderPlayerRows(ps.value);ps.focus()}
   const imp=$("#csvIn");if(imp)imp.onchange=onImport;
   document.querySelectorAll("[data-an]").forEach(el=>el.onclick=()=>{view={tab:"analysis",analysis:el.dataset.an};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!confirm("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
   document.querySelectorAll("[data-anper]").forEach(el=>el.onclick=()=>{anPeriod=el.dataset.anper;render()});
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
   document.querySelectorAll("[data-ansub]").forEach(el=>el.onclick=()=>{anSub=el.dataset.ansub;render()});
+  // ---- club / player editing ----
+  const tab=view.tab||"clubs",go=v=>{view={tab,...v};render();window.scrollTo(0,0)};
+  const sp=s=>{const [a,b]=s.split("|");return[a,+b]};
+  document.querySelectorAll("[data-goclub]").forEach(el=>el.onclick=()=>go({club:el.dataset.goclub}));
+  document.querySelectorAll("[data-pview]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();const [s,i]=sp(el.dataset.pview);go({player:{short:s,idx:i}})});
+  document.querySelectorAll("[data-editclub]").forEach(el=>el.onclick=()=>go({edit:{type:"club",short:el.dataset.editclub}}));
+  document.querySelectorAll("[data-addplayer]").forEach(el=>el.onclick=()=>go({edit:{type:"player",short:el.dataset.addplayer,idx:-1}}));
+  document.querySelectorAll("[data-editplayer]").forEach(el=>el.onclick=()=>{const [s,i]=sp(el.dataset.editplayer);go({edit:{type:"player",short:s,idx:i}})});
+  document.querySelectorAll("[data-exportclubs]").forEach(el=>el.onclick=exportClubs);
+  document.querySelectorAll('input[type="color"]').forEach(el=>el.oninput=()=>{delete el.dataset.empty;const t=document.getElementById(el.id+"_t");if(t)t.textContent=el.value});
+  document.querySelectorAll("[data-clearcolor]").forEach(el=>el.onclick=()=>{const i=document.getElementById(el.dataset.clearcolor);i.dataset.empty="1";const t=document.getElementById(i.id+"_t");if(t)t.textContent="not set"});
+  document.querySelectorAll("[data-saveclub]").forEach(el=>el.onclick=async()=>{
+    const short=el.dataset.saveclub,c=byShort[short],next=readForm("cf_",CLUB_FIELDS,c);
+    if(!next.name){alert("Club name is required.");return}
+    next.short=short;next.group=c.group;next.players=c.players;
+    if(await saveClubEdit(short,next))go({club:short})});
+  document.querySelectorAll("[data-saveplayer]").forEach(el=>el.onclick=async()=>{
+    const [short,idx]=sp(el.dataset.saveplayer),c=byShort[short],old=idx>=0?c.players[idx]:{};
+    const p=readForm("pf_",PLAYER_FIELDS,old);
+    if(p.number===undefined||p.number===""||isNaN(p.number)||!p.name){alert("Shirt number and name are required.");return}
+    p.number=Math.round(p.number);
+    const clash=c.players.findIndex((x,i)=>i!==idx&&+x.number===p.number);
+    if(clash>=0&&!confirm(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
+    const players=c.players.slice();if(idx>=0)players[idx]=p;else players.push(p);
+    players.sort((a,b)=>(+a.number||999)-(+b.number||999));
+    if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({player:{short,idx:players.indexOf(p)}})});
+  document.querySelectorAll("[data-delplayer]").forEach(el=>el.onclick=async()=>{
+    const [short,idx]=sp(el.dataset.delplayer),c=byShort[short],p=c.players[idx];
+    if(!confirm(`Delete #${p.number} ${p.name} from ${c.name}?`))return;
+    const players=c.players.filter((_,i)=>i!==idx);
+    if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({club:short})});
+  document.querySelectorAll("[data-resetclub]").forEach(el=>el.onclick=async()=>{
+    const short=el.dataset.resetclub;if(!confirm("Discard ALL edits to this club and its players, and go back to the original data?"))return;
+    await Edits.reset(short);applyClub(JSON.parse(JSON.stringify(BASE[short])));toastHub("Reset to original");go({club:short})});
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
   const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
   const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
@@ -267,10 +443,14 @@ function renderStatus(){
 /* ---------- clubs ---------- */
 function renderClubs(){
   const order=[...DATA.clubs].sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
-  return `<div class="grid-cards">${order.map(c=>`<div class="card clubcard" data-club="${esc(c.short)}">
+  const nEd=DATA.clubs.filter(c=>c._edited).length;
+  return `<div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <button class="btn small" data-exportclubs="1">Export clubs.json</button>
+    <span class="note">${nEd?`${nEd} club${nEd>1?"s":""} edited. `:""}Open a club to edit it or its players. Export saves everything (with your edits) as <code>data/clubs.json</code> for the repo.</span></div>
+  <div class="grid-cards">${order.map(c=>`<div class="card clubcard" data-club="${esc(c.short)}">
     <span class="bar" style="background:${esc(c.color)}"></span>
     <div><h3 class="${c.short===MYCLUB?"me":""}">${esc(c.name)}</h3>
-      <div class="note">Group ${esc(c.group)} · ${c.players.length} players</div></div></div>`).join("")}</div>`;
+      <div class="note">Group ${esc(c.group)} · ${c.players.length} players${c._edited?" · <b>edited</b>":""}</div></div></div>`).join("")}</div>`;
 }
 function renderClub(short){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
@@ -284,8 +464,12 @@ function renderClub(short){
       <h2 style="font-size:24px">${esc(c.name)}</h2>
       <span class="badge">Group ${esc(c.group)}</span>${st?`<span class="badge">#${st.rank} · ${st.pts} pts</span>`:""}
       <span class="badge">${c.players.length} players</span>
-      ${kit("Home kit",c.color)}${kit("Away kit",c.away_color)}</div>
+      ${kit("Home kit",c.color)}${kit("Away kit",c.away_color)}
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn small" data-editclub="${esc(short)}">Edit club</button></span></div>
       ${prof?`<p class="note" style="margin-top:6px">${prof}</p>`:""}
+      ${c.coach?`<p class="note">Head coach: <b>${esc(c.coach)}</b></p>`:""}
+      ${safeUrl(c.website)?`<p class="note"><a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a></p>`:""}
+      ${c.notes?`<p class="note" style="white-space:pre-wrap">${esc(c.notes)}</p>`:""}
       ${st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""}
       ${fx.filter(f=>f.hg!=null).length?`<p class="note">Results: ${fx.filter(f=>f.hg!=null).map(f=>`${esc(byShort[f.home].name)} ${f.hg}–${f.ag} ${esc(byShort[f.away].name)}`).join(" · ")}</p>`:""}
       ${fx.filter(f=>f.hg==null).length?`<p class="note">Next: ${fx.filter(f=>f.hg==null).map(f=>`${esc(byShort[f.home].name)} vs ${esc(byShort[f.away].name)} (${esc(f.date)})`).join(" · ")}</p>`:""}
@@ -293,9 +477,12 @@ function renderClub(short){
     ${clubTrackForm(short)}
     ${playersToWatch(short)}
     ${clubProfile(short)}
-    <h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Squad</h3>
-    <div class="squadgrid card">${c.players.map(p=>`<div class="pl"><span class="num">${p.number}</span><span>${esc(p.name)}</span>${p.position?`<span class="badge">${esc(p.position)}</span>`:""}</div>`).join("")}</div>
-    <p class="note" style="margin-top:8px">Short names and numbers from ileague.id. Kit colour is a placeholder — set the real one when tagging.</p>`;
+    <div style="display:flex;align-items:center;gap:10px;margin:14px 0 6px"><h3 style="font-size:17px;text-transform:uppercase;margin:0">Squad</h3>
+      <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button></div>
+    <div class="squadgrid card">${c.players.map((p,i)=>{const age=ageOf(p.dob);
+      const chips=[p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
+      return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span>${esc(p.name)}</span>${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</div>`}).join("")}</div>
+    <p class="note" style="margin-top:8px">Tap a player for the profile; edit there or with <b>+ Add player</b>. Base names and numbers from ileague.id${c._edited?"; this club has your edits":""}.</p>`;
 }
 
 function playersToWatch(short){
@@ -361,22 +548,25 @@ function clubProfile(short){
 }
 
 /* ---------- players ---------- */
-function allPlayers(){const out=[];DATA.clubs.forEach(c=>c.players.forEach(p=>out.push({...p,club:c.short,clubName:c.name,color:c.color})));return out}
+function allPlayers(){const out=[];DATA.clubs.forEach(c=>c.players.forEach((p,i)=>out.push({...p,idx:i,club:c.short,clubName:c.name,color:c.color})));return out}
 const HAS_POS=()=>allPlayers().some(p=>p.position);
+function playerCols(){const ps=allPlayers();return{pos:ps.some(p=>p.position),age:ps.some(p=>ageOf(p.dob)!=null),foot:ps.some(p=>p.foot),ht:ps.some(p=>p.height_cm)}}
 function renderPlayers(){
-  return `<div class="toolbar"><input type="search" id="playerSearch" placeholder="Search ${allPlayers().length} players by name, number or club…"></div>
-    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${HAS_POS()?"<th>Pos</th>":""}<th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>
-    <p class="note" style="margin-top:8px">Tap a player to open their club's page — squad, standing and the club's <b>Track B form</b>. Per-player tracking stats (minutes, distance, touches) need shirt-number recognition, which isn't resolved yet, so analytics live at club/team level for now.</p>`;
+  const k=playerCols();
+  return `<div class="toolbar"><input type="search" id="playerSearch" placeholder="Search ${allPlayers().length} players by name, number, club or position…"></div>
+    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${k.pos?"<th>Pos</th>":""}${k.age?'<th class="n">Age</th>':""}${k.foot?"<th>Foot</th>":""}${k.ht?'<th class="n">Height</th>':""}<th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>
+    <p class="note" style="margin-top:8px">Tap a player for their profile (DOB, foot, height, weight, club history) and to edit it. Club pages carry the team's <b>Track B form</b>; per-player tracking stats appear in <b>Analysis → Physical</b> once shirt numbers are resolved.</p>`;
 }
 function renderPlayerRows(q){
-  q=(q||"").trim().toLowerCase();const pos=HAS_POS();
+  q=(q||"").trim().toLowerCase();const k=playerCols();
   let rows=allPlayers();
-  if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q)||(p.position||"").toLowerCase().includes(q));
+  if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||(p.full_name||"").toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q)||(p.position||"").toLowerCase().includes(q));
   rows=rows.slice(0,400);
-  $("#playerRows").innerHTML=rows.map(p=>`<tr class="clickable" data-club="${esc(p.club)}"><td class="n">${p.number}</td><td>${esc(p.name)}</td>${pos?`<td>${esc(p.position||"")}</td>`:""}
-    <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td></tr>`).join("")
-    ||`<tr><td colspan="${pos?4:3}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
-  document.querySelectorAll("#playerRows [data-club]").forEach(el=>el.onclick=()=>{view={tab:"players",club:el.dataset.club};render();window.scrollTo(0,0)});
+  const ncol=3+k.pos+k.age+k.foot+k.ht;
+  $("#playerRows").innerHTML=rows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
+    <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td></tr>`}).join("")
+    ||`<tr><td colspan="${ncol}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
+  document.querySelectorAll("#playerRows [data-pview]").forEach(el=>el.onclick=()=>{const [s,i]=el.dataset.pview.split("|");view={tab:"players",player:{short:s,idx:+i}};render();window.scrollTo(0,0)});
 }
 
 /* ---------- Analysis (consolidated: scorers + pressing + physical + imports) ---------- */
