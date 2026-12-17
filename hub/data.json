@@ -4980,6 +4980,30 @@
    "group": "B",
    "scorers_home": [],
    "scorers_away": []
+  },
+  {
+   "date": "2026-12-16",
+   "home": "PNG",
+   "hg": null,
+   "ag": null,
+   "away": "BTL",
+   "venue": "Stadion Ketonggo, Ngawi",
+   "round": "Pekan 9",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-20",
+   "home": "BTL",
+   "hg": null,
+   "ag": null,
+   "away": "PBO",
+   "venue": "",
+   "round": "Pekan 10",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
   }
  ],
  "players_to_watch": {
@@ -6114,5 +6138,6 @@
   "result": "HASIL Pekan 8 (12 Des, Manahan): Persika 1–2 Persiba — Persiba menang tandang! Prediksi laga ini terbukti: ketajaman dibawa dari pesta 5–2 lawan PSF.",
   "replay": "https://claude.ai/artifact/SsMB7JdKwovWZxEpPdwi8f",
   "pressing": "https://claude.ai/artifact/H7jwrVLp9a6Xbah5Y7Z8Ax"
- }
+ },
+ "standings_round": 8
 }

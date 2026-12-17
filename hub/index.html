@@ -353,6 +353,30 @@ function applyFixtureEdit(f,ed){
   if(gs.length){f.scorers_home=gs.filter(g=>g.side==="home").map(g=>scorerLabel(f,g));
     f.scorers_away=gs.filter(g=>g.side==="away").map(g=>scorerLabel(f,g))}
 }
+function addUserFixture(key,fx){
+  if(fxByKey(key))return;const f=JSON.parse(JSON.stringify(fx));f.user_added=true;
+  DATA.fixtures.push(f);FXBASE[key]=JSON.parse(JSON.stringify(f));
+}
+function dropUserFixture(key){const i=DATA.fixtures.findIndex(x=>fxKey(x)===key);if(i>=0)DATA.fixtures.splice(i,1);delete FXBASE[key]}
+let NEWFX=null;
+function renderAddMatch(){
+  const M=NEWFX,rn=rnumOf;const maxR=Math.max(0,...DATA.fixtures.map(f=>rn(f.round)));
+  const clubs=DATA.clubs.filter(c=>!M.group||c.group===M.group).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const opt=sel=>`<option value="">—</option>`+clubs.map(c=>`<option value="${esc(c.short)}" ${c.short===sel?"selected":""}>${esc(c.name)}</option>`).join("");
+  const inp="padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px";
+  return `<button class="btn small back" data-back="fixtures">← Fixtures</button>
+  <h2 style="font-size:20px;text-transform:uppercase;margin:8px 0">Add a match</h2>
+  <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+    <label>Round (Pekan)<br><input type="number" min="1" id="nfRound" value="${esc(M.round)}" style="${inp};width:100%"></label>
+    <label>Group<br><select id="nfGroup" style="${inp};width:100%">${["A","B","C"].map(g=>`<option ${g===M.group?"selected":""}>${g}</option>`).join("")}</select></label>
+    <label>Date<br><input type="date" id="nfDate" value="${esc(M.date)}" style="${inp};width:100%"></label>
+    <label>Home<br><select id="nfHome" style="${inp};width:100%">${opt(M.home)}</select></label>
+    <label>Away<br><select id="nfAway" style="${inp};width:100%">${opt(M.away)}</select></label>
+    <label>Venue<br><input id="nfVenue" value="${esc(M.venue)}" style="${inp};width:100%"></label>
+  </div>
+  <div style="display:flex;gap:8px;margin:14px 0"><button class="btn primary" data-nfsave="1">Add match</button><button class="btn" data-back="fixtures">Cancel</button></div>
+  <p class="note">For rounds after Pekan ${maxR||"…"}, or a match missing from the list. After adding it, open it and use Edit match for the score, goals and line-ups. A result from Pekan ${(DATA.standings_round||0)+1} on counts in the live table.</p>`;
+}
 function rebuildFixture(key){
   const f=fxByKey(key);if(!f||!FXBASE[key])return;
   for(const k of Object.keys(f))delete f[k];
@@ -399,7 +423,7 @@ function renderMatch(key){
     <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(H?H.name:f.home)}</div>${lineup("home")}</div>
       <div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(A?A.name:f.away)}</div>${lineup("away")}</div></div>
     ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
-    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>; the standings stay the ileague snapshot.</p>`;
+    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>, and the score counts in <b>Standings</b>.</p>`;
 }
 /* --- match editor --- */
 function squadOptions(f,side,sel,{blank="— player —",onPitchFirst=true}={}){
@@ -453,7 +477,7 @@ function renderEditMatch(key){
     <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" type="button" data-madd="cards|home">+ ${esc(sides[0][1])} card</button><button class="btn small" type="button" data-madd="cards|away">+ ${esc(sides[1][1])} card</button></div></div>
   <h3 class="mh">Notes</h3><div class="card"><textarea data-mp="notes" rows="3" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">${esc(M.notes||"")}</textarea></div>
   <div style="display:flex;gap:8px;margin:14px 0;flex-wrap:wrap"><button class="btn primary" data-msave="${esc(key)}">Save match</button>
-    <button class="btn" data-match="${esc(key)}">Cancel</button>${FX_DB[key]?`<button class="btn" data-mreset="${esc(key)}">Reset match to original</button>`:""}</div>
+    <button class="btn" data-match="${esc(key)}">Cancel</button>${FX_DB[key]?`<button class="btn" data-mreset="${esc(key)}">${FX_DB[key].fx?"Delete this match":"Reset match to original"}</button>`:""}</div>
   <p class="note">${saveWhere()} Minutes played are worked out from the XI, subs and red cards.</p>`;
 }
 const simName=(a,b)=>!!(a&&b&&(a===b||a.includes(b)||b.includes(a)||a.slice(0,6)===b.slice(0,6)));
@@ -498,6 +522,7 @@ function cleanMatch(M){
     subs:M.subs.filter(s=>s.off!==""||s.on!=="").map(s=>({side:s.side,min:num(s.min),off:s.off??"",on:s.on??""})),
     cards:M.cards.filter(c=>c.player!=="").map(c=>({side:c.side,min:num(c.min),player:c.player??"",card:c.card||"yellow"})),
     notes:(M.notes||"").trim()};
+  if(M.fx)out.fx=M.fx;
   return out;
 }
 async function exportMatches(){
@@ -528,7 +553,7 @@ async function exportMatches(){
     for(const [short,club] of Object.entries(ed)){const base=BASE[short];if(!base||!club)continue;
       applyClub({...club,short,group:base.group,players:Array.isArray(club.players)?club.players:base.players,_edited:true})}}catch(e){console.warn(e)}
   DATA.fixtures.forEach(f=>{FXBASE[fxKey(f)]=JSON.parse(JSON.stringify(f));if(f.events)applyFixtureEdit(f,f.events)});
-  try{FX_DB=await FxEdits.load();Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
+  try{FX_DB=await FxEdits.load();Object.entries(FX_DB).forEach(([k,ed])=>{if(ed&&ed.fx)addUserFixture(k,ed.fx)});Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
   render();
@@ -540,6 +565,7 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 function render(){
   const b=$("#body");
   if(!DATA){return}
+  if(view.addMatch){b.innerHTML=renderAddMatch();wire();return}
   if(view.editMatch){b.innerHTML=renderEditMatch(view.editMatch);wire();return}
   if(view.match){b.innerHTML=renderMatch(view.match);wire();return}
   if(view.edit){const e=view.edit;b.innerHTML=e.type==="club"?renderEditClub(e.short):renderEditPlayer(e.short,e.idx);wire();return}
@@ -618,13 +644,32 @@ function wire(){
       const ed=cleanMatch(MDRAFT);const ok=await FxEdits.save(k,ed);
       if(ok){FX_DB[k]=ed;rebuildFixture(k);MDRAFT=null;toastHub("Match saved");view={tab:"fixtures",match:k};render();window.scrollTo(0,0)}else toastHub("Could not save — try again")});
     document.querySelectorAll("[data-mreset]").forEach(el=>el.onclick=async()=>{const k=el.dataset.mreset;
-      if(!confirm("Discard your edits to this match?"))return;await FxEdits.reset(k);delete FX_DB[k];rebuildFixture(k);MDRAFT=null;toastHub("Match reset");
-      view={tab:"fixtures",match:k};render();window.scrollTo(0,0)});
+      const added=!!(FX_DB[k]&&FX_DB[k].fx);
+      if(!confirm(added?"Delete this match you added, with its details?":"Discard your edits to this match?"))return;await FxEdits.reset(k);delete FX_DB[k];MDRAFT=null;
+      if(added){dropUserFixture(k);toastHub("Match deleted");view={tab:"fixtures"}}else{rebuildFixture(k);toastHub("Match reset");view={tab:"fixtures",match:k}}
+      render();window.scrollTo(0,0)});
   }
   document.querySelectorAll("[data-exportmatches]").forEach(el=>el.onclick=exportMatches);
+  document.querySelectorAll("[data-addmatch]").forEach(el=>el.onclick=()=>{const maxR=Math.max(0,...DATA.fixtures.map(f=>rnumOf(f.round)));
+    NEWFX={round:String(maxR||1),group:fxGroup||"B",date:"",home:"",away:"",venue:""};view={tab:"fixtures",addMatch:1};render();window.scrollTo(0,0)});
+  if(view.addMatch&&NEWFX){
+    const rd=()=>{NEWFX.round=$("#nfRound").value;NEWFX.date=$("#nfDate").value;NEWFX.home=$("#nfHome").value;NEWFX.away=$("#nfAway").value;NEWFX.venue=$("#nfVenue").value};
+    ["#nfRound","#nfDate","#nfHome","#nfAway","#nfVenue"].forEach(s=>{const e=$(s);if(e)e.onchange=rd});
+    $("#nfGroup").onchange=()=>{rd();NEWFX.group=$("#nfGroup").value;NEWFX.home=NEWFX.away="";rerender()};
+    $("#nfHome").onchange=()=>{rd();if(!NEWFX.venue){const c=byShort[NEWFX.home];if(c&&c.stadium){NEWFX.venue=c.stadium;$("#nfVenue").value=c.stadium}}};
+    document.querySelectorAll("[data-nfsave]").forEach(el=>el.onclick=async()=>{rd();const r=parseInt(NEWFX.round,10);
+      if(!(r>0)||!NEWFX.home||!NEWFX.away){alert("Choose a round, a home team and an away team.");return}
+      if(NEWFX.home===NEWFX.away){alert("Home and away must be different teams.");return}
+      const fx={date:NEWFX.date||"",home:NEWFX.home,hg:null,ag:null,away:NEWFX.away,venue:NEWFX.venue.trim(),round:"Pekan "+r,group:NEWFX.group,scorers_home:[],scorers_away:[]};
+      const k=fxKey(fx);if(fxByKey(k)){alert("That match is already in the list.");return}
+      const ed={...cleanMatch(blankMatch(fx)),fx};
+      const ok=await FxEdits.save(k,ed);if(!ok){toastHub("Could not save — try again");return}
+      FX_DB[k]=ed;addUserFixture(k,fx);rebuildFixture(k);NEWFX=null;toastHub("Match added");view={tab:"fixtures",match:k};render();window.scrollTo(0,0)});
+  }
   const fr=$("#fxRound");if(fr)fr.onchange=()=>{fxRound=fr.value;render()};
   const fg=$("#fxGroup");if(fg)fg.onchange=()=>{fxGroup=fg.value;render()};
   document.querySelectorAll("[data-scsrc]").forEach(el=>el.onclick=()=>{scSrc=el.dataset.scsrc;render()});
+  document.querySelectorAll("[data-stsrc]").forEach(el=>el.onclick=()=>{stSrc=el.dataset.stsrc;render()});
   document.querySelectorAll("[data-mfill]").forEach(el=>el.onchange=async()=>{const file=el.files[0];if(!file||!MDRAFT)return;
     const key=el.dataset.mfill,f=fxByKey(key);
     try{const text=await file.text();const r=/\.json$/i.test(file.name)||text.trim().startsWith("{")?edFromTaggerJson(text,key):edFromTaggerCsv(text,f);
@@ -645,15 +690,43 @@ function nextMatchCard(){
   return `<div class="card nextm"><span class="badge">Next · ${esc(n.round)}</span>${teamCell(n.home)}<span class="mono">vs</span>${teamCell(n.away)}
     <span class="note">${dfmt(n.date)} · ${esc(n.time||"")} · ${esc(n.venue||"")}</span></div>`;
 }
+// Live table: start from the ileague snapshot (through DATA.standings_round) and
+// apply only what it can't already contain: a changed score of a match the hub
+// had a result for, and any result from a later round. Scores entered for
+// played-but-unknown matches are already inside the snapshot, so they change nothing.
+let stSrc="live";
+const rnumOf=r=>+String(r||"").replace(/\D/g,"")||0;
+function liveStandings(){
+  const thr=DATA.standings_round||0,T={},tables={},touched={},applied=[];
+  for(const g of Object.keys(DATA.standings))tables[g]=DATA.standings[g].map(r=>{const c={...r,offRank:r.rank};T[r.short]=c;return c});
+  const one=(s,gf,ga,sg)=>{const r=T[s];if(!r||r.p==null)return;const res=gf>ga?"w":gf<ga?"l":"d";
+    r.p+=sg;r.gf+=sg*gf;r.ga+=sg*ga;r[res]+=sg;r.pts+=sg*(res==="w"?3:res==="d"?1:0);r.gd=r.gf-r.ga;touched[s]=1};
+  const both=(f,hg,ag,sg)=>{one(f.home,hg,ag,sg);one(f.away,ag,hg,sg)};
+  DATA.fixtures.forEach(f=>{const b0=FXBASE[fxKey(f)]||{},b=b0.orig_score?{hg:b0.orig_score[0],ag:b0.orig_score[1]}:b0,now=f.hg!=null&&f.ag!=null,was=b.hg!=null&&b.ag!=null;
+    if(rnumOf(f.round)<=thr){if(was&&now&&(b.hg!==f.hg||b.ag!==f.ag)){both(f,b.hg,b.ag,-1);both(f,f.hg,f.ag,1);applied.push({f,was:`${b.hg}–${b.ag}`})}}
+    else if(now){both(f,f.hg,f.ag,1);applied.push({f})}});
+  for(const g of Object.keys(tables)){tables[g].sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.offRank-b.offRank);tables[g].forEach((r,i)=>r.rank=i+1)}
+  return{tables,touched,applied,thr};
+}
+const curTable=g=>liveStandings().tables[g]||DATA.standings[g]||[];
 function renderStandings(){
-  const g=k=>{const rows=DATA.standings[k],full=rows.some(r=>r.p!=null);
+  const L=liveStandings(),live=stSrc==="live",T=live?L.tables:DATA.standings;
+  const mv=r=>{if(!live||r.offRank==null||r.offRank===r.rank)return"";const up=r.offRank>r.rank;
+    return `<span title="ileague: #${r.offRank}" style="font-size:10px;margin-left:3px;color:${up?"var(--ok)":"var(--warn)"}">${up?"▲":"▼"}${Math.abs(r.offRank-r.rank)}</span>`};
+  const g=k=>{const rows=T[k],full=rows.some(r=>r.p!=null);
     return `<div class="grp card"><h2>Group ${k}</h2><table><thead><tr><th class="pos">#</th><th>Club</th>${full?'<th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">GF</th><th class="n">GA</th>':""}<th class="n">Pts</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr class="clickable" data-club="${esc(r.short)}"><td class="pos">${r.rank}</td>
+    ${rows.map(r=>`<tr class="clickable" data-club="${esc(r.short)}"><td class="pos">${r.rank}${mv(r)}</td>
       <td><div style="display:flex;gap:6px;align-items:baseline"><span class="swatch" style="background:${esc(byShort[r.short].color)};flex:none"></span><span class="${r.short===MYCLUB?"me":""}">${esc(r.name)}</span></div></td>
       ${full?["p","w","d","l","gf","ga"].map(k=>`<td class="n mono">${r[k]??""}</td>`).join(""):""}
-      <td class="n"><b>${r.pts}</b></td></tr>`).join("")}</tbody></table></div>`};
-  return `${nextMatchCard()}<div class="stand">${g("A")}${g("B")}${g("C")}</div>
-    <p class="note" style="margin-top:12px">Full table through Pekan 8 from ileague.id (snapshot 16 Dec 2026). Persipa Pati sits on 3 pts after a 3-point deduction. Tap a club for its squad and players to watch.</p>`;
+      <td class="n"><b>${r.pts}</b>${live&&L.touched[r.short]?`<span title="Changed by results entered in the hub" style="color:var(--accent,#1d5fd1);margin-left:2px">•</span>`:""}</td></tr>`).join("")}</tbody></table></div>`};
+  const seg=(v,l)=>`<button class="btn small${stSrc===v?" primary":""}" data-stsrc="${v}">${l}</button>`;
+  const lst=L.applied.map(({f,was})=>`<div class="fxrow" data-mkey="${esc(fxKey(f))}" title="Open match"><div class="h">${teamCell(f.home)}</div><div class="sc mono">${f.hg}–${f.ag}</div><div>${teamCell(f.away)}</div>
+    <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${was?` · was ${esc(was)} on ileague`:" · new result"}</span></div></div>`).join("");
+  return `${nextMatchCard()}<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${seg("live","With your results")}${seg("official","ileague only")}
+    <span class="note">${live?(L.applied.length?`${L.applied.length} result${L.applied.length===1?"":"s"} from the hub applied (• = changed, ▲▼ = places moved).`:"Nothing to apply yet — enter a result for Pekan "+(L.thr+1)+" or later, or correct a score, and it shows here."):"The table exactly as ileague.id published it."}</span></div>
+    <div class="stand">${g("A")}${g("B")}${g("C")}</div>
+    ${live&&L.applied.length?`<h2 style="font-size:16px;text-transform:uppercase;margin:16px 0 4px">Results applied</h2><div class="fx">${lst}</div>`:""}
+    <p class="note" style="margin-top:12px">Starts from the ileague.id table through Pekan ${L.thr} (snapshot ${esc(DATA.updated||"")}); Persipa Pati's 3-point deduction is in it. Scores you fill in for earlier matches marked <b>? – ?</b> are already counted there, so they don't move the table; a corrected score or any result from Pekan ${L.thr+1} on does. Ties are ordered by points, goal difference, then goals scored (the league may use head-to-head). Tap a club for its squad.</p>`;
 }
 
 /* ---------- fixtures ---------- */
@@ -685,6 +758,7 @@ function renderFixtures(){
   let s=`<div class="toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
     <select id="fxRound" class="btn small"><option value="">All rounds</option>${rounds.map(r=>`<option ${r===fxRound?"selected":""}>${esc(r)}</option>`).join("")}</select>
     <select id="fxGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===fxGroup?"selected":""}>Group ${g}</option>`).join("")}</select>
+    <button class="btn small" data-addmatch="1">+ Add match</button>
     <button class="btn small" data-exportmatches="1">Export match data</button>
     <span class="note">Tap a match to see or enter the score, scorers, line-ups, subs and cards.${nEd?` ${nEd} with details.`:""}</span></div>`;
   if(nUnk)s+=`<p class="note" style="margin:0 0 8px"><b>? – ?</b> = played, score not entered yet (${nUnk} here) — open the match and use Edit match.</p>`;
@@ -740,7 +814,7 @@ function renderClubs(){
 }
 function renderClub(short){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
-  const st=(DATA.standings[c.group]||[]).find(r=>r.short===short);
+  const st=curTable(c.group).find(r=>r.short===short);
   const fx=DATA.fixtures.filter(f=>f.home===short||f.away===short);
   const kit=(label,col)=>col?`<span class="badge" title="${label}"><span class="swatch" style="background:${esc(col[0]==="#"?col:"#"+col)}"></span> ${label}</span>`:"";
   const prof=[c.nickname?`“${esc(c.nickname)}”`:"",c.city?esc(c.city):"",c.stadium?("🏟 "+esc(c.stadium)):"",c.founded?("est. "+esc(c.founded)):""].filter(Boolean).join(" · ");

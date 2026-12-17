@@ -69,6 +69,9 @@ for g, rows in STAND.items():
         out.append(row)
     standings[g] = out
 hub["standings"] = standings
+# The hub's live table starts from this snapshot and applies only results it does
+# not already contain: changed scores, and matches after this round.
+hub["standings_round"] = 8
 
 # ---- fixtures: add Pekan 8 results from the config ----
 cfg = json.loads(CFG.read_text(encoding="utf-8"))
@@ -145,7 +148,21 @@ for m in matches:
     if not sc and _rnum(m.get("round")) <= played_upto:
         f["score_unknown"] = True
     fixtures.append(f); have[k] = f; added += 1
-print(f"fixtures: +{added} from the match config ({len(fixtures)} total)")
+# PERSIBA's known run-in beyond the config (upcoming; scores entered in the hub
+# then count in the live table).
+for s in hub.get("persiba_schedule", []) or []:
+    if _rnum(s.get("round")) <= played_upto:
+        continue
+    rnd = f"Pekan {_rnum(s.get('round'))}"
+    k = _key(rnd, s["home"], s["away"])
+    if k in have:
+        continue
+    nm = hub.get("next_match") or {}
+    venue = nm.get("venue", "") if (nm.get("home"), nm.get("away")) == (s["home"], s["away"]) else ""
+    f = {"date": s.get("date", ""), "home": s["home"], "hg": None, "ag": None, "away": s["away"],
+         "venue": venue, "round": rnd, "group": "B", "scorers_home": [], "scorers_away": []}
+    fixtures.append(f); have[k] = f; added += 1
+print(f"fixtures: +{added} from the match config / PERSIBA run-in ({len(fixtures)} total)")
 fixtures.sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "", f["home"]))
 hub["fixtures"] = fixtures
 
@@ -235,12 +252,23 @@ if ev_path.exists():
         tag = " (pen)" if g.get("kind") == "penalty" else (" (og)" if own else "")
         return f"{name}{minute}{tag}"
     merged = 0
+    # Matches added in the hub ("+ Add match") travel with their own definition.
+    have_keys = {fx_key(f) for f in hub["fixtures"]}
+    for k, ed in events.items():
+        fx = ed.get("fx") if isinstance(ed, dict) else None
+        if fx and k not in have_keys and fx.get("home") and fx.get("away"):
+            hub["fixtures"].append({"date": fx.get("date", ""), "home": fx["home"], "hg": None, "ag": None,
+                                    "away": fx["away"], "venue": fx.get("venue", ""), "round": fx.get("round", ""),
+                                    "group": fx.get("group", ""), "scorers_home": [], "scorers_away": []})
+            have_keys.add(k)
     for f in hub["fixtures"]:
         ed = events.get(fx_key(f))
         if not ed:
             continue
-        clean = {k: v for k, v in ed.items() if k not in ("round", "home", "away")}
+        clean = {k: v for k, v in ed.items() if k not in ("round", "home", "away", "fx")}
         f["events"] = clean
+        # keep the published score: the hub's live table needs it to apply a correction
+        f.setdefault("orig_score", [f.get("hg"), f.get("ag")])
         if clean.get("hg") not in ("", None) and clean.get("ag") not in ("", None):
             f["hg"], f["ag"] = int(clean["hg"]), int(clean["ag"])
         goals = sorted(clean.get("goals") or [], key=lambda g: int(g.get("min") or 0))
@@ -249,6 +277,7 @@ if ev_path.exists():
             f["scorers_away"] = [scorer_label(f, g) for g in goals if g.get("side") == "away"]
         merged += 1
     print(f"match details merged into {merged} fixture(s) from data/match_events.json")
+    hub["fixtures"].sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "", f["home"]))
 
 # ---- enrich clubs with home stadium from the config (real data) ----
 stad = {}
