@@ -285,8 +285,9 @@ def ensure_video(match: dict[str, Any], root: Path, work: Path, download: bool,
         if not url:
             raise SystemExit(f"{mid}: set video_url in the config first.")
         stage = vids if video_dir is not None else work / "videos"
-        log(f"Downloading {url} (720p, <=30 fps, no re-encode) ...")
-        dl_cmd = [sys.executable, str(DOWNLOADER), url, "--height", "720", "--fps", "30",
+        log(f"Downloading {url} (480p–720p, any fps, no re-encode) ...")
+        dl_cmd = [sys.executable, str(DOWNLOADER), url,
+                  "--min-height", "480", "--height", "720", "--fps", "0",
                   "--name", mid, "--out", str(stage)]
         if cookies:
             dl_cmd += ["--cookies", str(cookies)]
