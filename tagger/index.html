@@ -208,6 +208,9 @@ table.grid th.n{text-align:right}
 #teleDraw{touch-action:none;cursor:crosshair}
 @media (max-width:560px){.clockface{font-size:48px}.brand h1{font-size:22px}.zones{grid-template-columns:minmax(0,1fr)}.moment .macts{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.askbox{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:480px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.askbox p{margin:0 0 14px;white-space:pre-wrap;line-height:1.5}.askrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 </style>
 
 <header class="top">
@@ -439,6 +442,17 @@ table.grid th.n{text-align:right}
 <script>
 (()=>{
 "use strict";
+// In-page dialogs: claude.ai artifacts block the browser's confirm()/alert().
+function ask(msg,{ok="OK",cancel="Cancel"}={}){return new Promise(res=>{
+  const d=document.createElement("div");d.className="askbg";
+  d.innerHTML=`<div class="askbox" role="dialog" aria-modal="true"><p></p><div class="askrow">${cancel?'<button class="btn" type="button" data-a="0"></button>':""}<button class="btn primary" type="button" data-a="1"></button></div></div>`;
+  d.querySelector("p").textContent=msg;d.querySelector('[data-a="1"]').textContent=ok;if(cancel)d.querySelector('[data-a="0"]').textContent=cancel;
+  const key=e=>{if(e.key==="Escape")done(false);else if(e.key==="Enter"){e.preventDefault();done(true)}};
+  const done=v=>{d.remove();document.removeEventListener("keydown",key,true);res(v)};
+  d.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)done(b.dataset.a==="1");else if(e.target===d)done(false)});
+  document.addEventListener("keydown",key,true);document.body.appendChild(d);d.querySelector('[data-a="1"]').focus();
+})}
+const tell=msg=>ask(msg,{cancel:""});
 const PL=105, PW=68;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1480,17 +1494,17 @@ function rvReject(){
 function rvAdvance(){if(RV.f.st!=="p")RV.i++;renderAll()}   // with the Pending filter the list shrinks by itself
 function rvPlay(){const c=rvCur();if(!c)return;if(!videoLoaded){toast("Load the match video first");return}
   playOne({key:"rv",start:Math.max(0,c.t-3),end:(c.te!=null?c.te:c.t)+2})}
-function rvBulk(){
+async function rvBulk(){
   const tm=rvTmap();
   const ok=S.cand.filter(c=>c.st==="p"&&c.conf==="ok"&&c.type==="pass"&&c.out==="ok"&&c.ex!=null&&tm[c.tr]&&tm[c.to]&&tm[c.tr].team===tm[c.to].team&&(c.side==="away"?1:0)===tm[c.tr].team);
   if(!ok.length){toast("None yet: accept a few passes first so tracks get player numbers");return}
-  if(!confirm(`Accept ${ok.length} OK passes whose passer and receiver tracks already have numbers?`))return;
+  if(!await ask(`Accept ${ok.length} OK passes whose passer and receiver tracks already have numbers?`))return;
   ok.forEach(c=>rvAccept(c,{team:tm[c.tr].team,type:"pass",out:"ok",p:tm[c.tr].p,rcv:tm[c.to].p}));
   toast(`${ok.length} passes accepted`);renderAll();
 }
 function bindReview(){
   const ci=$("#candIn");if(ci)ci.onchange=e=>{if(e.target.files[0])importCandidates(e.target.files[0]);e.target.value=""};
-  const cl=$("#rvClear");if(cl)cl.onclick=async()=>{if(!confirm("Remove the imported candidates? Accepted events stay in the log."))return;const n=S.cand.length;S.cand=[];await Store.clearCands(S.match.id,Math.ceil(n/CAND_CHUNK));renderTab()};
+  const cl=$("#rvClear");if(cl)cl.onclick=async()=>{if(!await ask("Remove the imported candidates? Accepted events stay in the log."))return;const n=S.cand.length;S.cand=[];await Store.clearCands(S.match.id,Math.ceil(n/CAND_CHUNK));renderTab()};
   const bk=$("#rvBulk");if(bk)bk.onclick=rvBulk;
   [["#rvSt","st"],["#rvTy","type"],["#rvSd","side"],["#rvCf","conf"],["#rvPr","pr"]].forEach(([s,k])=>{const el=$(s);if(el)el.onchange=()=>{RV.f[k]=el.value;RV.i=0;renderTab()}});
   const ty=$("#rvType");if(ty)ty.onchange=()=>{const t=ty.value;$("#rvOut").innerHTML=OUTS[t].map(o=>`<option value="${o}">${labelOut(o)}</option>`).join("");$("#rvRWrap").hidden=!isPassLike({type:t})||(!!$("#rvL")&&$("#rvOut").value==="fail")};

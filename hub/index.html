@@ -115,6 +115,9 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
 .fxrow[data-mkey]{cursor:pointer}.fxrow[data-mkey]:hover{border-color:var(--accent)}
 .tl{display:grid;grid-template-columns:1fr 70px 1fr;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
 .tl:last-child{border-bottom:0}.tl-h{text-align:right}.tl-m{text-align:center;font-family:var(--fm);font-size:12px;color:var(--muted)}
+.askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.askbox{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:480px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.askbox p{margin:0 0 14px;white-space:pre-wrap;line-height:1.5}.askrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -188,6 +191,18 @@ const Store={db:null,
     try{const l=(await this.list()).filter(x=>x.id!==id);localStorage.setItem("hub:analyses",JSON.stringify(l))}catch(e){}
   }
 };
+
+// In-page dialogs: claude.ai artifacts block the browser's confirm()/alert().
+function ask(msg,{ok="OK",cancel="Cancel"}={}){return new Promise(res=>{
+  const d=document.createElement("div");d.className="askbg";
+  d.innerHTML=`<div class="askbox" role="dialog" aria-modal="true"><p></p><div class="askrow">${cancel?'<button class="btn" type="button" data-a="0"></button>':""}<button class="btn primary" type="button" data-a="1"></button></div></div>`;
+  d.querySelector("p").textContent=msg;d.querySelector('[data-a="1"]').textContent=ok;if(cancel)d.querySelector('[data-a="0"]').textContent=cancel;
+  const key=e=>{if(e.key==="Escape")done(false);else if(e.key==="Enter"){e.preventDefault();done(true)}};
+  const done=v=>{d.remove();document.removeEventListener("keydown",key,true);res(v)};
+  d.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)done(b.dataset.a==="1");else if(e.target===d)done(false)});
+  document.addEventListener("keydown",key,true);document.body.appendChild(d);d.querySelector('[data-a="1"]').focus();
+})}
+const tell=msg=>ask(msg,{cancel:""});
 
 /* ---------- editable clubs & players ---------- */
 // Edited clubs are stored whole (as JSON text) per club: in the hub's database when
@@ -357,7 +372,71 @@ function renderChecks(){
   return`<h2 style="font-size:20px;text-transform:uppercase;margin:4px 0 8px">Things to update</h2>
     ${fix.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:10px 0 4px;color:var(--warn)">To fix (${fix.length})</h3>${fix.map(x=>item(x,true)).join("")}`:`<p class="note">Nothing to fix.</p>`}
     ${fill.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 4px">To fill in (${fill.length})</h3>${fill.map(x=>item(x,false)).join("")}`:""}
+    <h3 style="font-size:15px;text-transform:uppercase;margin:20px 0 4px">Move your edits</h3>
+    <div class="card"><p style="margin:0 0 10px">The online hub and the laptop keep separate edits. Download them here, then load the file on the other side.
+      You're on the <b>${esc(editsWhere())}</b>.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" data-dledits="1">Download all my edits</button>
+        <label class="btn" for="edFile">Load edits file…</label><input type="file" id="edFile" accept=".json,application/json" hidden></div></div>
+    ${importPanel()}
     <p class="note" style="margin-top:12px">Checks shirt numbers after transfers, transfers that didn't finish saving, edits the repo data has moved on from, scores that don't match the goals, starting XIs that aren't 11, and results still to enter. The button at the top shows the count.</p>`;
+}
+/* ---------- move all edits between the laptop and the online hub ---------- */
+// One JSON file carries every club/player edit and every match edit (incl. added matches).
+let IMPORT=null;
+async function saveFile(filename,text){
+  try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
+    if(dl){await dl.save({filename,data:text});toastHub(filename+" saved");return}}}
+  catch(e){if(e&&e.code==="declined")return;console.warn(e)}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+const editsWhere=()=>Store.db?"online hub":LocalApi.on?"laptop (data/local)":"this browser";
+function allEditsExport(){
+  const clubs={};DATA.clubs.forEach(c=>{if(c._edited)clubs[c.short]=cleanClub(c)});
+  return{format:"liga-hub-edits",version:1,exported:new Date().toISOString(),from:editsWhere(),clubs,fixtures:JSON.parse(JSON.stringify(FX_DB))};
+}
+async function downloadAllEdits(){
+  const o=allEditsExport(),n=Object.keys(o.clubs).length+Object.keys(o.fixtures).length;
+  if(!n){toastHub("No edits to download yet");return}
+  await saveFile(`hub-edits-${todayLocal()}.json`,JSON.stringify(o,null,1));
+}
+const sameEdit=(a,b)=>{const s=x=>{const o=JSON.parse(JSON.stringify(x||{}));delete o._base;delete o._edited;return JSON.stringify(o)};return s(a)===s(b)};
+function planImport(o){
+  if(!o||o.format!=="liga-hub-edits"||typeof o.clubs!=="object"||typeof o.fixtures!=="object")
+    throw new Error("This isn't a hub edits file. Use one made with \"Download all my edits\".");
+  const ok=k=>/^[A-Za-z0-9_\-]{1,64}$/.test(k),P={clubs:{nw:[],same:[],diff:[],skip:[]},fixtures:{nw:[],same:[],diff:[],skip:[]},from:o.from||"",exported:o.exported||"",o};
+  for(const [k,v] of Object.entries(o.clubs||{})){
+    if(!ok(k)||!v||typeof v!=="object"||!BASE[k]||!Array.isArray(v.players)){P.clubs.skip.push(k);continue}
+    const mine=byShort[k];P.clubs[!mine._edited?"nw":sameEdit(cleanClub(mine),v)?"same":"diff"].push(k)}
+  for(const [k,v] of Object.entries(o.fixtures||{})){
+    if(!ok(k)||!v||typeof v!=="object"||(!fxByKey(k)&&!(v.fx&&v.fx.home&&v.fx.away))){P.fixtures.skip.push(k);continue}
+    P.fixtures[!FX_DB[k]?"nw":sameEdit(FX_DB[k],v)?"same":"diff"].push(k)}
+  return P;
+}
+async function applyImport(P,fileWins){
+  let n=0,fail=0;const o=P.o;
+  for(const k of [...P.clubs.nw,...(fileWins?P.clubs.diff:[])]){const base=BASE[k],club={...o.clubs[k],short:k,group:base.group};
+    if(await Edits.save(k,club)){applyClub({...club,_edited:true});n++}else fail++}
+  for(const k of [...P.fixtures.nw,...(fileWins?P.fixtures.diff:[])]){const ed=o.fixtures[k];
+    if(await FxEdits.save(k,ed)){FX_DB[k]=ed;if(ed.fx)addUserFixture(k,ed.fx);rebuildFixture(k);n++}else fail++}
+  IMPORT=null;render();toastHub(fail?`${n} brought in, ${fail} could not be saved`:`${n} edit${n===1?"":"s"} brought in`);
+}
+function importPanel(){
+  const P=IMPORT;if(!P)return"";
+  const cn=k=>byShort[k]?.name||k,fl=k=>{const f=fxByKey(k)||(P.o.fixtures[k]||{}).fx||{};return`${f.round||k} · ${cn(f.home)} vs ${cn(f.away)}`};
+  const line=(lab,arr,fn)=>arr.length?`<li>${lab}: <b>${arr.length}</b> <span class="muted">— ${arr.slice(0,8).map(k=>esc(fn(k))).join(", ")}${arr.length>8?", …":""}</span></li>`:"";
+  const nNew=P.clubs.nw.length+P.fixtures.nw.length,nDiff=P.clubs.diff.length+P.fixtures.diff.length;
+  return`<div class="card" style="border-color:var(--accent,#1d5fc4);margin:10px 0"><h3 style="margin:0 0 6px">Edits file from the ${esc(P.from||"hub")}${P.exported?` · ${esc(P.exported.slice(0,16).replace("T"," "))}`:""}</h3>
+    <ul style="margin:4px 0 10px;padding-left:18px;line-height:1.6">
+      ${line("New clubs/players edits",P.clubs.nw,cn)}${line("New match edits",P.fixtures.nw,fl)}
+      ${line("Clubs edited in both places, differently",P.clubs.diff,cn)}${line("Matches edited in both places, differently",P.fixtures.diff,fl)}
+      ${line("Already the same here",[...P.clubs.same,...P.fixtures.same],k=>byShort[k]?cn(k):fl(k))}
+      ${line("Skipped (unknown club or match)",[...P.clubs.skip,...P.fixtures.skip],k=>k)}</ul>
+    ${nNew||nDiff?`<div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${nDiff?`<button class="btn primary" data-impgo="file">Bring in ${nNew+nDiff===1?"it":nNew?"all "+(nNew+nDiff):"these "+nDiff} — the file's version wins</button>`:""}
+      ${nNew?`<button class="btn ${nDiff?"":"primary"}" data-impgo="mine">Bring in ${nNew} new${nDiff?` — keep mine for the ${nDiff} edited in both`:""}</button>`:""}
+      <button class="btn" data-impgo="cancel">Cancel</button></div>`:`<p class="note">Nothing new — everything in the file is already here.</p><button class="btn" data-impgo="cancel">Close</button>`}
+    <p class="note" style="margin-top:8px">Edits here that aren't in the file are kept. Brought-in edits save to the ${esc(editsWhere())}.</p></div>`;
 }
 function todayLocal(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function renderTransfer(short,idx){
@@ -404,7 +483,7 @@ function matchesExport(){
 async function writeRepo(name){
   const obj=name==="clubs.json"?clubsExport():matchesExport();
   if(!obj){toastHub("No match details entered yet");return}
-  if(!confirm(`Write your current ${name==="clubs.json"?"clubs and players":"match details"} into data/${name}?\n\nThat file is part of the repo: it goes to GitHub when you commit and push. The old file is kept in data/local/backups/. Then run scripts/update_hub_r8.py to rebuild the hub data.`))return;
+  if(!await ask(`Write your current ${name==="clubs.json"?"clubs and players":"match details"} into data/${name}?\n\nThat file is part of the repo: it goes to GitHub when you commit and push. The old file is kept in data/local/backups/. Then run scripts/update_hub_r8.py to rebuild the hub data.`))return;
   toastHub(await LocalApi.writeRepo(name,obj)?`Written to data/${name}`:"Could not write — is serve_local.py running?");
 }
 async function exportClubs(){
@@ -715,7 +794,7 @@ function wire(){
   const ps=$("#playerSearch");if(ps){ps.oninput=()=>renderPlayerRows(ps.value);renderPlayerRows(ps.value);ps.focus()}
   const imp=$("#csvIn");if(imp)imp.onchange=onImport;
   document.querySelectorAll("[data-an]").forEach(el=>el.onclick=()=>{view={tab:"analysis",analysis:el.dataset.an};render();window.scrollTo(0,0)});
-  document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!confirm("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
+  document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!await ask("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
   document.querySelectorAll("[data-anper]").forEach(el=>el.onclick=()=>{anPeriod=el.dataset.anper;render()});
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
   document.querySelectorAll("[data-ansub]").forEach(el=>el.onclick=()=>{anSub=el.dataset.ansub;render()});
@@ -731,23 +810,30 @@ function wire(){
   document.querySelectorAll("[data-tabgo]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.tabgo};document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===view.tab));render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-keepclub]").forEach(el=>el.onclick=async()=>{const s=el.dataset.keepclub;
     if(await saveClubEdit(s,JSON.parse(JSON.stringify(byShort[s]))))render()});
+  document.querySelectorAll("[data-dledits]").forEach(el=>el.onclick=downloadAllEdits);
+  const ef=$("#edFile");if(ef)ef.onchange=async()=>{const file=ef.files[0];ef.value="";if(!file)return;
+    try{IMPORT=planImport(JSON.parse(await file.text()));rerender();const pn=document.querySelector("[data-impgo]");if(pn)pn.scrollIntoView({block:"center",behavior:"smooth"})}
+    catch(e){tell(e instanceof SyntaxError?"That file isn't valid JSON.":e.message||String(e))}};
+  document.querySelectorAll("[data-impgo]").forEach(el=>el.onclick=async()=>{const m=el.dataset.impgo;
+    if(m==="cancel"){IMPORT=null;rerender();return}
+    el.disabled=true;await applyImport(IMPORT,m==="file")});
   document.querySelectorAll("[data-writerepo]").forEach(el=>el.onclick=()=>writeRepo(el.dataset.writerepo));
   document.querySelectorAll('input[type="color"]').forEach(el=>el.oninput=()=>{delete el.dataset.empty;const t=document.getElementById(el.id+"_t");if(t)t.textContent=el.value});
   document.querySelectorAll("[data-clearcolor]").forEach(el=>el.onclick=()=>{const i=document.getElementById(el.dataset.clearcolor);i.dataset.empty="1";const t=document.getElementById(i.id+"_t");if(t)t.textContent="not set"});
   document.querySelectorAll("[data-saveclub]").forEach(el=>el.onclick=async()=>{
     const short=el.dataset.saveclub,c=byShort[short],next=readForm("cf_",CLUB_FIELDS,c);
-    if(!next.name){alert("Club name is required.");return}
+    if(!next.name){tell("Club name is required.");return}
     next.short=short;next.group=c.group;next.players=c.players;
     if(await saveClubEdit(short,next))go({club:short})});
   document.querySelectorAll("[data-saveplayer]").forEach(el=>el.onclick=async()=>{
     const [short,idx]=sp(el.dataset.saveplayer),c=byShort[short],old=idx>=0?c.players[idx]:{};
     const p=readForm("pf_",PLAYER_FIELDS,old);
-    if(p.number===undefined||p.number===""||isNaN(p.number)||!p.name){alert("Shirt number and name are required.");return}
+    if(p.number===undefined||p.number===""||isNaN(p.number)||!p.name){tell("Shirt number and name are required.");return}
     p.number=Math.round(p.number);
     const clash=c.players.findIndex((x,i)=>i!==idx&&!x.left&&+x.number===p.number);
-    if(clash>=0&&!p.left&&!confirm(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
+    if(clash>=0&&!p.left&&!await ask(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
     const prev=c.players.filter((x,i)=>i!==idx&&x.left&&+x.number===p.number&&x.left.date).sort((a,b)=>b.left.date.localeCompare(a.left.date))[0];
-    if(prev&&!p.joined&&!p.left&&confirm(`#${p.number} was worn by ${prev.name} until ${prev.left.date}.\n\nSet ${p.name}'s "joined" date to ${prev.left.date}, so older matches still show ${prev.name}? (You can change the date later.)`))p.joined=prev.left.date;
+    if(prev&&!p.joined&&!p.left&&await ask(`#${p.number} was worn by ${prev.name} until ${prev.left.date}.\n\nSet ${p.name}'s "joined" date to ${prev.left.date}, so older matches still show ${prev.name}? (You can change the date later.)`))p.joined=prev.left.date;
     const players=c.players.slice();if(idx>=0)players[idx]=p;else players.push(p);
     players.sort((a,b)=>(+a.number||999)-(+b.number||999));
     if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({player:{short,idx:players.indexOf(p)}})});
@@ -755,12 +841,12 @@ function wire(){
   document.querySelectorAll("[data-dotransfer]").forEach(el=>el.onclick=async()=>{
     const [short,idx]=sp(el.dataset.dotransfer),c=byShort[short],p=c.players[idx];
     const to=$("#trTo").value,date=$("#trDate").value,no=Math.round(+$("#trNo").value);
-    if(!to){alert("Choose the new club.");return}
-    if(!date){alert("Enter the date of the move.");return}
+    if(!to){tell("Choose the new club.");return}
+    if(!date){tell("Enter the date of the move.");return}
     const dest=to==="__out"?null:byShort[to];
-    if(dest&&!(no>=0&&$("#trNo").value!=="")){alert("Enter his shirt number at the new club.");return}
+    if(dest&&!(no>=0&&$("#trNo").value!=="")){tell("Enter his shirt number at the new club.");return}
     if(dest){const clash=activePlayers(dest).find(x=>+x.number===no);
-      if(clash&&!confirm(`#${no} at ${dest.name} is already ${clash.name}. Transfer anyway?`))return}
+      if(clash&&!await ask(`#${no} at ${dest.name} is already ${clash.name}. Transfer anyway?`))return}
     const pid=p.pid||("p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
     const hist=JSON.parse(JSON.stringify(p.history||[]));
     const cur=hist.find(x=>x.club.toLowerCase()===c.name.toLowerCase()&&(!x.to||/^(now|sekarang|present|-)$/i.test(x.to)));
@@ -779,7 +865,7 @@ function wire(){
     const [short,idx]=sp(el.dataset.undotransfer),c=byShort[short],p=c.players[idx];if(!p||!p.left)return;
     const dest=p.left.to?byShort[p.left.to]:null;
     const di=dest?dest.players.findIndex(x=>x.pid===p.pid&&!x.left&&x.joined===p.left.date):-1;
-    if(!confirm(`Undo the move of ${p.name}? He goes back to ${c.name}${di>=0?` and is removed from ${dest.name}`:""}.`))return;
+    if(!await ask(`Undo the move of ${p.name}? He goes back to ${c.name}${di>=0?` and is removed from ${dest.name}`:""}.`))return;
     if(di>=0){const dc=JSON.parse(JSON.stringify(dest));dc.players.splice(di,1);if(!await saveClubEdit(dest.short,dc))return}
     const rec={...p,history:(p.history||[]).map(x=>x.club.toLowerCase()===c.name.toLowerCase()&&x.to===p.left.date?{...x,to:"now"}:x)};delete rec.left;
     const oc=JSON.parse(JSON.stringify(c));oc.players[idx]=rec;
@@ -788,11 +874,11 @@ function wire(){
     const [short,idx]=sp(el.dataset.delplayer),c=byShort[short],p=c.players[idx];
     const st=seasonStats().stats[short+"|"+String(p.number)];
     const used=st&&(st.apps||st.g||st.a||st.yc||st.rc);
-    if(!confirm(used?`#${p.number} ${p.name} has ${st.apps} appearance(s) and ${st.g} goal(s) in ${c.name}'s match details. Deleting him leaves those as just "#${p.number}".\n\nIf he moved club, use "Transfer to another club…" instead.\n\nDelete anyway?`:`Delete #${p.number} ${p.name} from ${c.name}?`))return;
+    if(!await ask(used?`#${p.number} ${p.name} has ${st.apps} appearance(s) and ${st.g} goal(s) in ${c.name}'s match details. Deleting him leaves those as just "#${p.number}".\n\nIf he moved club, use "Transfer to another club…" instead.\n\nDelete anyway?`:`Delete #${p.number} ${p.name} from ${c.name}?`))return;
     const players=c.players.filter((_,i)=>i!==idx);
     if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({club:short})});
   document.querySelectorAll("[data-resetclub]").forEach(el=>el.onclick=async()=>{
-    const short=el.dataset.resetclub;if(!confirm("Discard ALL edits to this club and its players, and go back to the original data?"))return;
+    const short=el.dataset.resetclub;if(!await ask("Discard ALL edits to this club and its players, and go back to the original data?"))return;
     await Edits.reset(short);applyClub(JSON.parse(JSON.stringify(BASE[short])));toastHub("Reset to original");go({club:short})});
   // ---- fixture editing ----
   const rerender=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
@@ -814,13 +900,13 @@ function wire(){
       const c=document.getElementById("xicnt_"+side);if(c){c.textContent=L.length+"/11";c.style.color=L.length>11?"var(--warn)":""}});
     document.querySelectorAll("[data-mscore]").forEach(el=>el.onclick=()=>{MDRAFT.hg=MDRAFT.goals.filter(g=>g.side==="home").length;MDRAFT.ag=MDRAFT.goals.filter(g=>g.side==="away").length;rerender()});
     document.querySelectorAll("[data-msave]").forEach(el=>el.onclick=async()=>{const k=el.dataset.msave;
-      if((MDRAFT.hg==="")!==(MDRAFT.ag==="")){alert("Enter both scores, or leave both empty.");return}
-      if(MDRAFT.xi.home.length>11||MDRAFT.xi.away.length>11){if(!confirm("A starting XI has more than 11 players. Save anyway?"))return}
+      if((MDRAFT.hg==="")!==(MDRAFT.ag==="")){tell("Enter both scores, or leave both empty.");return}
+      if(MDRAFT.xi.home.length>11||MDRAFT.xi.away.length>11){if(!await ask("A starting XI has more than 11 players. Save anyway?"))return}
       const ed=cleanMatch(MDRAFT);const ok=await FxEdits.save(k,ed);
       if(ok){FX_DB[k]=ed;rebuildFixture(k);MDRAFT=null;toastHub("Match saved");view={tab:"fixtures",match:k};render();window.scrollTo(0,0)}else toastHub("Could not save — try again")});
     document.querySelectorAll("[data-mreset]").forEach(el=>el.onclick=async()=>{const k=el.dataset.mreset;
       const added=!!(FX_DB[k]&&FX_DB[k].fx);
-      if(!confirm(added?"Delete this match you added, with its details?":"Discard your edits to this match?"))return;await FxEdits.reset(k);delete FX_DB[k];MDRAFT=null;
+      if(!await ask(added?"Delete this match you added, with its details?":"Discard your edits to this match?"))return;await FxEdits.reset(k);delete FX_DB[k];MDRAFT=null;
       if(added){dropUserFixture(k);toastHub("Match deleted");view={tab:"fixtures"}}else{rebuildFixture(k);toastHub("Match reset");view={tab:"fixtures",match:k}}
       render();window.scrollTo(0,0)});
   }
@@ -833,10 +919,10 @@ function wire(){
     $("#nfGroup").onchange=()=>{rd();NEWFX.group=$("#nfGroup").value;NEWFX.home=NEWFX.away="";rerender()};
     $("#nfHome").onchange=()=>{rd();if(!NEWFX.venue){const c=byShort[NEWFX.home];if(c&&c.stadium){NEWFX.venue=c.stadium;$("#nfVenue").value=c.stadium}}};
     document.querySelectorAll("[data-nfsave]").forEach(el=>el.onclick=async()=>{rd();const r=parseInt(NEWFX.round,10);
-      if(!(r>0)||!NEWFX.home||!NEWFX.away){alert("Choose a round, a home team and an away team.");return}
-      if(NEWFX.home===NEWFX.away){alert("Home and away must be different teams.");return}
+      if(!(r>0)||!NEWFX.home||!NEWFX.away){tell("Choose a round, a home team and an away team.");return}
+      if(NEWFX.home===NEWFX.away){tell("Home and away must be different teams.");return}
       const fx={date:NEWFX.date||"",home:NEWFX.home,hg:null,ag:null,away:NEWFX.away,venue:NEWFX.venue.trim(),round:"Pekan "+r,group:NEWFX.group,scorers_home:[],scorers_away:[]};
-      const k=fxKey(fx);if(fxByKey(k)){alert("That match is already in the list.");return}
+      const k=fxKey(fx);if(fxByKey(k)){tell("That match is already in the list.");return}
       const ed={...cleanMatch(blankMatch(fx)),fx};
       const ok=await FxEdits.save(k,ed);if(!ok){toastHub("Could not save — try again");return}
       FX_DB[k]=ed;addUserFixture(k,fx);rebuildFixture(k);NEWFX=null;toastHub("Match added");view={tab:"fixtures",match:k};render();window.scrollTo(0,0)});
@@ -848,10 +934,10 @@ function wire(){
   document.querySelectorAll("[data-mfill]").forEach(el=>el.onchange=async()=>{const file=el.files[0];if(!file||!MDRAFT)return;
     const key=el.dataset.mfill,f=fxByKey(key);
     try{const text=await file.text();const r=/\.json$/i.test(file.name)||text.trim().startsWith("{")?edFromTaggerJson(text,key):edFromTaggerCsv(text,f);
-      if(r.otherKey&&!confirm(`This Tagger file is for match ${r.otherKey}, not this one. Use it anyway?`))return;
+      if(r.otherKey&&!await ask(`This Tagger file is for match ${r.otherKey}, not this one. Use it anyway?`))return;
       const info=mergeIntoDraft(r.ed);rerender();
       toastHub(info.length?`Filled from ${r.src}${r.swap?" (home/away swapped to match)":""}: ${info.join(", ")} — check, then Save`:"Nothing to fill from that file")}
-    catch(e){alert(e.message||String(e))}});
+    catch(e){tell(e.message||String(e))}});
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
   const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
   const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
