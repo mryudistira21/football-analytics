@@ -36,9 +36,20 @@ def club_for(name):
     return CLUBS.get(k) or CLUBS.get(ALIAS.get(k, ""), None) or \
         next((c for c in CLUBS.values() if c["name"].lower().startswith(k[:6])), None)
 
-def squad_numbers(club):
-    return {str(p["number"]): p.get("name", "") for p in (club or {}).get("players", [])
-            if p.get("number") is not None}
+def squad_numbers(club, date=None):
+    """Shirt number -> name. A player who moved club stays in the old club with
+    "left": {"date", "to"}; the new club's copy has "joined". With a match date,
+    pick whoever wore the number then; without one, current players win."""
+    def at(p):
+        if not date:
+            return not p.get("left")
+        left, joined = (p.get("left") or {}).get("date"), p.get("joined")
+        return (not left or left >= date) and (not joined or joined <= date)
+    ps = [p for p in (club or {}).get("players", []) if p.get("number") is not None]
+    out = {}
+    for p in sorted(ps, key=at):          # matching players last, so they win
+        out[str(p["number"])] = p.get("name", "")
+    return out
 
 def load_identity(d):
     p = glob.glob(str(d / "report" / "*_track_identity.csv"))
@@ -58,7 +69,8 @@ def process(d):
         return None
     report = json.load(open(rep[0])) if rep else {}
     home_club, away_club = club_for(report.get("home")), club_for(report.get("away"))
-    nums = {"home": squad_numbers(home_club), "away": squad_numbers(away_club)}
+    mdate = str(report.get("date") or "")[:10] or None
+    nums = {"home": squad_numbers(home_club, mdate), "away": squad_numbers(away_club, mdate)}
 
     identity = load_identity(d)                         # track_id -> (identity, team) or None
     def ident_of(tid, team):

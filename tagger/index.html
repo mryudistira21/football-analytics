@@ -1627,7 +1627,8 @@ $("#setupForm").addEventListener("submit",async e=>{
 const Squads={data:null,
   load(){try{const raw=localStorage.getItem("pt:squads");this.data=raw?JSON.parse(raw):null}catch(e){this.data=null}return this.data},
   save(d){this.data=d;try{localStorage.setItem("pt:squads",JSON.stringify(d))}catch(e){}},
-  clubs(){return(this.data&&Array.isArray(this.data.clubs))?this.data.clubs:[]}
+  // players who moved club stay in the old club's file with "left" set: not in current squads
+  clubs(){return(this.data&&Array.isArray(this.data.clubs))?this.data.clubs.map(c=>({...c,players:(c.players||[]).filter(p=>!p.left)})):[]}
 };
 function sqRefresh(){
   Squads.load();const n=Squads.clubs().length;const st=$("#sqStatus"),cl=$("#sqClear");

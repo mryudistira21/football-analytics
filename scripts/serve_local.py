@@ -8,13 +8,15 @@ What it does (all CPU, no analysis, no GPU):
      runs/ — skipped if there are none, or if they're already built;
   3. writes a small landing page linking every tool;
   4. serves the repo over http://localhost:PORT (browsers block fetch() over
-     file://, so a server is required) and opens it.
+     file://, so a server is required). Add --open to open the browser too
+     ("Lihat Web.bat" does).
 
 None of this touches the Track B tracking (that's the GPU step — keep it on
 Kaggle). Stop the server with Ctrl+C.
 
-    python scripts/serve_local.py            # port 8000
-    python scripts/serve_local.py --port 8080 --no-open
+    python scripts/serve_local.py            # port 8000, no browser
+    python scripts/serve_local.py --open     # ...and open the landing page
+    python scripts/serve_local.py --port 8080
 """
 import argparse, functools, http.server, shutil, socketserver, subprocess, sys, webbrowser
 from pathlib import Path
@@ -70,7 +72,8 @@ everything else works. Stop the server with Ctrl+C in the terminal.</p></div></b
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--open", action="store_true", help="open the landing page in your browser")
+    ap.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)  # old flag; now the default
     a = ap.parse_args()
     print("Preparing local site …")
     stage_data()
@@ -84,8 +87,11 @@ def main():
     Handler = functools.partial(Handler, directory=str(REPO))
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("", a.port), Handler) as httpd:
-        print(f"\nServing at {url}\n(Ctrl+C to stop)")
-        if not a.no_open:
+        print(f"\nServing at {url}")
+        print(f"  Hub:    http://localhost:{a.port}/hub/index.html")
+        print(f"  Tagger: http://localhost:{a.port}/tagger/index.html")
+        print("(Ctrl+C to stop)")
+        if a.open and not a.no_open:
             try: webbrowser.open(url)
             except Exception: pass
         try:
