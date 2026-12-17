@@ -23,9 +23,11 @@ Two matches run at the same time (one per T4). A run may last up to 12 hours; a 
 **Resume after a failed run:** *Add Input* → *Notebook Output* → pick the previous version of this notebook, then commit again; finished chunks are copied in and skipped.
 
 ## Downloads: you usually do NOT need cookies
-The downloader tries mobile/TV YouTube clients first, which normally pass Kaggle's
-datacenter bot check **without any cookies**. Just run. Only if a download still fails
-with "Sign in to confirm you're not a bot" do you need one of these:
+The setup installs the current yt-dlp PO-token plugin and starts a local BgUtils
+provider. It requests YouTube's `mweb` client with a generated PO token, which addresses
+missing stream URLs from the current YouTube SABR/PO-token rollout. This does not bypass
+IP-based bot checks; only if YouTube still says "Sign in to confirm you're not a bot"
+should you add a private Netscape cookies.txt dataset:
 
 * **Cookies (lightweight).** In a browser where you're logged in to YouTube, export your
   cookies as a **Netscape `cookies.txt`** (e.g. the "Get cookies.txt LOCALLY" extension).
@@ -67,8 +69,9 @@ COOKIES_FILE = None
 """)
 
 code("""
-# 2 · Setup (about 3 min)
-import os, sys, json, glob, shutil, subprocess
+# 2 · Setup (about 3–5 min)
+import os, sys, json, glob, shutil, subprocess, time, re
+from urllib.request import urlopen
 from pathlib import Path
 
 os.chdir("/kaggle/working")   # re-runnable: cell 3 chdir's into REPO and cell 4 deletes it,
@@ -86,9 +89,79 @@ subprocess.run(["git", "clone", "-q", "--depth", "1", "-b", BRANCH,
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(REPO / "requirements.txt"),
                 "git+https://github.com/roboflow/sports.git", "psutil",
                 *(["easyocr"] if READ_NUMBERS else [])], check=True)
-if shutil.which("deno") is None and shutil.which("node") is None:
-    subprocess.run("curl -fsSL https://deno.land/install.sh | sh > /dev/null 2>&1", shell=True)
+
+# Install a JavaScript runtime supported by the current BgUtils provider (Node >=22 or Deno >=2).
+def _major_version(command):
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        match = re.search(r"(\d+)", result.stdout + result.stderr)
+        return int(match.group(1)) if match else 0
+    except (OSError, subprocess.CalledProcessError):
+        return 0
+
+NODE_OK = shutil.which("node") is not None and _major_version(["node", "--version"]) >= 22
+DENO_OK = shutil.which("deno") is not None and _major_version(["deno", "--version"]) >= 2
+
+if not NODE_OK and not DENO_OK:
+    print("Installing Deno 2 for the YouTube PO-token provider ...")
+    subprocess.run("curl -fsSL https://deno.land/install.sh | sh", shell=True, check=True)
     os.environ["PATH"] = str(Path.home() / ".deno" / "bin") + os.pathsep + os.environ["PATH"]
+    DENO_OK = _major_version(["deno", "--version"]) >= 2
+
+if not NODE_OK and not DENO_OK:
+    raise RuntimeError("BgUtils needs Node.js >=22 or Deno >=2.0; no supported runtime is available.")
+
+# Set up BgUtils PO-token provider (version must match the Python plugin in requirements.txt).
+POT_REPO = Path("/kaggle/working/bgutil-ytdlp-pot-provider")
+if POT_REPO.exists():
+    shutil.rmtree(POT_REPO)
+subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", "2.0.2",
+                "https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git", str(POT_REPO)], check=True)
+
+POT_SERVER = POT_REPO / "server"
+if NODE_OK:
+    subprocess.run(["npm", "ci", "--silent"], cwd=POT_SERVER, check=True)
+    subprocess.run(["npx", "tsc"], cwd=POT_SERVER, check=True)
+    POT_CMD = ["node", str(POT_SERVER / "build" / "main.js"),
+               "--host", "127.0.0.1", "--port", "4416"]
+    POT_CWD = POT_SERVER
+else:
+    subprocess.run(["deno", "install", "--allow-scripts=npm:canvas", "--frozen"],
+                   cwd=POT_SERVER, check=True)
+    POT_CMD = ["deno", "run", "--allow-env", "--allow-net", "--allow-ffi=.",
+               "--allow-read=.", "../src/main.ts"]
+    POT_CWD = POT_SERVER / "node_modules"
+
+POT_LOG_FILE = open("/kaggle/working/bgutil-pot-provider.log", "w")
+POT_PROCESS = subprocess.Popen(POT_CMD, cwd=POT_CWD, stdout=POT_LOG_FILE,
+                               stderr=subprocess.STDOUT, start_new_session=True)
+
+# Wait for the documented health endpoint and verify the running provider version.
+POT_READY = False
+POT_HEALTH = None
+for _ in range(30):
+    if POT_PROCESS.poll() is not None:
+        break
+    try:
+        with urlopen("http://127.0.0.1:4416/ping", timeout=2) as response:
+            POT_HEALTH = json.loads(response.read().decode("utf-8"))
+        if POT_HEALTH.get("version") == "2.0.2":
+            POT_READY = True
+            break
+    except Exception:
+        time.sleep(1)
+
+if not POT_READY:
+    POT_LOG_FILE.flush()
+    details = Path("/kaggle/working/bgutil-pot-provider.log").read_text(errors="replace")[-4000:]
+    raise RuntimeError(
+        f"BgUtils PO-token provider did not become healthy (reported: {POT_HEALTH}).\\n" + details
+    )
+
+# Official yt-dlp guidance recommends mweb with a PO-token provider for GVS requests.
+os.environ["YT_PLAYER_CLIENTS"] = "mweb"
+print("BgUtils PO-token provider ready at http://127.0.0.1:4416")
+print("YouTube player client:", os.environ["YT_PLAYER_CLIENTS"])
 
 # Config = repo config + your overrides (kept in the output for reference)
 cfg = json.loads((REPO / "matches" / "persiba_2026-27.json").read_text())
@@ -148,6 +221,7 @@ print(subprocess.run(["nvidia-smi", "--query-gpu=index,name,memory.total", "--fo
                      capture_output=True, text=True).stdout)
 GPUS = ",".join(str(i) for i in range(max(1, len(subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True).stdout.strip().splitlines()))))
 print("GPUs used:", GPUS)
+
 """)
 
 code("""

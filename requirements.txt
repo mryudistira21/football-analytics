@@ -18,4 +18,7 @@ gdown          # downloads the sports models from Google Drive
 umap-learn     # team classification clustering
 joblib         # persist UMAP/KMeans team-cluster state between Colab segments
 psutil         # resource limits (CPU cores, priority) and the RAM watchdog in run_match.py
-yt-dlp[default] # match video download (src/download_match.py); also: winget install DenoLand.Deno
+yt-dlp[default]>=2026.12.12; python_version >= "3.11"  # current YouTube extractor
+# yt-dlp removed Python 3.10 support in 2026.10.26; keep 3.10 users on the last compatible series.
+yt-dlp[default]>=2026.07.04,<2026.10.26; python_version < "3.11"
+bgutil-ytdlp-pot-provider==2.0.2 # YouTube PO-token provider plugin (server starts in the Kaggle notebook)
