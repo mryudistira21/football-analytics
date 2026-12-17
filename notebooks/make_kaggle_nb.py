@@ -155,7 +155,7 @@ if not POT_READY:
     POT_LOG_FILE.flush()
     details = Path("/kaggle/working/bgutil-pot-provider.log").read_text(errors="replace")[-4000:]
     raise RuntimeError(
-        f"BgUtils PO-token provider did not become healthy (reported: {POT_HEALTH}).\n" + details
+        f"BgUtils PO-token provider did not become healthy (reported: {POT_HEALTH}).\\n" + details
     )
 
 # Official yt-dlp guidance recommends mweb with a PO-token provider for GVS requests.
