@@ -172,6 +172,42 @@ for c in hub["clubs"]:
     c.update({k: v for k, v in keep.items() if v})
     c.pop("_edited", None)
 
+# ---- merge hand-entered match details (hub "Export match data") ----
+# data/match_events.json: {"matches": {"<round#>_<HOME>_<AWAY>": {hg, ag, goals, xi,
+# subs, cards, notes}}}. Sets the score, rebuilds the scorer strings and keeps the
+# full detail as fixture["events"] for the hub's match page.
+import re as _re
+ev_path = ROOT / "data" / "match_events.json"
+if ev_path.exists():
+    events = json.loads(ev_path.read_text(encoding="utf-8")).get("matches", {})
+    squads = {c["short"]: {str(p["number"]): p["name"] for p in c.get("players", [])} for c in hub["clubs"]}
+    def fx_key(f):
+        return f"{_re.sub(r'[^0-9]', '', str(f.get('round', ''))) or 'x'}_{f['home']}_{f['away']}"
+    def scorer_label(f, g):
+        own = g.get("kind") == "own goal"
+        side = g.get("side")
+        team = (f["away"] if side == "home" else f["home"]) if own else (f["home"] if side == "home" else f["away"])
+        no = str(g.get("scorer", ""))
+        name = squads.get(team, {}).get(no) or (f"#{no}" if no else "Unknown")
+        minute = f" {g['min']}'" if g.get("min") not in ("", None) else ""
+        tag = " (pen)" if g.get("kind") == "penalty" else (" (og)" if own else "")
+        return f"{name}{minute}{tag}"
+    merged = 0
+    for f in hub["fixtures"]:
+        ed = events.get(fx_key(f))
+        if not ed:
+            continue
+        clean = {k: v for k, v in ed.items() if k not in ("round", "home", "away")}
+        f["events"] = clean
+        if clean.get("hg") not in ("", None) and clean.get("ag") not in ("", None):
+            f["hg"], f["ag"] = int(clean["hg"]), int(clean["ag"])
+        goals = sorted(clean.get("goals") or [], key=lambda g: int(g.get("min") or 0))
+        if goals:
+            f["scorers_home"] = [scorer_label(f, g) for g in goals if g.get("side") == "home"]
+            f["scorers_away"] = [scorer_label(f, g) for g in goals if g.get("side") == "away"]
+        merged += 1
+    print(f"match details merged into {merged} fixture(s) from data/match_events.json")
+
 # ---- enrich clubs with home stadium from the config (real data) ----
 stad = {}
 for m in matches:

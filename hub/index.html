@@ -76,8 +76,10 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
 .fxrow .tm{display:inline-flex;align-items:center;gap:6px}.fxrow .h .tm{flex-direction:row-reverse}
 .fxmeta{grid-column:1/-1;display:flex;justify-content:center;gap:10px;align-items:center;font-size:11px;color:var(--muted)}
 .back{margin-bottom:10px}
-.squadgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px}
-.pl{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px}
+.squadgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px}
+.pl{display:flex;align-items:flex-start;gap:8px;padding:5px 8px;border-radius:6px;min-width:0}
+.pl-main{display:flex;flex-direction:column;min-width:0;flex:1}.pl-name{overflow-wrap:anywhere}
+.pl-chips{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.pl-chips .badge{font-size:10px;padding:0 6px;line-height:16px}
 .pl:hover{background:var(--surface-2)}.pl .num{width:26px;text-align:right;color:var(--muted);font-family:var(--fm)}
 .note{font-size:12px;color:var(--muted)}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
@@ -103,6 +105,16 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
 .ef-color input[type=color]{width:46px;height:32px;padding:2px;flex:none}
 .pl.clickable{cursor:pointer;border-radius:6px}
 .pl.clickable:hover{background:var(--surface-2)}
+.mh{font-size:16px;text-transform:uppercase;margin:16px 0 6px}
+.mrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}
+.mrow select,.mrow input{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+.mrow .w-min,.w-min{width:72px}
+.xigrid{display:flex;flex-wrap:wrap;gap:5px}
+.xichip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink)}
+.xichip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.fxrow[data-mkey]{cursor:pointer}.fxrow[data-mkey]:hover{border-color:var(--accent)}
+.tl{display:grid;grid-template-columns:1fr 70px 1fr;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+.tl:last-child{border-bottom:0}.tl-h{text-align:right}.tl-m{text-align:center;font-family:var(--fm);font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -282,6 +294,178 @@ async function saveClubEdit(short,club){
   const ok=await Edits.save(short,club);toastHub(ok?"Saved":"Could not save — try again");return ok;
 }
 
+
+/* ---------- editable fixtures: score, goals, starting XI, subs, cards ---------- */
+// One edit per fixture, stored whole (as JSON text): hub database when published,
+// this browser when local. data.json may also carry repo-side `events` per fixture
+// (from data/match_events.json via Rebuild); a database edit overrides those.
+const fxKey=f=>`${String(f.round||"").replace(/\D/g,"")||"x"}_${f.home}_${f.away}`;
+let FXBASE={}, FX_DB={}, MDRAFT=null;
+const GOAL_KINDS=[["normal","Open play"],["penalty","Penalty"],["free kick","Free kick"],["own goal","Own goal"]];
+const BODY=[["","Body part?"],["right","Right foot"],["left","Left foot"],["header","Header"],["other","Other"]];
+const CARDS=[["yellow","Yellow"],["second yellow","2nd yellow (off)"],["red","Red"]];
+const FxEdits={
+  async load(){
+    if(Store.db){try{const s=await Store.db.collection("fixture_edits").get();const o={};
+      s.docs.filter(d=>d.exists).forEach(d=>{try{o[d.id]=JSON.parse(d.data().json)}catch(e){}});return o}catch(e){}}
+    try{return JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}")}catch(e){return{}}
+  },
+  async save(key,ed){
+    const json=JSON.stringify(ed);
+    if(Store.db){try{await Store.db.doc("fixture_edits/"+key).set({json,updated:new Date().toISOString()});return true}catch(e){console.warn("db save failed",e)}}
+    try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");o[key]=ed;localStorage.setItem("hub:fixture_edits",JSON.stringify(o));return true}catch(e){return false}
+  },
+  async reset(key){
+    if(Store.db){try{await Store.db.doc("fixture_edits/"+key).delete()}catch(e){}}
+    try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");delete o[key];localStorage.setItem("hub:fixture_edits",JSON.stringify(o))}catch(e){}
+  }
+};
+const fxByKey=k=>DATA.fixtures.find(x=>fxKey(x)===k);
+const blankMatch=f=>({hg:f.hg??"",ag:f.ag??"",goals:[],xi:{home:[],away:[]},subs:[],cards:[],notes:""});
+const sideTeam=(f,side)=>side==="home"?f.home:f.away;
+const otherSide=s=>s==="home"?"away":"home";
+function playerName(short,no){if(no===""||no==null)return"";const c=byShort[short];
+  const p=c&&c.players.find(x=>String(x.number)===String(no));return p?p.name:`#${no}`}
+function goalScorerTeam(f,g){return g.kind==="own goal"?sideTeam(f,otherSide(g.side)):sideTeam(f,g.side)}
+function scorerLabel(f,g){
+  const nm=playerName(goalScorerTeam(f,g),g.scorer)||"Unknown";
+  const tag=g.kind==="penalty"?" (pen)":g.kind==="own goal"?" (og)":"";
+  return `${nm}${g.min!==""&&g.min!=null?` ${g.min}'`:""}${tag}`;
+}
+const byMin=(a,b)=>(+a.min||0)-(+b.min||0);
+function applyFixtureEdit(f,ed){
+  f.ed=ed;
+  f.hg=ed.hg===""||ed.hg==null?null:+ed.hg;
+  f.ag=ed.ag===""||ed.ag==null?null:+ed.ag;
+  const gs=(ed.goals||[]).slice().sort(byMin);
+  if(gs.length){f.scorers_home=gs.filter(g=>g.side==="home").map(g=>scorerLabel(f,g));
+    f.scorers_away=gs.filter(g=>g.side==="away").map(g=>scorerLabel(f,g))}
+}
+function rebuildFixture(key){
+  const f=fxByKey(key);if(!f||!FXBASE[key])return;
+  for(const k of Object.keys(f))delete f[k];
+  Object.assign(f,JSON.parse(JSON.stringify(FXBASE[key])));
+  const ed=FX_DB[key]||f.events;if(ed)applyFixtureEdit(f,ed);
+}
+function minutesPlayed(ed,side,len=90){
+  const r={};
+  (ed.xi?.[side]||[]).forEach(n=>r[n]={start:0,end:len,starter:true});
+  (ed.subs||[]).filter(s=>s.side===side).slice().sort(byMin).forEach(s=>{const m=Math.min(len,Math.max(0,+s.min||0));
+    if(s.off!==""&&s.off!=null&&r[s.off])r[s.off].end=Math.min(r[s.off].end,m);
+    if(s.on!==""&&s.on!=null)r[s.on]={start:m,end:len,starter:false}});
+  (ed.cards||[]).filter(c=>c.side===side&&c.card!=="yellow").forEach(c=>{if(r[c.player])r[c.player].end=Math.min(r[c.player].end,+c.min||len)});
+  return Object.entries(r).map(([no,x])=>({no,starter:x.starter,mins:Math.max(0,x.end-x.start)}));
+}
+/* --- match page --- */
+function renderMatch(key){
+  const f=fxByKey(key);if(!f)return`<div class="empty">Match not found.</div>`;
+  const ed=f.ed,played=f.hg!=null,H=byShort[f.home],A=byShort[f.away];
+  const back=`<button class="btn small back" data-back="fixtures">← Fixtures</button>`;
+  const head=`<div class="card"><div class="fxrow" style="border:0;padding:4px 0">
+      <div class="h">${teamCell(f.home)}</div><div class="sc mono" style="font-size:30px">${played?`${f.hg}–${f.ag}`:"vs"}</div><div>${teamCell(f.away)}</div>
+      <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.date?" · "+esc(f.date):""}${f.venue?" · "+esc(f.venue):""}</span></div></div>
+    <div style="display:flex;justify-content:center;margin-top:8px"><button class="btn small primary" data-editmatch="${esc(key)}">Edit match</button></div></div>`;
+  if(!ed)return back+head+`<p class="note" style="margin-top:10px">No match details yet. Use <b>Edit match</b> to add the scorers (and how they scored), assists, both starting XIs, substitutions and cards.</p>`;
+  const icon={right:"right foot",left:"left foot",header:"header",other:"other"};
+  const goals=(ed.goals||[]).slice().sort(byMin).map(g=>{const team=sideTeam(f,g.side);
+    const ass=g.assist!==""&&g.assist!=null&&g.kind!=="own goal"?` · assist ${esc(playerName(team,g.assist))}`:"";
+    const how=[g.kind&&g.kind!=="normal"?esc(g.kind):"",g.body?esc(icon[g.body]||g.body):""].filter(Boolean).join(", ");
+    const txt=`<b>${esc(playerName(goalScorerTeam(f,g),g.scorer)||"Unknown")}</b>${how?` <span class="muted">(${how})</span>`:""}${ass}`;
+    return`<div class="tl"><div class="tl-h">${g.side==="home"?txt:""}</div><div class="tl-m">⚽ ${g.min!==""&&g.min!=null?esc(g.min)+"'":"?"}</div><div>${g.side==="away"?txt:""}</div></div>`}).join("");
+  const cards=(ed.cards||[]).slice().sort(byMin).map(c=>{const t=`${c.card==="yellow"?"🟨":"🟥"} ${esc(playerName(sideTeam(f,c.side),c.player))}`;
+    return`<div class="tl"><div class="tl-h">${c.side==="home"?t:""}</div><div class="tl-m">${esc(c.min??"")}'</div><div>${c.side==="away"?t:""}</div></div>`}).join("");
+  const subs=(ed.subs||[]).slice().sort(byMin).map(s=>{const t=`🔁 ${esc(playerName(sideTeam(f,s.side),s.on))} <span class="muted">for ${esc(playerName(sideTeam(f,s.side),s.off))}</span>`;
+    return`<div class="tl"><div class="tl-h">${s.side==="home"?t:""}</div><div class="tl-m">${esc(s.min??"")}'</div><div>${s.side==="away"?t:""}</div></div>`}).join("");
+  const lineup=side=>{const team=sideTeam(f,side),mp=minutesPlayed(ed,side);if(!mp.length)return`<div class="note">No line-up entered.</div>`;
+    const row=x=>`<tr><td class="n mono">${esc(x.no)}</td><td>${esc(playerName(team,x.no))}</td><td class="n">${x.mins}'</td></tr>`;
+    const st=mp.filter(x=>x.starter),sb=mp.filter(x=>!x.starter);
+    return`<table class="tb"><tbody>${st.map(row).join("")}${sb.length?`<tr><td colspan="3" class="muted" style="font-size:11px;text-transform:uppercase;padding-top:8px">Subs used</td></tr>${sb.map(row).join("")}`:""}</tbody></table>`};
+  return back+head+`
+    ${goals?`<h3 class="mh">Goals</h3><div class="card">${goals}</div>`:""}
+    ${subs||cards?`<h3 class="mh">Substitutions & cards</h3><div class="card">${subs}${cards}</div>`:""}
+    <h3 class="mh">Line-ups <span class="muted" style="font-size:12px;text-transform:none">— minutes played (90' basis)</span></h3>
+    <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(H?H.name:f.home)}</div>${lineup("home")}</div>
+      <div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(A?A.name:f.away)}</div>${lineup("away")}</div></div>
+    ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
+    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} Standings and the Scorers list are ileague snapshots and aren't recalculated from these edits.</p>`;
+}
+/* --- match editor --- */
+function squadOptions(f,side,sel,{blank="— player —",onPitchFirst=true}={}){
+  const team=sideTeam(f,side),c=byShort[team];if(!c)return`<option value="">(no squad)</option>`;
+  const on=new Set([...(MDRAFT.xi?.[side]||[]).map(String),...(MDRAFT.subs||[]).filter(s=>s.side===side).map(s=>String(s.on))]);
+  const opt=p=>`<option value="${esc(p.number)}" ${String(p.number)===String(sel)?"selected":""}>#${esc(p.number)} ${esc(p.name)}</option>`;
+  const a=c.players.filter(p=>on.has(String(p.number))),b=c.players.filter(p=>!on.has(String(p.number)));
+  return`<option value="">${esc(blank)}</option>`+(onPitchFirst&&a.length?`<optgroup label="On the pitch">${a.map(opt).join("")}</optgroup><optgroup label="Rest of squad">${b.map(opt).join("")}</optgroup>`:c.players.map(opt).join(""));
+}
+const sel=(path,opts,val,rr)=>`<select data-mp="${path}"${rr?" data-rr":""}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(val??"")?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+const minIn=(path,val)=>`<input class="w-min" type="number" min="0" max="130" placeholder="min" data-mp="${path}" value="${esc(val??"")}">`;
+function renderEditMatch(key){
+  const f=fxByKey(key);if(!f||!MDRAFT)return`<div class="empty">Match not found.</div>`;
+  const M=MDRAFT,H=byShort[f.home],A=byShort[f.away];
+  const sides=[["home",H?H.name:f.home],["away",A?A.name:f.away]];
+  const xi=side=>{const c=byShort[sideTeam(f,side)];const set=new Set((M.xi[side]||[]).map(String));
+    return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>${esc(c?c.name:sideTeam(f,side))}</b>
+      <span class="badge" id="xicnt_${side}">${set.size}/11</span></div>
+      <div class="xigrid">${(c?c.players:[]).map(p=>`<button type="button" class="xichip ${set.has(String(p.number))?"on":""}" data-xi="${side}|${esc(p.number)}">${esc(p.number)} ${esc(p.name)}${p.position==="GK"?" · GK":""}</button>`).join("")}</div></div>`};
+  const goalRow=(g,i)=>{const scoringTeamSide=g.kind==="own goal"?otherSide(g.side):g.side;
+    return`<div class="mrow">${sel(`goals.${i}.side`,sides,g.side,true)}${minIn(`goals.${i}.min`,g.min)}
+      ${sel(`goals.${i}.kind`,GOAL_KINDS,g.kind||"normal",true)}
+      <select data-mp="goals.${i}.scorer">${squadOptions(f,scoringTeamSide,g.scorer,{blank:g.kind==="own goal"?"— own goal by —":"— scorer —"})}</select>
+      ${sel(`goals.${i}.body`,BODY,g.body)}
+      ${g.kind==="own goal"?"":`<select data-mp="goals.${i}.assist">${squadOptions(f,g.side,g.assist,{blank:"— no assist —"})}</select>`}
+      <button class="btn small" type="button" data-mdel="goals|${i}" title="Remove">✕</button></div>`};
+  const subRow=(s,i)=>`<div class="mrow">${sel(`subs.${i}.side`,sides,s.side,true)}${minIn(`subs.${i}.min`,s.min)}
+      <span class="muted">off</span><select data-mp="subs.${i}.off">${squadOptions(f,s.side,s.off,{blank:"— player off —"})}</select>
+      <span class="muted">on</span><select data-mp="subs.${i}.on">${squadOptions(f,s.side,s.on,{blank:"— player on —",onPitchFirst:false})}</select>
+      <button class="btn small" type="button" data-mdel="subs|${i}" title="Remove">✕</button></div>`;
+  const cardRow=(c,i)=>`<div class="mrow">${sel(`cards.${i}.side`,sides,c.side,true)}${minIn(`cards.${i}.min`,c.min)}
+      <select data-mp="cards.${i}.player">${squadOptions(f,c.side,c.player)}</select>${sel(`cards.${i}.card`,CARDS,c.card||"yellow")}
+      <button class="btn small" type="button" data-mdel="cards|${i}" title="Remove">✕</button></div>`;
+  const gh=M.goals.filter(g=>g.side==="home").length,ga=M.goals.filter(g=>g.side==="away").length;
+  const mismatch=M.goals.length&&(String(M.hg)!==String(gh)||String(M.ag)!==String(ga));
+  return`<button class="btn small back" data-match="${esc(key)}">← Back to match</button>
+  <div class="card"><h2 style="margin:0 0 10px">Edit match — ${esc(H?H.name:f.home)} vs ${esc(A?A.name:f.away)} <span class="muted" style="font-size:14px">${esc(f.round||"")}</span></h2>
+    <div class="mrow" style="border:0"><b>Score</b> <input class="w-min" type="number" min="0" data-mp="hg" value="${esc(M.hg??"")}" placeholder="home">
+      <span>–</span><input class="w-min" type="number" min="0" data-mp="ag" value="${esc(M.ag??"")}" placeholder="away">
+      <button class="btn small" type="button" data-mscore="1">Score from goals (${gh}–${ga})</button>
+      <span class="note">Leave both empty if not played yet.</span></div>
+    ${mismatch?`<p class="note" style="color:var(--warn)">The score doesn't match the goals listed (${gh}–${ga}) — fine if some scorers are unknown.</p>`:""}</div>
+  <h3 class="mh">Starting XI <span class="muted" style="font-size:12px;text-transform:none">— tap players</span></h3>
+  <div class="heat2">${xi("home")}${xi("away")}</div>
+  <h3 class="mh">Goals</h3><div class="card">${M.goals.map(goalRow).join("")||`<p class="note">No goals added.</p>`}
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" type="button" data-madd="goals|home">+ ${esc(sides[0][1])} goal</button><button class="btn small" type="button" data-madd="goals|away">+ ${esc(sides[1][1])} goal</button></div></div>
+  <h3 class="mh">Substitutions</h3><div class="card">${M.subs.map(subRow).join("")||`<p class="note">No substitutions added.</p>`}
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" type="button" data-madd="subs|home">+ ${esc(sides[0][1])} sub</button><button class="btn small" type="button" data-madd="subs|away">+ ${esc(sides[1][1])} sub</button></div></div>
+  <h3 class="mh">Cards</h3><div class="card">${M.cards.map(cardRow).join("")||`<p class="note">No cards added.</p>`}
+    <div style="display:flex;gap:6px;margin-top:8px"><button class="btn small" type="button" data-madd="cards|home">+ ${esc(sides[0][1])} card</button><button class="btn small" type="button" data-madd="cards|away">+ ${esc(sides[1][1])} card</button></div></div>
+  <h3 class="mh">Notes</h3><div class="card"><textarea data-mp="notes" rows="3" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">${esc(M.notes||"")}</textarea></div>
+  <div style="display:flex;gap:8px;margin:14px 0;flex-wrap:wrap"><button class="btn primary" data-msave="${esc(key)}">Save match</button>
+    <button class="btn" data-match="${esc(key)}">Cancel</button>${FX_DB[key]?`<button class="btn" data-mreset="${esc(key)}">Reset match to original</button>`:""}</div>
+  <p class="note">${saveWhere()} Minutes played are worked out from the XI, subs and red cards.</p>`;
+}
+function setPath(obj,path,val){const ks=path.split(".");let o=obj;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks[ks.length-1]]=val}
+function cleanMatch(M){
+  const num=v=>v===""||v==null?"":Math.max(0,Math.round(+v));
+  const out={hg:num(M.hg),ag:num(M.ag),
+    goals:M.goals.map(g=>({side:g.side,min:num(g.min),kind:g.kind||"normal",scorer:g.scorer??"",body:g.body||"",assist:g.kind==="own goal"?"":(g.assist??"")})),
+    xi:{home:[...(M.xi.home||[])],away:[...(M.xi.away||[])]},
+    subs:M.subs.filter(s=>s.off!==""||s.on!=="").map(s=>({side:s.side,min:num(s.min),off:s.off??"",on:s.on??""})),
+    cards:M.cards.filter(c=>c.player!=="").map(c=>({side:c.side,min:num(c.min),player:c.player??"",card:c.card||"yellow"})),
+    notes:(M.notes||"").trim()};
+  return out;
+}
+async function exportMatches(){
+  const matches={};
+  DATA.fixtures.forEach(f=>{if(f.ed)matches[fxKey(f)]={round:f.round,home:f.home,away:f.away,...JSON.parse(JSON.stringify(f.ed))}});
+  if(!Object.keys(matches).length){toastHub("No match details entered yet");return}
+  const text=JSON.stringify({note:"Match details entered in the Liga Nusantara Hub (scores, goals, line-ups, subs, cards). Save as data/match_events.json, then run Rebuild Data.",matches},null,1);
+  try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
+    if(dl){await dl.save({filename:"match_events.json",data:text});toastHub("match_events.json saved");return}}}
+  catch(e){if(e&&e.code==="declined")return;console.warn(e)}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.download="match_events.json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+
 /* ---------- boot ---------- */
 (async()=>{
   $("#taggerLink").href=TAGGER;
@@ -297,6 +481,8 @@ async function saveClubEdit(short,club){
   try{const ed=await Edits.load();
     for(const [short,club] of Object.entries(ed)){const base=BASE[short];if(!base||!club)continue;
       applyClub({...club,short,group:base.group,players:Array.isArray(club.players)?club.players:base.players,_edited:true})}}catch(e){console.warn(e)}
+  DATA.fixtures.forEach(f=>{FXBASE[fxKey(f)]=JSON.parse(JSON.stringify(f));if(f.events)applyFixtureEdit(f,f.events)});
+  try{FX_DB=await FxEdits.load();Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
   render();
@@ -308,6 +494,8 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");i
 function render(){
   const b=$("#body");
   if(!DATA){return}
+  if(view.editMatch){b.innerHTML=renderEditMatch(view.editMatch);wire();return}
+  if(view.match){b.innerHTML=renderMatch(view.match);wire();return}
   if(view.edit){const e=view.edit;b.innerHTML=e.type==="club"?renderEditClub(e.short):renderEditPlayer(e.short,e.idx);wire();return}
   if(view.player){b.innerHTML=renderPlayerProfile(view.player.short,view.player.idx);wire();return}
   if(view.club){b.innerHTML=renderClub(view.club);wire();return}
@@ -359,6 +547,35 @@ function wire(){
   document.querySelectorAll("[data-resetclub]").forEach(el=>el.onclick=async()=>{
     const short=el.dataset.resetclub;if(!confirm("Discard ALL edits to this club and its players, and go back to the original data?"))return;
     await Edits.reset(short);applyClub(JSON.parse(JSON.stringify(BASE[short])));toastHub("Reset to original");go({club:short})});
+  // ---- fixture editing ----
+  const rerender=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+  document.querySelectorAll("[data-mkey]").forEach(el=>el.onclick=ev=>{if(ev.target.closest("[data-an]"))return;view={tab:"fixtures",match:el.dataset.mkey};render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-match]").forEach(el=>el.onclick=()=>{view={tab:"fixtures",match:el.dataset.match};render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-editmatch]").forEach(el=>el.onclick=()=>{const k=el.dataset.editmatch,f=fxByKey(k);
+    MDRAFT=JSON.parse(JSON.stringify(f.ed||blankMatch(f)));MDRAFT.xi=MDRAFT.xi||{home:[],away:[]};["goals","subs","cards"].forEach(x=>MDRAFT[x]=MDRAFT[x]||[]);
+    MDRAFT.xi.home=(MDRAFT.xi.home||[]).map(String);MDRAFT.xi.away=(MDRAFT.xi.away||[]).map(String);
+    view={tab:"fixtures",editMatch:k};render();window.scrollTo(0,0)});
+  if(MDRAFT){
+    document.querySelectorAll("[data-mp]").forEach(el=>{const upd=()=>setPath(MDRAFT,el.dataset.mp,el.value);
+      el.oninput=upd;el.onchange=()=>{upd();if(el.hasAttribute("data-rr"))rerender()}});
+    document.querySelectorAll("[data-madd]").forEach(el=>el.onclick=()=>{const [kind,side]=el.dataset.madd.split("|");
+      const row={goals:{side,min:"",kind:"normal",scorer:"",body:"",assist:""},subs:{side,min:"",off:"",on:""},cards:{side,min:"",player:"",card:"yellow"}}[kind];
+      MDRAFT[kind].push(row);rerender()});
+    document.querySelectorAll("[data-mdel]").forEach(el=>el.onclick=()=>{const [kind,i]=el.dataset.mdel.split("|");MDRAFT[kind].splice(+i,1);rerender()});
+    document.querySelectorAll("[data-xi]").forEach(el=>el.onclick=()=>{const [side,no]=el.dataset.xi.split("|");const L=MDRAFT.xi[side];
+      const i=L.indexOf(no);if(i>=0)L.splice(i,1);else L.push(no);el.classList.toggle("on",i<0);
+      const c=document.getElementById("xicnt_"+side);if(c){c.textContent=L.length+"/11";c.style.color=L.length>11?"var(--warn)":""}});
+    document.querySelectorAll("[data-mscore]").forEach(el=>el.onclick=()=>{MDRAFT.hg=MDRAFT.goals.filter(g=>g.side==="home").length;MDRAFT.ag=MDRAFT.goals.filter(g=>g.side==="away").length;rerender()});
+    document.querySelectorAll("[data-msave]").forEach(el=>el.onclick=async()=>{const k=el.dataset.msave;
+      if((MDRAFT.hg==="")!==(MDRAFT.ag==="")){alert("Enter both scores, or leave both empty.");return}
+      if(MDRAFT.xi.home.length>11||MDRAFT.xi.away.length>11){if(!confirm("A starting XI has more than 11 players. Save anyway?"))return}
+      const ed=cleanMatch(MDRAFT);const ok=await FxEdits.save(k,ed);
+      if(ok){FX_DB[k]=ed;rebuildFixture(k);MDRAFT=null;toastHub("Match saved");view={tab:"fixtures",match:k};render();window.scrollTo(0,0)}else toastHub("Could not save — try again")});
+    document.querySelectorAll("[data-mreset]").forEach(el=>el.onclick=async()=>{const k=el.dataset.mreset;
+      if(!confirm("Discard your edits to this match?"))return;await FxEdits.reset(k);delete FX_DB[k];rebuildFixture(k);MDRAFT=null;toastHub("Match reset");
+      view={tab:"fixtures",match:k};render();window.scrollTo(0,0)});
+  }
+  document.querySelectorAll("[data-exportmatches]").forEach(el=>el.onclick=exportMatches);
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
   const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
   const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
@@ -389,12 +606,12 @@ function fxRow(f){
   const an=analysisForFixture(f.home,f.away);
   const played=f.hg!=null;
   const sc=[...(f.scorers_home||[]).map(x=>esc(x)),...(f.scorers_away||[]).map(x=>esc(x))];
-  return `<div class="fxrow">
+  return `<div class="fxrow" data-mkey="${esc(fxKey(f))}" title="Open match">
     <div class="h">${teamCell(f.home)}</div>
     <div class="sc mono">${played?`${f.hg}–${f.ag}`:esc(f.time||"vs")}</div>
     <div>${teamCell(f.away)}</div>
     ${played&&sc.length?`<div class="scorers">${(f.scorers_home||[]).map(esc).join(", ")}${f.scorers_home?.length&&f.scorers_away?.length?" · ":""}${(f.scorers_away||[]).map(esc).join(", ")}</div>`:""}
-    <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.venue?" · "+esc(f.venue):""}</span>${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div>
+    <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.venue?" · "+esc(f.venue):""}</span>${f.ed?`<span class="badge">details</span>`:""}${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div>
   </div>`;
 }
 function renderFixtures(){
@@ -403,7 +620,10 @@ function renderFixtures(){
     let out=`<h2 style="font-size:18px;text-transform:uppercase;margin:14px 0 4px">${title}</h2>`;
     Object.keys(days).sort((a,b)=>desc?b.localeCompare(a):a.localeCompare(b)).forEach(d=>{out+=`<div class="fxday">${dfmt(d)}</div><div class="fx">${days[d].map(fxRow).join("")}</div>`});return out};
   const up=DATA.fixtures.filter(f=>f.hg==null),res=DATA.fixtures.filter(f=>f.hg!=null);
-  let s=nextMatchCard()+sect("Upcoming",up,false)+sect("Results",res,true);
+  const nEd=DATA.fixtures.filter(f=>f.ed).length;
+  let s=`<div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn small" data-exportmatches="1">Export match data</button>
+    <span class="note">Tap a match to see or enter scorers, line-ups, subs and cards.${nEd?` ${nEd} match${nEd>1?"es have":" has"} details.`:""}</span></div>`;
+  s+=nextMatchCard()+sect("Upcoming",up,false)+sect("Results",res,true);
   const sch=DATA.persiba_schedule||[];
   if(sch.length){s+=`<h2 style="font-size:18px;text-transform:uppercase;margin:18px 0 4px"><span class="me">PERSIBA Bantul</span> — run-in</h2><div class="fx">`;
     sch.forEach(f=>{const an=analysisForFixture(f.home,f.away);s+=`<div class="fxrow"><div class="h">${teamCell(f.home)}</div><div class="sc mono">vs</div><div>${teamCell(f.away)}</div>
@@ -481,7 +701,7 @@ function renderClub(short){
       <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button></div>
     <div class="squadgrid card">${c.players.map((p,i)=>{const age=ageOf(p.dob);
       const chips=[p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
-      return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span>${esc(p.name)}</span>${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</div>`}).join("")}</div>
+      return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`}).join("")}</div>
     <p class="note" style="margin-top:8px">Tap a player for the profile; edit there or with <b>+ Add player</b>. Base names and numbers from ileague.id${c._edited?"; this club has your edits":""}.</p>`;
 }
 
