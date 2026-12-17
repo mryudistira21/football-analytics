@@ -271,9 +271,21 @@ function renderPlayerProfile(short,idx){
       ${row("Source",src?`<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src)}</a>`:(p.source?esc(p.source):""))}
     </tbody></table></div>
     ${p.notes?`<p style="margin-top:10px;white-space:pre-wrap">${esc(p.notes)}</p>`:""}
+    ${playerSeasonBox(short,p.number)}
     ${hist}
     ${!(p.dob||p.foot||p.height_cm||p.weight_kg||(p.history||[]).length)?`<p class="note" style="margin-top:10px">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`:""}
     <div class="row" style="gap:8px;margin-top:14px"><button class="btn primary" data-editplayer="${esc(short)}|${idx}">Edit player</button></div></div>`;
+}
+function playerSeasonBox(short,no){
+  const s=seasonStats().stats[short+"|"+String(no)];if(!s)return"";
+  const lab=k=>{const f=fxByKey(k);if(!f)return k;const opp=f.home===short?f.away:f.home,ha=f.home===short?"vs":"at";
+    return`${esc(f.round||"")} · ${ha} ${esc(byShort[opp]?.name||opp)}${f.hg!=null?` (${f.hg}–${f.ag})`:""}`};
+  const keys=[...new Set([...s.log.map(x=>x.key),...s.glog.map(x=>x.key)])];
+  const rows=keys.map(k=>{const l=s.log.find(x=>x.key===k),gs=s.glog.filter(x=>x.key===k);
+    return`<tr class="clickable" data-match="${esc(k)}"><td>${lab(k)}</td><td class="n">${l?`${l.mins}'${l.starter?"":" <span class=muted>(sub)</span>"}`:"–"}</td><td>${gs.map(g=>`⚽ ${esc(g.min)}'${g.kind==="penalty"?" (pen)":""}`).join(" ")}</td></tr>`}).join("");
+  return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">This season — from match details</h3>
+    <div class="note" style="margin-bottom:6px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div>
+    <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 const saveWhere=()=>Store.db?"Saved in this hub's database, so it's there on every device you open the hub on.":"Saved in this browser only (running locally). Export clubs.json to keep it in the repo.";
 async function exportClubs(){
@@ -387,7 +399,7 @@ function renderMatch(key){
     <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(H?H.name:f.home)}</div>${lineup("home")}</div>
       <div class="card"><div style="font-weight:800;margin-bottom:4px">${esc(A?A.name:f.away)}</div>${lineup("away")}</div></div>
     ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
-    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} Standings and the Scorers list are ileague snapshots and aren't recalculated from these edits.</p>`;
+    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>; the standings stay the ileague snapshot.</p>`;
 }
 /* --- match editor --- */
 function squadOptions(f,side,sel,{blank="— player —",onPitchFirst=true}={}){
@@ -428,6 +440,7 @@ function renderEditMatch(key){
     <div class="mrow" style="border:0"><b>Score</b> <input class="w-min" type="number" min="0" data-mp="hg" value="${esc(M.hg??"")}" placeholder="home">
       <span>–</span><input class="w-min" type="number" min="0" data-mp="ag" value="${esc(M.ag??"")}" placeholder="away">
       <button class="btn small" type="button" data-mscore="1">Score from goals (${gh}–${ga})</button>
+      <label class="btn small" title="Load goals, assists and starting XIs from a Tagger CSV or a 'Send to Hub' file">Fill from Tagger…<input type="file" accept=".csv,.json,text/csv,application/json" data-mfill="${esc(key)}" hidden></label>
       <span class="note">Leave both empty if not played yet.</span></div>
     ${mismatch?`<p class="note" style="color:var(--warn)">The score doesn't match the goals listed (${gh}–${ga}) — fine if some scorers are unknown.</p>`:""}</div>
   <h3 class="mh">Starting XI <span class="muted" style="font-size:12px;text-transform:none">— tap players</span></h3>
@@ -442,6 +455,39 @@ function renderEditMatch(key){
   <div style="display:flex;gap:8px;margin:14px 0;flex-wrap:wrap"><button class="btn primary" data-msave="${esc(key)}">Save match</button>
     <button class="btn" data-match="${esc(key)}">Cancel</button>${FX_DB[key]?`<button class="btn" data-mreset="${esc(key)}">Reset match to original</button>`:""}</div>
   <p class="note">${saveWhere()} Minutes played are worked out from the XI, subs and red cards.</p>`;
+}
+const simName=(a,b)=>!!(a&&b&&(a===b||a.includes(b)||b.includes(a)||a.slice(0,6)===b.slice(0,6)));
+function edFromTaggerCsv(text,f){
+  const rows=parseCSV(String(text)).filter(r=>r.length>1);const head=rows.shift().map(x=>x.trim());const ix=n=>head.indexOf(n);
+  if(ix("event")<0)throw new Error("That file isn't a Tagger CSV");
+  const g=(r,n)=>ix(n)<0?"":String(r[ix(n)]??"").trim();
+  const hr=rows.find(r=>g(r,"side")==="home"),homeName=hr?g(hr,"team").toLowerCase():"";
+  const H=(byShort[f.home]?.name||"").toLowerCase(),A=(byShort[f.away]?.name||"").toLowerCase();
+  const swap=!!homeName&&!simName(homeName,H)&&simName(homeName,A);
+  const sideOf=s=>{const sd=s==="away"?"away":"home";return swap?otherSide(sd):sd};
+  const byId={};rows.forEach(r=>{byId[g(r,"id")]=r});
+  const goals=rows.filter(r=>g(r,"event")==="shot"&&g(r,"outcome")==="goal").map(r=>{
+    const secs=+g(r,"match_seconds")||0,sit=g(r,"situation"),bp=g(r,"body_part"),fs=g(r,"foot_side"),ar=byId[g(r,"assist_event_id")];
+    return{side:sideOf(g(r,"side")),min:Math.floor(secs/60)+1,kind:sit==="pen"?"penalty":sit==="fk"?"free kick":"normal",
+      scorer:g(r,"player"),body:bp==="head"?"header":(fs==="right"||fs==="left")?fs:"",assist:ar?g(ar,"player"):""}});
+  return{ed:{goals},swap,src:"CSV"};
+}
+function edFromTaggerJson(text,key){
+  const o=JSON.parse(text);
+  if(o.format==="pitchside-hub-match"&&o.ed)return{ed:o.ed,src:"Tagger",otherKey:o.key&&o.key!==key?o.key:null};
+  if(o.matches){const ed=o.matches[key];if(!ed)throw new Error("That file has no details for this match");return{ed,src:"match data file"}}
+  if(Array.isArray(o.goals))return{ed:o,src:"JSON"};
+  throw new Error("Unrecognised file");
+}
+function mergeIntoDraft(ed){
+  const M=MDRAFT,info=[];
+  if(Array.isArray(ed.goals)&&ed.goals.length){M.goals=ed.goals.map(g=>({side:g.side,min:g.min??"",kind:g.kind||"normal",scorer:String(g.scorer??""),body:g.body||"",assist:String(g.assist??"")}));
+    M.hg=M.goals.filter(g=>g.side==="home").length;M.ag=M.goals.filter(g=>g.side==="away").length;info.push(`${M.goals.length} goal${M.goals.length===1?"":"s"}`)}
+  else if(ed.hg!==undefined&&ed.hg!==""){M.hg=ed.hg;M.ag=ed.ag}
+  ["home","away"].forEach(sd=>{const x=ed.xi&&ed.xi[sd];if(x&&x.length){M.xi[sd]=x.map(String);info.push(`${sd} XI (${x.length})`)}});
+  if(Array.isArray(ed.subs)&&ed.subs.length&&!M.subs.length){M.subs=ed.subs.map(s=>({...s}));info.push(`${ed.subs.length} subs`)}
+  if(Array.isArray(ed.cards)&&ed.cards.length&&!M.cards.length){M.cards=ed.cards.map(c=>({...c}));info.push(`${ed.cards.length} cards`)}
+  return info;
 }
 function setPath(obj,path,val){const ks=path.split(".");let o=obj;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks[ks.length-1]]=val}
 function cleanMatch(M){
@@ -576,6 +622,16 @@ function wire(){
       view={tab:"fixtures",match:k};render();window.scrollTo(0,0)});
   }
   document.querySelectorAll("[data-exportmatches]").forEach(el=>el.onclick=exportMatches);
+  const fr=$("#fxRound");if(fr)fr.onchange=()=>{fxRound=fr.value;render()};
+  const fg=$("#fxGroup");if(fg)fg.onchange=()=>{fxGroup=fg.value;render()};
+  document.querySelectorAll("[data-scsrc]").forEach(el=>el.onclick=()=>{scSrc=el.dataset.scsrc;render()});
+  document.querySelectorAll("[data-mfill]").forEach(el=>el.onchange=async()=>{const file=el.files[0];if(!file||!MDRAFT)return;
+    const key=el.dataset.mfill,f=fxByKey(key);
+    try{const text=await file.text();const r=/\.json$/i.test(file.name)||text.trim().startsWith("{")?edFromTaggerJson(text,key):edFromTaggerCsv(text,f);
+      if(r.otherKey&&!confirm(`This Tagger file is for match ${r.otherKey}, not this one. Use it anyway?`))return;
+      const info=mergeIntoDraft(r.ed);rerender();
+      toastHub(info.length?`Filled from ${r.src}${r.swap?" (home/away swapped to match)":""}: ${info.join(", ")} — check, then Save`:"Nothing to fill from that file")}
+    catch(e){alert(e.message||String(e))}});
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
   const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
   const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
@@ -601,6 +657,7 @@ function renderStandings(){
 }
 
 /* ---------- fixtures ---------- */
+let fxRound="",fxGroup="";
 function analysisForFixture(home,away){return analyses.find(a=>(a.homeShort===home&&a.awayShort===away)||(a.homeShort===away&&a.awayShort===home))}
 function fxRow(f){
   const an=analysisForFixture(f.home,f.away);
@@ -608,28 +665,37 @@ function fxRow(f){
   const sc=[...(f.scorers_home||[]).map(x=>esc(x)),...(f.scorers_away||[]).map(x=>esc(x))];
   return `<div class="fxrow" data-mkey="${esc(fxKey(f))}" title="Open match">
     <div class="h">${teamCell(f.home)}</div>
-    <div class="sc mono">${played?`${f.hg}–${f.ag}`:esc(f.time||"vs")}</div>
+    <div class="sc mono">${played?`${f.hg}–${f.ag}`:f.score_unknown?`<span class="muted" title="Played — score not entered">? – ?</span>`:esc(f.time||"vs")}</div>
     <div>${teamCell(f.away)}</div>
     ${played&&sc.length?`<div class="scorers">${(f.scorers_home||[]).map(esc).join(", ")}${f.scorers_home?.length&&f.scorers_away?.length?" · ":""}${(f.scorers_away||[]).map(esc).join(", ")}</div>`:""}
     <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.venue?" · "+esc(f.venue):""}</span>${f.ed?`<span class="badge">details</span>`:""}${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div>
   </div>`;
 }
 function renderFixtures(){
-  const dfmt=d=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
-  const sect=(title,list,desc)=>{const days={};list.forEach(f=>{(days[f.date]=days[f.date]||[]).push(f)});
-    let out=`<h2 style="font-size:18px;text-transform:uppercase;margin:14px 0 4px">${title}</h2>`;
+  const dfmt=d=>d?new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}):"Date to be confirmed";
+  const rn=r=>+String(r||"").replace(/\D/g,"")||0;
+  const rounds=[...new Set(DATA.fixtures.map(f=>f.round).filter(Boolean))].sort((a,b)=>rn(a)-rn(b));
+  const pass=f=>(!fxRound||f.round===fxRound)&&(!fxGroup||f.group===fxGroup);
+  const list=DATA.fixtures.filter(pass);
+  const sect=(title,arr,desc)=>{if(!arr.length)return"";const days={};arr.forEach(f=>{(days[f.date||""]=days[f.date||""]||[]).push(f)});
+    let out=`<h2 style="font-size:18px;text-transform:uppercase;margin:14px 0 4px">${title} <span class="muted" style="font-size:13px">(${arr.length})</span></h2>`;
     Object.keys(days).sort((a,b)=>desc?b.localeCompare(a):a.localeCompare(b)).forEach(d=>{out+=`<div class="fxday">${dfmt(d)}</div><div class="fx">${days[d].map(fxRow).join("")}</div>`});return out};
-  const up=DATA.fixtures.filter(f=>f.hg==null),res=DATA.fixtures.filter(f=>f.hg!=null);
-  const nEd=DATA.fixtures.filter(f=>f.ed).length;
-  let s=`<div class="toolbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn small" data-exportmatches="1">Export match data</button>
-    <span class="note">Tap a match to see or enter scorers, line-ups, subs and cards.${nEd?` ${nEd} match${nEd>1?"es have":" has"} details.`:""}</span></div>`;
-  s+=nextMatchCard()+sect("Upcoming",up,false)+sect("Results",res,true);
+  const up=list.filter(f=>f.hg==null&&!f.score_unknown),res=list.filter(f=>f.hg!=null||f.score_unknown);
+  const nEd=DATA.fixtures.filter(f=>f.ed).length,nUnk=list.filter(f=>f.hg==null&&f.score_unknown).length;
+  let s=`<div class="toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <select id="fxRound" class="btn small"><option value="">All rounds</option>${rounds.map(r=>`<option ${r===fxRound?"selected":""}>${esc(r)}</option>`).join("")}</select>
+    <select id="fxGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===fxGroup?"selected":""}>Group ${g}</option>`).join("")}</select>
+    <button class="btn small" data-exportmatches="1">Export match data</button>
+    <span class="note">Tap a match to see or enter the score, scorers, line-ups, subs and cards.${nEd?` ${nEd} with details.`:""}</span></div>`;
+  if(nUnk)s+=`<p class="note" style="margin:0 0 8px"><b>? – ?</b> = played, score not entered yet (${nUnk} here) — open the match and use Edit match.</p>`;
+  if(!fxRound&&!fxGroup)s+=nextMatchCard();
+  s+=sect("Upcoming",up,false)+sect("Results",res,true);
   const sch=DATA.persiba_schedule||[];
-  if(sch.length){s+=`<h2 style="font-size:18px;text-transform:uppercase;margin:18px 0 4px"><span class="me">PERSIBA Bantul</span> — run-in</h2><div class="fx">`;
+  if(sch.length&&!fxRound&&!fxGroup){s+=`<h2 style="font-size:18px;text-transform:uppercase;margin:18px 0 4px"><span class="me">PERSIBA Bantul</span> — run-in</h2><div class="fx">`;
     sch.forEach(f=>{const an=analysisForFixture(f.home,f.away);s+=`<div class="fxrow"><div class="h">${teamCell(f.home)}</div><div class="sc mono">vs</div><div>${teamCell(f.away)}</div>
       <div class="fxmeta"><span>${esc(f.round)} · ${dfmt(f.date)}</span>${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div></div>`});
     s+=`</div>`}
-  s+=`<p class="note" style="margin-top:10px">Pekan 8 results (all groups) from ileague.id. Earlier rounds show the matches tracked so far; scorer names are filled where known. Import a tagged match or Track B report in <b>My analysis</b> and it tags the fixture here.</p>`;
+  s+=`<p class="note" style="margin-top:10px">All matches from the league config (Pekan 1–8); scores from ileague.id where known. Dates for matches without one are taken from the same round.</p>`;
   return s;
 }
 
@@ -853,11 +919,43 @@ function renderReplay(){
 }
 
 /* ---------- scorers (a sub-view of Analysis) ---------- */
+let scSrc="official";
+function seasonStats(){
+  const S={},P=(t,n)=>{const k=t+"|"+n;return S[k]||(S[k]={team:t,no:String(n),apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]})};
+  let n=0;
+  DATA.fixtures.forEach(f=>{const ed=f.ed;if(!ed)return;n++;const key=fxKey(f);
+    ["home","away"].forEach(side=>{const t=sideTeam(f,side);
+      minutesPlayed(ed,side).forEach(x=>{const p=P(t,x.no);p.apps++;if(x.starter)p.starts++;p.min+=x.mins;p.log.push({key,mins:x.mins,starter:x.starter})})});
+    (ed.goals||[]).forEach(g=>{if(g.scorer===""||g.scorer==null)return;
+      if(g.kind==="own goal"){P(goalScorerTeam(f,g),g.scorer).og++;return}
+      const p=P(sideTeam(f,g.side),g.scorer);p.g++;p.glog.push({key,min:g.min,kind:g.kind,body:g.body});
+      if(g.kind==="penalty")p.pen++;if(g.body==="header")p.hdr++;if(g.body==="left")p.lf++;if(g.body==="right")p.rf++;
+      if(g.assist!==""&&g.assist!=null)P(sideTeam(f,g.side),g.assist).a++});
+    (ed.cards||[]).forEach(c=>{if(c.player===""||c.player==null)return;const p=P(sideTeam(f,c.side),c.player);if(c.card==="yellow")p.yc++;else p.rc++});
+  });
+  return{stats:S,matches:n};
+}
+const pIdx=(team,no)=>{const c=byShort[team];return c?c.players.findIndex(x=>String(x.number)===String(no)):-1};
 function renderScorers(){
-  return `<div class="card" style="max-width:520px"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th><th class="n">Goals</th></tr></thead><tbody>
+  const {stats,matches}=seasonStats();
+  const tog=`<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
+    <button class="btn small ${scSrc==="official"?"primary":""}" data-scsrc="official">Official (ileague)</button>
+    <button class="btn small ${scSrc==="mine"?"primary":""}" data-scsrc="mine">From match details (${matches} match${matches===1?"":"es"})</button></div>`;
+  if(scSrc==="official")return tog+`<div class="card" style="max-width:520px"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th><th class="n">Goals</th></tr></thead><tbody>
     ${DATA.scorers.map((s,i)=>`<tr class="clickable" data-club="${esc(s.club)}"><td class="n">${i+1}</td><td>${esc(s.name)}</td>
       <td><span class="swatch" style="background:${esc(byShort[s.club].color)}"></span> ${esc(s.clubName)}</td><td class="n"><b>${s.goals}</b></td></tr>`).join("")}
   </tbody></table></div><p class="note" style="margin-top:10px">Top scorers snapshot from ileague.id.</p>`;
+  const rows=Object.values(stats).filter(p=>p.g||p.a||p.yc||p.rc||p.min);
+  if(!rows.length)return tog+`<div class="empty">No match details yet. Open a fixture → <b>Edit match</b> to add scorers, assists and line-ups — or fill it from the Tagger.</div>`;
+  rows.sort((a,b)=>b.g-a.g||b.a-a.a||b.min-a.min);
+  const per90=p=>p.min>=90?((p.g+p.a)*90/p.min).toFixed(2):"–";
+  return tog+`<div class="card" style="padding:4px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th><th class="n">G</th><th class="n">A</th><th class="n">Pen</th><th class="n">Hdr</th><th class="n">Apps</th><th class="n">Min</th><th class="n">G+A/90</th><th class="n">🟨/🟥</th></tr></thead><tbody>
+    ${rows.map((p,i)=>{const ix=pIdx(p.team,p.no),c=byShort[p.team];return`<tr class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><td class="n">${i+1}</td>
+      <td><span class="muted mono">#${esc(p.no)}</span> ${esc(playerName(p.team,p.no))}</td><td><span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:p.team)}</td>
+      <td class="n"><b>${p.g}</b></td><td class="n">${p.a}</td><td class="n">${p.pen||""}</td><td class="n">${p.hdr||""}</td>
+      <td class="n">${p.apps?`${p.apps}${p.starts!==p.apps?` <span class="muted">(${p.starts})</span>`:""}`:""}</td><td class="n">${p.min||""}</td><td class="n">${per90(p)}</td>
+      <td class="n">${p.yc||p.rc?`${p.yc}/${p.rc}`:""}</td></tr>`}).join("")}</tbody></table></div>
+  <p class="note" style="margin-top:8px">Built from the match details you entered (or filled from the Tagger), so it only counts those ${matches} match${matches===1?"":"es"}. Apps (starts) and minutes need line-ups; G+A/90 shows from 90 minutes. Own goals aren't counted as goals.</p>`;
 }
 
 /* ---------- analysis (import Tagger CSV) ---------- */

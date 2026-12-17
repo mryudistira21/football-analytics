@@ -3878,6 +3878,19 @@
  "fixtures": [
   {
    "date": "2026-11-13",
+   "home": "BAT",
+   "hg": null,
+   "ag": null,
+   "away": "PKN",
+   "venue": "Kebogiro",
+   "round": "Pekan 1",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-13",
    "home": "BTL",
    "hg": 0,
    "ag": 0,
@@ -3887,6 +3900,19 @@
    "group": "B",
    "scorers_home": [],
    "scorers_away": []
+  },
+  {
+   "date": "2026-11-13",
+   "home": "DON",
+   "hg": null,
+   "ag": null,
+   "away": "PSU",
+   "venue": "Kebogiro",
+   "round": "Pekan 1",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
   },
   {
    "date": "2026-11-13",
@@ -3913,6 +3939,58 @@
     "M. Syaiful Asri 88'"
    ],
    "scorers_away": []
+  },
+  {
+   "date": "2026-11-13",
+   "home": "PKO",
+   "hg": null,
+   "ag": null,
+   "away": "PSK",
+   "venue": "Benteng Reborn",
+   "round": "Pekan 1",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-13",
+   "home": "PKP",
+   "hg": null,
+   "ag": null,
+   "away": "PNB",
+   "venue": "Pasiran",
+   "round": "Pekan 1",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-13",
+   "home": "PPI",
+   "hg": null,
+   "ag": null,
+   "away": "NGA",
+   "venue": "Gelora Bangkalan",
+   "round": "Pekan 1",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-13",
+   "home": "PSD",
+   "hg": null,
+   "ag": null,
+   "away": "PKU",
+   "venue": "I Gusti Ngurah Rai",
+   "round": "Pekan 1",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
   },
   {
    "date": "2026-11-14",
@@ -4082,6 +4160,97 @@
    ]
   },
   {
+   "date": "2026-11-21",
+   "home": "DON",
+   "hg": null,
+   "ag": null,
+   "away": "PSD",
+   "venue": "Kebogiro",
+   "round": "Pekan 3",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "NGA",
+   "hg": null,
+   "ag": null,
+   "away": "PNB",
+   "venue": "Gelora Joko Samudro",
+   "round": "Pekan 3",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "PJU",
+   "hg": null,
+   "ag": null,
+   "away": "BAT",
+   "venue": "Wibawa Mukti",
+   "round": "Pekan 3",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "PKB",
+   "hg": null,
+   "ag": null,
+   "away": "PKO",
+   "venue": "Mini Gelora Hang Tuah",
+   "round": "Pekan 3",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "PKP",
+   "hg": null,
+   "ag": null,
+   "away": "PPI",
+   "venue": "Pasiran",
+   "round": "Pekan 3",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "PKU",
+   "hg": null,
+   "ag": null,
+   "away": "PSU",
+   "venue": "Kudungga Sangatta",
+   "round": "Pekan 3",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-21",
+   "home": "PSK",
+   "hg": null,
+   "ag": null,
+   "away": "PKT",
+   "venue": "Kebogiro",
+   "round": "Pekan 3",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
    "date": "2026-11-22",
    "home": "PBO",
    "hg": 1,
@@ -4129,6 +4298,19 @@
   },
   {
    "date": "2026-11-26",
+   "home": "BAT",
+   "hg": null,
+   "ag": null,
+   "away": "PSK",
+   "venue": "Kebogiro",
+   "round": "Pekan 4",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
    "home": "BTL",
    "hg": 0,
    "ag": 1,
@@ -4140,6 +4322,19 @@
    "scorers_away": [
     "Aditya Sentosa 29'"
    ]
+  },
+  {
+   "date": "2026-11-26",
+   "home": "DON",
+   "hg": null,
+   "ag": null,
+   "away": "PKU",
+   "venue": "Kebogiro",
+   "round": "Pekan 4",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
   },
   {
    "date": "2026-11-26",
@@ -4178,6 +4373,71 @@
   },
   {
    "date": "2026-11-26",
+   "home": "PKO",
+   "hg": null,
+   "ag": null,
+   "away": "PJU",
+   "venue": "Banten International Stadium",
+   "round": "Pekan 4",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
+   "home": "PKP",
+   "hg": null,
+   "ag": null,
+   "away": "NGA",
+   "venue": "Pasiran",
+   "round": "Pekan 4",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
+   "home": "PKT",
+   "hg": null,
+   "ag": null,
+   "away": "PKN",
+   "venue": "Trisanja",
+   "round": "Pekan 4",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
+   "home": "PPI",
+   "hg": null,
+   "ag": null,
+   "away": "PNB",
+   "venue": "Gelora Bangkalan",
+   "round": "Pekan 4",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
+   "home": "PSD",
+   "hg": null,
+   "ag": null,
+   "away": "PSU",
+   "venue": "I Gusti Ngurah Rai",
+   "round": "Pekan 4",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-11-26",
    "home": "PSF",
    "hg": 1,
    "ag": 0,
@@ -4199,7 +4459,8 @@
    "away": "PSK",
    "venue": "",
    "round": "Pekan 5",
-   "group": "A"
+   "group": "A",
+   "score_unknown": true
   },
   {
    "date": "2026-11-29",
@@ -4210,7 +4471,8 @@
    "away": "PJU",
    "venue": "",
    "round": "Pekan 5",
-   "group": "A"
+   "group": "A",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4221,14 +4483,15 @@
    "away": "PIP",
    "venue": "Gelora Joko Samudro",
    "round": "Pekan 5",
-   "group": "B"
+   "group": "B",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
    "time": "15:30",
    "home": "PBG",
-   "hg": null,
-   "ag": null,
+   "hg": 1,
+   "ag": 3,
    "away": "BTL",
    "venue": "Stadion Trisanja, Tegal",
    "round": "Pekan 5",
@@ -4238,8 +4501,8 @@
    "date": "2026-11-30",
    "time": "19:00",
    "home": "PKA",
-   "hg": null,
-   "ag": null,
+   "hg": 0,
+   "ag": 0,
    "away": "PSF",
    "venue": "Stadion Manahan, Solo",
    "round": "Pekan 5",
@@ -4254,7 +4517,8 @@
    "away": "BAT",
    "venue": "",
    "round": "Pekan 5",
-   "group": "A"
+   "group": "A",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4265,7 +4529,8 @@
    "away": "PKU",
    "venue": "",
    "round": "Pekan 5",
-   "group": "C"
+   "group": "C",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4276,7 +4541,8 @@
    "away": "PBO",
    "venue": "Stadion Ketonggo, Ngawi",
    "round": "Pekan 5",
-   "group": "B"
+   "group": "B",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4287,7 +4553,8 @@
    "away": "DON",
    "venue": "",
    "round": "Pekan 5",
-   "group": "C"
+   "group": "C",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4298,7 +4565,8 @@
    "away": "PKP",
    "venue": "",
    "round": "Pekan 5",
-   "group": "C"
+   "group": "C",
+   "score_unknown": true
   },
   {
    "date": "2026-11-30",
@@ -4309,7 +4577,277 @@
    "away": "NGA",
    "venue": "",
    "round": "Pekan 5",
-   "group": "C"
+   "group": "C",
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "DON",
+   "hg": null,
+   "ag": null,
+   "away": "PNB",
+   "venue": "Kebogiro",
+   "round": "Pekan 6",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "NGA",
+   "hg": null,
+   "ag": null,
+   "away": "PSD",
+   "venue": "Gelora Joko Samudro",
+   "round": "Pekan 6",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PBG",
+   "hg": 3,
+   "ag": 2,
+   "away": "PKA",
+   "venue": "Goentoer Darjono",
+   "round": "Pekan 6",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PBO",
+   "hg": 2,
+   "ag": 1,
+   "away": "BTL",
+   "venue": "Letjen H. Soedirman",
+   "round": "Pekan 6",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PIP",
+   "hg": null,
+   "ag": null,
+   "away": "PNG",
+   "venue": "Moch. Soebroto",
+   "round": "Pekan 6",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PJU",
+   "hg": null,
+   "ag": null,
+   "away": "PKN",
+   "venue": "Arcamanik",
+   "round": "Pekan 6",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PKB",
+   "hg": null,
+   "ag": null,
+   "away": "PKT",
+   "venue": "Mini Gelora Hang Tuah",
+   "round": "Pekan 6",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PKO",
+   "hg": null,
+   "ag": null,
+   "away": "BAT",
+   "venue": "Benteng Reborn",
+   "round": "Pekan 6",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PKU",
+   "hg": null,
+   "ag": null,
+   "away": "PKP",
+   "venue": "Kudungga Sangatta",
+   "round": "Pekan 6",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PSF",
+   "hg": null,
+   "ag": null,
+   "away": "GRS",
+   "venue": "Gelora Soepriadi",
+   "round": "Pekan 6",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-04",
+   "home": "PSU",
+   "hg": null,
+   "ag": null,
+   "away": "PPI",
+   "venue": "UNS",
+   "round": "Pekan 6",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "BAT",
+   "hg": null,
+   "ag": null,
+   "away": "PKT",
+   "venue": "Kebogiro",
+   "round": "Pekan 7",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "BTL",
+   "hg": 5,
+   "ag": 2,
+   "away": "PSF",
+   "venue": "Sultan Agung",
+   "round": "Pekan 7",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PBO",
+   "hg": 0,
+   "ag": 1,
+   "away": "PKA",
+   "venue": "Letjen H. Soedirman",
+   "round": "Pekan 7",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": []
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PIP",
+   "hg": null,
+   "ag": null,
+   "away": "PBG",
+   "venue": "Moch. Soebroto",
+   "round": "Pekan 7",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PKN",
+   "hg": null,
+   "ag": null,
+   "away": "PKO",
+   "venue": "Galuh Ciamis",
+   "round": "Pekan 7",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PKP",
+   "hg": null,
+   "ag": null,
+   "away": "DON",
+   "venue": "Pasiran",
+   "round": "Pekan 7",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PNB",
+   "hg": null,
+   "ag": null,
+   "away": "PSU",
+   "venue": "Brawijaya",
+   "round": "Pekan 7",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PNG",
+   "hg": null,
+   "ag": null,
+   "away": "GRS",
+   "venue": "Ketonggo Ngawi",
+   "round": "Pekan 7",
+   "group": "B",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PPI",
+   "hg": null,
+   "ag": null,
+   "away": "PSD",
+   "venue": "Gelora Bangkalan",
+   "round": "Pekan 7",
+   "group": "C",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
+  },
+  {
+   "date": "2026-12-08",
+   "home": "PSK",
+   "hg": null,
+   "ag": null,
+   "away": "PKB",
+   "venue": "Kebogiro",
+   "round": "Pekan 7",
+   "group": "A",
+   "scorers_home": [],
+   "scorers_away": [],
+   "score_unknown": true
   },
   {
    "date": "2026-12-12",

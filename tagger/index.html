@@ -220,6 +220,7 @@ table.grid th.n{text-align:right}
     <button class="btn small" id="newMatchBtn">New match</button>
     <button class="btn small ghost" id="editMatchBtn">Settings</button>
     <button class="btn small ghost" id="runAnalysisBtn" title="Get the command to run Track B tracking for this match">Run analysis</button>
+    <button class="btn small ghost" id="sendHubBtn" title="Send this match's goals, assists and starting XIs to the Liga Nusantara Hub">Send to Hub</button>
   </div>
   <div class="store" id="storeState"><span class="dot"></span><span>Connecting storage…</span></div>
 </header>
@@ -228,6 +229,14 @@ table.grid th.n{text-align:right}
   <span><b>Demo data.</b> A made-up match so you can see every view. Nothing here is saved.</span>
   <button class="btn small primary" id="startRealBtn">Set up my match</button>
 </div>
+
+<section class="panel" id="hubPanel" hidden style="max-width:1100px;margin:0 auto 16px">
+  <div class="panel-h"><h2>Send to Hub</h2><span class="note">Goals (minute, scorer, how, assist) and the starting XIs go to this fixture's match details in the Liga Nusantara Hub.</span></div>
+  <div id="hubSum"></div>
+  <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn small primary" type="button" id="hubLocal">Send to the hub on this computer</button>
+    <button class="btn small" type="button" id="hubDownload">Download for the online hub (.json)</button><button class="btn small ghost" type="button" id="hubClose">Close</button></div>
+  <p class="note" id="hubHow" style="margin-top:8px"></p>
+</section>
 
 <section class="panel" id="analysisPanel" hidden style="max-width:1100px;margin:0 auto 16px">
   <div class="panel-h"><h2>Run Track B analysis</h2><span class="note">Tracking is the heavy step — choose where it runs.</span></div>
@@ -703,7 +712,7 @@ function svgPoint(evt){
 }
 function startAt(x,y){
   const g=S.tag;
-  Object.assign(g,{sx:x,sy:y,ex:null,ey:null,...nowTimes(),body:"foot",sit:"open",astOn:undefined,astFor:undefined});
+  Object.assign(g,{sx:x,sy:y,ex:null,ey:null,...nowTimes(),body:"foot",foot:"",sit:"open",astOn:undefined,astFor:undefined});
   if(INSTANT.includes(S.type)){g.stage="outcome";commit("ok");return}
   if(S.src==="video"&&videoLoaded&&$("#autoPause").checked&&!video.paused){video.pause();S.pausedByTag=true}
   if(S.type==="shot"||S.type==="tackle"){g.stage="outcome";openOutcome()}else g.stage="end";
@@ -757,11 +766,13 @@ function openOutcome(){
     const a=candidateAssist();
     if(g.astFor!==(a?a.id:null)){g.ast=a?a.id:null;g.astOn=!!a;g.astFor=a?a.id:null}
     ob.innerHTML=`<div class="row"><span class="label">Body</span><div class="seg" role="group"><button data-body="foot" aria-pressed="${g.body==="foot"}">Foot</button><button data-body="head" aria-pressed="${g.body==="head"}">Head <kbd>H</kbd></button></div>
+      ${g.body==="foot"?`<div class="seg" role="group" title="Which foot (optional)"><button data-foot="right" aria-pressed="${g.foot==="right"}">Right</button><button data-foot="left" aria-pressed="${g.foot==="left"}">Left</button><button data-foot="" aria-pressed="${!g.foot}">?</button></div>`:""}
       <span class="label">Situation</span><div class="seg" role="group"><button data-sit="open" aria-pressed="${g.sit==="open"}">Open play</button><button data-sit="fk" aria-pressed="${g.sit==="fk"}">Direct free kick</button><button data-sit="pen" aria-pressed="${g.sit==="pen"}">Penalty</button></div></div>
       <div class="row">${a?`<label class="chip"><input type="checkbox" id="astChk" ${g.astOn?"checked":""}> Assisted by ${esc(TYPES[a.type].toLowerCase())} from ${esc(pLabel(a.team,a.p))} at ${fmt(a.clock)}</label>`:`<span class="note">No completed pass to this shooter in the last 20 s, so no assist is linked.</span>`}
       <span class="chip mono" id="xgPrev"></span></div>
       <div class="row outs"><button class="btn goal" data-out="goal">Goal <kbd>G</kbd></button><button class="btn" data-out="on">Saved / on target <kbd>O</kbd></button><button class="btn" data-out="off">Off target <kbd>F</kbd></button><button class="btn" data-out="blocked">Blocked <kbd>B</kbd></button><button class="btn ghost" id="cancelTag">Cancel <kbd>Esc</kbd></button></div>`;
     ob.querySelectorAll("[data-body]").forEach(b=>b.onclick=()=>{g.body=b.dataset.body;openOutcome()});
+    ob.querySelectorAll("[data-foot]").forEach(b=>b.onclick=()=>{g.foot=b.dataset.foot;openOutcome()});
     ob.querySelectorAll("[data-sit]").forEach(b=>b.onclick=()=>{g.sit=b.dataset.sit;openOutcome()});
     const ch=$("#astChk");if(ch)ch.onchange=()=>{g.astOn=ch.checked};
     $("#xgPrev").textContent="xG "+f2(buildEvent(null).xg);
@@ -786,7 +797,7 @@ function buildEvent(out){
   const e={id:uid(),c:0,half,clock:Math.round(g.clock*10)/10,t:g.t==null?null:Math.round(g.t*10)/10,team,type:S.type,p:$("#pnum").value.trim(),
     x:r1(x),y:r1(y),ex:r1(ex),ey:r1(ey),out:out||null};
   if(isPassLike(e))e.rcv=out==="ok"?$("#rnum").value.trim():"";
-  if(S.type==="shot"){e.body=g.body;e.sit=g.sit;e.ast=g.astOn?g.ast:null}
+  if(S.type==="shot"){e.body=g.body;e.foot=g.body==="foot"?(g.foot||""):"";e.sit=g.sit;e.ast=g.astOn?g.ast:null}
   e.xg=xgOf(e);return e;
 }
 function commit(out){
@@ -1154,7 +1165,7 @@ function renderLog(){
   const E=AEV().slice().sort((a,b)=>b.clock-a.clock).slice(0,400);
   const detail=e=>{
     if(isPassLike(e))return e.out==="ok"?`→ ${esc(pLabel(e.team,e.rcv))} <span class="muted">xT ${f3(xtAdded(e))}${isProgressive(e)?" · prog":""}${intoBox(e)?" · box":""}</span>`:`<span class="muted">lost</span>`;
-    if(e.type==="shot")return`${labelOut(e.out)} <span class="muted">(${e.body==="head"?"head":"foot"}${e.sit==="pen"?", pen":e.sit==="fk"?", FK":""}${e.ast?", assisted":""}) xG ${f2(e.xg)}</span>`;
+    if(e.type==="shot")return`${labelOut(e.out)} <span class="muted">(${e.body==="head"?"head":e.foot?e.foot+" foot":"foot"}${e.sit==="pen"?", pen":e.sit==="fk"?", FK":""}${e.ast?", assisted":""}) xG ${f2(e.xg)}</span>`;
     if(e.type==="tackle")return labelOut(e.out);
     return"";
   };
@@ -1686,11 +1697,11 @@ $("#delYes").onclick=async()=>{
 };
 
 /* ---------- CSV ---------- */
-const COLS=["match_id","match_name","id","half","match_clock","match_seconds","video_seconds","team","side","player","player_name","event","outcome","receiver","receiver_name","x","y","end_x","end_y","body_part","situation","assist_event_id","xg","xt_added","progressive","into_box","review","source","candidate_id","track_id","track_to"];
+const COLS=["match_id","match_name","id","half","match_clock","match_seconds","video_seconds","team","side","player","player_name","event","outcome","receiver","receiver_name","x","y","end_x","end_y","body_part","situation","assist_event_id","xg","xt_added","progressive","into_box","review","source","candidate_id","track_id","track_to","foot_side"];
 function toCSV(){
   const q=v=>{v=v==null?"":String(v);return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
   const rows=S.events.slice().sort((a,b)=>a.clock-b.clock).map(e=>[S.match?.id||"",S.match?.name||"",e.id,e.half,fmt(e.clock),e.clock,e.t,teamName(e.team),e.team===0?"home":"away",e.p,pName(e.team,e.p),e.type,labelOut(e.out),e.rcv||"",pName(e.team,e.rcv),
-    e.x,e.y,e.ex,e.ey,e.type==="shot"?e.body:"",e.type==="shot"?e.sit:"",e.ast||"",e.type==="shot"?e.xg.toFixed(3):"",isPassLike(e)?xtAdded(e).toFixed(4):"",isPassLike(e)?(isProgressive(e)?1:0):"",isPassLike(e)?(intoBox(e)?1:0):"",e.rev||"",e.src||"manual",e.cand||"",e.tr||"",e.tro||""].map(q).join(","));
+    e.x,e.y,e.ex,e.ey,e.type==="shot"?e.body:"",e.type==="shot"?e.sit:"",e.ast||"",e.type==="shot"?e.xg.toFixed(3):"",isPassLike(e)?xtAdded(e).toFixed(4):"",isPassLike(e)?(isProgressive(e)?1:0):"",isPassLike(e)?(intoBox(e)?1:0):"",e.rev||"",e.src||"manual",e.cand||"",e.tr||"",e.tro||"",e.type==="shot"?(e.foot||""):""].map(q).join(","));
   return COLS.join(",")+"\n"+rows.join("\n")+"\n";
 }
 function csvName(){return(S.match&&!S.match.demo?S.match.id:(S.match?.name||"match").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_"))+"_events.csv"}
@@ -1732,7 +1743,7 @@ $("#importIn").addEventListener("change",e=>{
         const rawHalf=Number(g("half"));const half=Number.isInteger(rawHalf)&&rawHalf>=1&&rawHalf<=4?rawHalf:1;
         const ev={id,c:0,half,clock:Number.isFinite(ms)&&ms!=null?ms:(parseClock(g("match_clock"))||0),t:Number.isFinite(vt)?vt:null,team,type,p:g("player"),x,y,ex,ey,out};
         if(isPassLike(ev))ev.rcv=g("receiver");
-        if(type==="shot"){ev.body=g("body_part")==="head"?"head":"foot";ev.sit=["open","fk","pen"].includes(g("situation"))?g("situation"):"open";ev.ast=g("assist_event_id")||null}
+        if(type==="shot"){ev.body=g("body_part")==="head"?"head":"foot";ev.foot=["right","left"].includes(g("foot_side"))?g("foot_side"):"";ev.sit=["open","fk","pen"].includes(g("situation"))?g("situation"):"open";ev.ast=g("assist_event_id")||null}
         const rv=g("review");if(["ok","review","wrong"].includes(rv))ev.rev=rv;
         if(g("source")==="trackb"){ev.src="trackb";ev.cand=g("candidate_id")||null;ev.tr=g("track_id")||null;ev.tro=g("track_to")||null}
         ev.xg=xgOf(ev);ev.c=nextChunk();S.events.push(ev);have.add(id);markDirty(ev.c);n++;});
@@ -1807,7 +1818,7 @@ var Tele=(()=>{
 $("#teleBtn").onclick=()=>Tele.open();
 
 /* ---------- league data: one-tap match setup from clubs.json + fixtures ---------- */
-let FIXT=[];
+let FIXT=[],HUBEV=null;
 async function tryFetchJSON(paths){for(const p of paths){try{const r=await fetch(p);if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadLeagueData(){
   if(!Squads.clubs().length){
@@ -1816,9 +1827,12 @@ async function loadLeagueData(){
   }
   const cfg=await tryFetchJSON(["fixtures.json","../matches/persiba_2026-27.json"]);
   if(cfg){const ms=cfg.matches||cfg;FIXT=Array.isArray(ms)?ms.filter(m=>m.home&&m.away):[]}
+  HUBEV=await tryFetchJSON(["match_events.json","../data/match_events.json"]);
   fillPrefill();
 }
-function clubBy(name){const n=(name||"").toLowerCase();return Squads.clubs().find(c=>(c.name||"").toLowerCase()===n||(c.short||"").toLowerCase()===n)}
+function clubBy(name){const n=(name||"").toLowerCase().trim();if(!n)return null;const cs=Squads.clubs();const al={"persipa":"pip"}[n];
+  return cs.find(c=>(c.name||"").toLowerCase()===n||(c.short||"").toLowerCase()===n)||(al&&cs.find(c=>(c.short||"").toLowerCase()===al))
+    ||cs.find(c=>(c.name||"").toLowerCase().startsWith(n+" "))||null}
 function fillPrefill(){
   const sel=$("#fPrefill"),fld=$("#fPrefillField");if(!sel||!fld)return;
   if(!FIXT.length){fld.hidden=true;return}
@@ -1839,9 +1853,80 @@ function prefillFrom(m){
   if(per["2"]&&per["2"][0])$("#fK2").value=per["2"][0];
   const lu=club=>!club||!club.players?"":club.players.map(p=>({n:String(p.number),nm:p.name||""})).sort((a,b)=>(+a.n||999)-(+b.n||999)).map(p=>`${p.n} ${p.nm}`).join("\n");
   const hl=lu(hc),al=lu(ac);if(hl)$("#fLuH").value=hl;if(al)$("#fLuA").value=al;
-  toast(`Prefilled ${m.home} vs ${m.away}`);
+  // starting XI from the hub's match details, when entered there
+  const key=hubKeyFor(m),hd=key?hubDetailsFor(key):null;let usedXI=0;
+  const xiTxt=(club,nums)=>{const ps=(club.players||[]).filter(p=>nums.map(String).includes(String(p.number)));
+    ps.sort((a,b)=>((b.position==="GK")-(a.position==="GK"))||(+a.number)-(+b.number));
+    const named=new Set(ps.map(p=>String(p.number)));
+    return[...ps.map(p=>`${p.number} ${p.name||""}`),...nums.map(String).filter(n=>!named.has(n)).map(n=>`${n} #${n}`)].join("\n")};
+  if(hd&&hd.xi){if(hc&&hd.xi.home&&hd.xi.home.length){$("#fLuH").value=xiTxt(hc,hd.xi.home);usedXI++}
+    if(ac&&hd.xi.away&&hd.xi.away.length){$("#fLuA").value=xiTxt(ac,hd.xi.away);usedXI++}}
+  toast(usedXI?`Prefilled ${m.home} vs ${m.away} with the hub's starting XI`:`Prefilled ${m.home} vs ${m.away}`);
 }
 $("#fPrefill").onchange=e=>{const i=e.target.value;if(i==="")return;prefillFrom(FIXT[+i])};
+
+/* ---------- link with the Liga Nusantara Hub ---------- */
+const shortOf=name=>{const c=clubBy(name);return c?c.short:null};
+const rnumOf=r=>String(r||"").replace(/\D/g,"")||"x";
+function hubKeyFor(f){const h=shortOf(f.home),a=shortOf(f.away);return h&&a?`${rnumOf(f.round)}_${h}_${a}`:null}
+function hubDetailsFor(key){
+  try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}");if(o[key])return o[key]}catch(e){}
+  return HUBEV&&HUBEV.matches&&HUBEV.matches[key]||null;
+}
+function fixtureForMatch(m){
+  if(!m||m.demo)return null;
+  let f=FIXT.find(x=>x.match_id&&x.match_id===m.id);
+  if(!f){const h=shortOf(m.home),a=shortOf(m.away);if(h&&a)f=FIXT.find(x=>(shortOf(x.home)===h&&shortOf(x.away)===a)||(shortOf(x.home)===a&&shortOf(x.away)===h))}
+  return f||null;
+}
+function taggerMatchEdit(fx){
+  const m=S.match,ids={};S.events.forEach(e=>{ids[e.id]=e});
+  // the tagger match may have home/away the other way round from the fixture
+  const swap=!!fx&&shortOf(m.home)===shortOf(fx.away)&&shortOf(m.away)===shortOf(fx.home);
+  const sideOf=t=>{const s=t===0?"home":"away";return swap?(s==="home"?"away":"home"):s};
+  const goals=S.events.filter(e=>e.type==="shot"&&e.out==="goal").slice().sort((a,b)=>a.clock-b.clock).map(e=>{const as=e.ast?ids[e.ast]:null;
+    return{side:sideOf(e.team),min:Math.floor((e.clock||0)/60)+1,kind:e.sit==="pen"?"penalty":e.sit==="fk"?"free kick":"normal",
+      scorer:String(e.p||""),body:e.body==="head"?"header":(e.foot||""),assist:as&&as.team===e.team?String(as.p||""):""}});
+  const lu=k=>{const o=(m.lu&&m.lu[k])||{};const ks=Object.keys(o);return ks.length&&ks.length<=11?ks:[]};
+  const xh=lu("h"),xa=lu("a");
+  return{hg:goals.filter(g=>g.side==="home").length,ag:goals.filter(g=>g.side==="away").length,goals,
+    xi:swap?{home:xa,away:xh}:{home:xh,away:xa},subs:[],cards:[],notes:"",swap};
+}
+let HUBSEND=null;
+function openHubPanel(){
+  if(!S.match||S.match.demo){toast("Open or create a real match first (New match → Prefill from a fixture)");return}
+  const fx=fixtureForMatch(S.match),key=fx?hubKeyFor(fx):null,ed=taggerMatchEdit(fx);HUBSEND={fx,key,ed};
+  const onArtifact=location.hostname.includes("claude")||location.pathname.includes("/artifact");
+  const pn=(side,no)=>{const t=side==="home"?(ed.swap?1:0):(ed.swap?0:1);return no?pLabel(t,no):"unknown"};
+  const how=g=>[g.kind!=="normal"?g.kind:"",g.body==="header"?"header":g.body?g.body+" foot":""].filter(Boolean).join(", ");
+  $("#hubSum").innerHTML=`<div class="note" style="margin-bottom:6px">${fx?`Fixture: <b>${esc(fx.round||"")} · ${esc(fx.home)} vs ${esc(fx.away)}</b> <span class="mono muted">${esc(key)}</span>${ed.swap?" (home/away swapped to match the fixture)":""}`
+      :`<span style="color:var(--warn)">This match isn't linked to a league fixture</span> — create it with <b>New match → Prefill from a fixture</b> so the hub knows which match it is.`}</div>
+    <div><b>Score from tagged goals: ${ed.hg}–${ed.ag}</b></div>
+    ${ed.goals.length?`<ul style="margin:4px 0 0;padding-left:18px">${ed.goals.map(g=>`<li>${g.min}' ${esc(g.side)} — ${esc(pn(g.side,g.scorer))}${how(g)?` (${esc(how(g))})`:""}${g.assist?`, assist ${esc(pn(g.side,g.assist))}`:""}</li>`).join("")}</ul>`:`<div class="note">No goals tagged yet.</div>`}
+    <div class="note" style="margin-top:6px">Starting XI: home ${ed.xi.home.length||"—"} · away ${ed.xi.away.length||"—"} ${ed.xi.home.length&&ed.xi.away.length?"":"(use Settings → From squads → Pick XI to send line-ups)"}</div>`;
+  $("#hubLocal").hidden=onArtifact;$("#hubLocal").disabled=!key;
+  $("#hubHow").innerHTML=onArtifact?`Download the file, then in the hub open this fixture → <b>Edit match → Fill from Tagger…</b> and pick it.`
+    :`<b>Send to the hub on this computer</b> fills the match straight away in the hub opened from <code>Lihat Web.bat</code> (it keeps any subs, cards and notes already there). For the online hub, download the file and use <b>Edit match → Fill from Tagger…</b>.`;
+  $("#hubPanel").hidden=false;$("#hubPanel").scrollIntoView({block:"start",behavior:"smooth"});
+}
+$("#sendHubBtn").onclick=openHubPanel;
+$("#hubClose").onclick=()=>{$("#hubPanel").hidden=true};
+$("#hubLocal").onclick=()=>{if(!HUBSEND||!HUBSEND.key)return;const {key,ed}=HUBSEND;
+  try{const o=JSON.parse(localStorage.getItem("hub:fixture_edits")||"{}"),prev=o[key]||{};
+    o[key]={...prev,hg:ed.hg,ag:ed.ag,goals:ed.goals,
+      xi:{home:ed.xi.home.length?ed.xi.home:((prev.xi&&prev.xi.home)||[]),away:ed.xi.away.length?ed.xi.away:((prev.xi&&prev.xi.away)||[])},
+      subs:prev.subs||[],cards:prev.cards||[],notes:prev.notes||""};
+    localStorage.setItem("hub:fixture_edits",JSON.stringify(o));toast("Sent — open (or refresh) the hub and tap this match")}
+  catch(e){toast("Couldn't write to the hub here. Use the download instead.")}};
+$("#hubDownload").onclick=async()=>{if(!HUBSEND)return;const {fx,key,ed}=HUBSEND;
+  const {swap,...clean}=ed;
+  const text=JSON.stringify({format:"pitchside-hub-match",key,round:fx?fx.round:"",home:fx?fx.home:S.match.home,away:fx?fx.away:S.match.away,
+    exported:new Date().toISOString(),ed:clean},null,1);
+  const name=`hub_${key||S.match.id||"match"}.json`;
+  let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:text});toast("Saved "+name);return}catch(err){if(err&&err.code==="declined")return}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);toast("Saved "+name)};
 
 /* ---------- run-analysis launcher (CPU / GPU / Kaggle commands) ---------- */
 let anMode="gpu", anRound=null;

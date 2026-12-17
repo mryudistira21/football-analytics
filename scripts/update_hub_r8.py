@@ -104,7 +104,49 @@ for m in matches:
         "venue": m.get("stadion", ""), "round": "Pekan 8", "group": m.get("group", ""),
         "scorers_home": [], "scorers_away": [],
     })
-fixtures.sort(key=lambda f: (f["round"], f.get("date") or "", f["home"]))
+# ---- every config match becomes a fixture (so any match can be opened/edited) ----
+# The hub used to carry only the tracked matches + Pekan 8. Add the rest from the
+# match config. Most config rows have no date: borrow one from the same round
+# (same group first), else PERSIBA's date that round. Played rounds without a
+# known score are flagged score_unknown so they list under Results, not Upcoming.
+import re as _re0
+def _rnum(r):
+    m = _re0.search(r"\d+", str(r or ""))
+    return int(m.group()) if m else 0
+def _key(rnd, h, a):
+    return f"{_rnum(rnd)}_{h}_{a}"
+have = {_key(f.get("round"), f["home"], f["away"]): f for f in fixtures}
+round_dates = {}
+for f in fixtures:
+    if f.get("date"):
+        round_dates.setdefault((f.get("round"), f.get("group")), f["date"])
+        round_dates.setdefault((f.get("round"), None), f["date"])
+for s in hub.get("persiba_schedule", []) or []:
+    round_dates.setdefault((f"Pekan {s.get('round')}", None), s.get("date"))
+played_upto = max([_rnum(m.get("round")) for m in matches if m.get("score")] + [0])
+added = 0
+for m in matches:
+    h, a = short_of(m["home"]), short_of(m["away"])
+    k = _key(m.get("round"), h, a)
+    if k in have:
+        f = have[k]
+        if f.get("hg") is None and m.get("score"):
+            f["hg"], f["ag"] = m["score"]
+            f.pop("score_unknown", None)
+        elif f.get("hg") is None and _rnum(m.get("round")) <= played_upto:
+            f["score_unknown"] = True
+        continue
+    sc = m.get("score")
+    date = (m.get("date") or round_dates.get((m.get("round"), m.get("group")))
+            or round_dates.get((m.get("round"), None)) or "")
+    f = {"date": date, "home": h, "hg": sc[0] if sc else None, "ag": sc[1] if sc else None, "away": a,
+         "venue": m.get("stadion", ""), "round": m.get("round", ""), "group": m.get("group", ""),
+         "scorers_home": [], "scorers_away": []}
+    if not sc and _rnum(m.get("round")) <= played_upto:
+        f["score_unknown"] = True
+    fixtures.append(f); have[k] = f; added += 1
+print(f"fixtures: +{added} from the match config ({len(fixtures)} total)")
+fixtures.sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "", f["home"]))
 hub["fixtures"] = fixtures
 
 # ---- status: analysis pipeline (Group B only), rebuilt from config + runs/ ----
