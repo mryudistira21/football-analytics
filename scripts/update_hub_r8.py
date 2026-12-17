@@ -14,6 +14,7 @@ Sources
 Run from repo root:  python3 scripts/update_hub_r8.py
 """
 import json, pathlib
+from pathlib import Path
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 HUB = ROOT / "hub" / "data.json"
@@ -162,7 +163,32 @@ for s in hub.get("persiba_schedule", []) or []:
     f = {"date": s.get("date", ""), "home": s["home"], "hg": None, "ag": None, "away": s["away"],
          "venue": venue, "round": rnd, "group": "B", "scorers_home": [], "scorers_away": []}
     fixtures.append(f); have[k] = f; added += 1
-print(f"fixtures: +{added} from the match config / PERSIBA run-in ({len(fixtures)} total)")
+# Full league schedule (data/schedule.json, from scripts/import_schedule.py):
+# adds any match still missing (rounds 1-14) and fills venue, video link and officials.
+_sched = ROOT / "data" / "schedule.json"
+if Path(_sched).exists():
+    sched = json.loads(Path(_sched).read_text(encoding="utf-8"))["matches"]
+    nsched = 0
+    for m in sched:
+        rnd = f"Pekan {m['round']}"
+        k = _key(rnd, m["home"], m["away"])
+        f = have.get(k)
+        if f is None:
+            # same pairing listed the other way round in the older data: keep that one
+            if _key(rnd, m["away"], m["home"]) in have:
+                continue
+            f = {"date": "", "home": m["home"], "hg": None, "ag": None, "away": m["away"], "venue": m["venue"],
+                 "round": rnd, "group": m["group"], "scorers_home": [], "scorers_away": []}
+            if m["round"] <= played_upto:
+                f["score_unknown"] = True
+            fixtures.append(f); have[k] = f; added += 1; nsched += 1
+        if not f.get("venue"): f["venue"] = m["venue"]
+        if not f.get("group"): f["group"] = m["group"]
+        if m.get("video"): f["video"] = m["video"]
+        if m.get("officials"): f["officials"] = m["officials"]
+    print(f"schedule: +{nsched} matches from data/schedule.json")
+fixtures.sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "9999", f.get("group") or "", f["home"]))
+print(f"fixtures: +{added} from the match config / PERSIBA run-in / schedule ({len(fixtures)} total)")
 fixtures.sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "", f["home"]))
 hub["fixtures"] = fixtures
 

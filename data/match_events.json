@@ -1,0 +1,6 @@
+{
+ "note": "Match details entered in the Liga Nusantara Hub (scores, goals, line-ups, subs, cards). Save as data/match_events.json, then run Rebuild Data.",
+ "matches": {
+  "9_PNG_BTL": {"round": "Pekan 9", "home": "PNG", "away": "BTL", "hg": 3, "ag": 1, "goals": [], "xi": {"home": [], "away": []}, "subs": [], "cards": [], "notes": "Result as told by Rizki (18 Dec): Persinga 3-1 Persiba. Scorers to fill in."}
+ }
+}

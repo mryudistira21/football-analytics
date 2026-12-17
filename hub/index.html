@@ -216,9 +216,14 @@ const tell=msg=>ask(msg,{cancel:""});
 const CLUB_FIELDS=[["name","Club name","text"],["color","Home kit colour","color"],["away_color","Away kit colour","color"],
   ["nickname","Nickname","text"],["city","City","text"],["stadium","Stadium","text"],["founded","Founded","text"],
   ["coach","Head coach","text"],["website","Website","url"],["notes","Notes","textarea"]];
+// positions as on the official e-start list
+const POS_ID={GK:"Penjaga Gawang",LB:"Bek Kiri",CB:"Bek Tengah",RB:"Bek Kanan",LM:"Gelandang Sayap Kiri",RM:"Gelandang Sayap Kanan",
+  DM:"Gelandang Bertahan",CM:"Gelandang Tengah",AM:"Gelandang Serang",LWF:"Penyerang Sayap Kiri",CF:"Penyerang Tengah",RWF:"Penyerang Sayap Kanan"};
+const POS_ORDER=["GK","LB","CB","RB","LM","RM","DM","CM","AM","LWF","CF","RWF"];
+const posTitle=v=>POS_ID[v]?` title="${esc(POS_ID[v])}"`:"";
 const PLAYER_FIELDS=[["number","Shirt number","number"],["name","Name (as on the starting list)","text"],["full_name","Full name","text"],
   ["joined","Joined this club on (if he arrived mid-season)","date"],
-  ["position","Position","select:|GK|CB|LB|RB|WB|DM|CM|AM|LW|RW|ST"],["dob","Date of birth","date"],["foot","Strong foot","select:|Right|Left|Both"],
+  ["position","Position","select:|GK|LB|CB|RB|LM|RM|DM|CM|AM|LWF|CF|RWF"],["dob","Date of birth","date"],["foot","Strong foot","select:|Right|Left|Both"],
   ["height_cm","Height (cm)","number"],["weight_kg","Weight (kg)","number"],["nationality","Nationality","text"],["birthplace","Birthplace","text"],
   ["history","Club history — one per line: club | from | to","history"],["source","Source (link or site name)","text"],["notes","Notes","textarea"]];
 let BASE={};          // original clubs from data.json, for "Reset to original"
@@ -258,7 +263,7 @@ function fieldInput(id,label,type,val){
   if(type==="textarea"||type==="history")
     return`<label class="ef-f ef-wide"><span>${esc(label)}</span><textarea id="${id}" rows="${type==="history"?4:2}" placeholder="${type==="history"?"Persiba Bantul | 2024 | now&#10;PSIM Yogyakarta | 2022 | 2024":""}">${esc(type==="history"?histToText(val):v)}</textarea></label>`;
   if(type.startsWith("select:")){const opts=type.slice(7).split("|");if(v&&!opts.includes(v))opts.push(v);
-    return`<label class="ef-f"><span>${esc(label)}</span><select id="${id}">${opts.map(o=>`<option value="${esc(o)}" ${o===v?"selected":""}>${esc(o||"—")}</option>`).join("")}</select></label>`}
+    return`<label class="ef-f"><span>${esc(label)}</span><select id="${id}">${opts.map(o=>`<option value="${esc(o)}" ${o===v?"selected":""}>${esc(o?(id==="pf_position"&&POS_ID[o]?`${o} — ${POS_ID[o]}`:o):"—")}</option>`).join("")}</select></label>`}
   if(type==="color")
     return`<label class="ef-f"><span>${esc(label)}</span><span class="ef-color"><input type="color" id="${id}" value="${esc(/^#[0-9a-f]{6}$/i.test(v)?v:"#888888")}" ${v?"":"data-empty=\"1\""}><span class="note" id="${id}_t">${v?esc(v):"not set"}</span>${id==="cf_color"?"":`<button class="btn small" type="button" data-clearcolor="${id}">clear</button>`}</span></label>`;
   return`<label class="ef-f"><span>${esc(label)}</span><input type="${type==="url"?"url":type}" id="${id}" value="${esc(v)}"${type==="number"?' step="any"':""}></label>`;
@@ -315,7 +320,7 @@ function renderPlayerProfile(short,idx){
   return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
   <div class="card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <span class="num" style="font-size:22px">#${esc(p.number)}</span><h2 style="margin:0;font-size:24px">${esc(p.full_name||p.name)}</h2>
-    ${p.position?`<span class="badge">${esc(p.position)}</span>`:""}
+    ${p.position?`<span class="badge"${posTitle(p.position)}>${esc(p.position)}${POS_ID[p.position]?` · ${esc(POS_ID[p.position])}`:""}</span>`:""}
     <span class="badge"><span class="swatch" style="background:${esc(c.color)}"></span> ${esc(c.name)}</span></div>
     ${p.full_name&&p.full_name!==p.name?`<p class="note" style="margin:4px 0 0">Listed as ${esc(p.name)}</p>`:""}
     <div class="tablewrap" style="margin-top:10px"><table class="tb"><tbody>
@@ -393,7 +398,7 @@ async function saveFile(filename,text){
   try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
     if(dl){await dl.save({filename,data:text});toastHub(filename+" saved");return}}}
   catch(e){if(e&&e.code==="declined")return;console.warn(e)}
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  const a=document.createElement("a");a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type:"application/json"}));
   a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 const editsWhere=()=>Store.db?"online hub":LocalApi.on?"laptop (data/local)":"this browser";
@@ -497,7 +502,7 @@ async function exportClubs(){
   try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
     if(dl){await dl.save({filename:"clubs.json",data:text});toastHub("clubs.json saved");return}}}
   catch(e){if(e&&e.code==="declined")return;console.warn(e)}
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  const a=document.createElement("a");a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type:"application/json"}));
   a.download="clubs.json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 function toastHub(msg){let t=document.getElementById("hubToast");if(!t){t=document.createElement("div");t.id="hubToast";
@@ -547,11 +552,12 @@ const FxEdits={
   }
 };
 const fxByKey=k=>DATA.fixtures.find(x=>fxKey(x)===k);
-const blankMatch=f=>({hg:f.hg??"",ag:f.ag??"",goals:[],xi:{home:[],away:[]},bench:{home:[],away:[]},cap:{home:"",away:""},subs:[],cards:[],
+const FORMATIONS=["4-4-2","4-3-3","4-2-3-1","4-1-4-1","4-4-1-1","4-3-1-2","4-5-1","3-5-2","3-4-3","3-4-2-1","5-3-2","5-4-1"];
+const blankMatch=f=>({hg:f.hg??"",ag:f.ag??"",goals:[],xi:{home:[],away:[]},bench:{home:[],away:[]},cap:{home:"",away:""},form:{home:"",away:""},subs:[],cards:[],
   att:"",weather:"",ko:"",ref:"",kit:{home:{shirt:""},away:{shirt:""}},notes:""});
 // older saved edits lack the newer fields
 function fillMatch(M){const b=blankMatch({});for(const k of Object.keys(b))if(M[k]==null)M[k]=b[k];
-  ["xi","bench","cap"].forEach(k=>{M[k]={...b[k],...M[k]}});M.kit={home:{...b.kit.home,...(M.kit.home||{})},away:{...b.kit.away,...(M.kit.away||{})}};
+  ["xi","bench","cap","form"].forEach(k=>{M[k]={...b[k],...M[k]}});M.kit={home:{...b.kit.home,...(M.kit.home||{})},away:{...b.kit.away,...(M.kit.away||{})}};
   ["home","away"].forEach(s=>{M.xi[s]=(M.xi[s]||[]).map(String);M.bench[s]=(M.bench[s]||[]).map(String);M.cap[s]=String(M.cap[s]??"")});return M}
 const sideTeam=(f,side)=>side==="home"?f.home:f.away;
 const otherSide=s=>s==="home"?"away":"home";
@@ -627,8 +633,11 @@ function renderMatch(key){
   const head=`<div class="card"><div class="fxrow" style="border:0;padding:4px 0">
       <div class="h">${teamCell(f.home)}</div><div class="sc mono" style="font-size:30px">${played?`${f.hg}–${f.ag}`:"vs"}</div><div>${teamCell(f.away)}</div>
       <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.date?" · "+esc(f.date):""}${ed&&ed.ko?" · "+esc(ed.ko):""}${f.venue?" · "+esc(f.venue):""}</span></div></div>
-    ${ed&&(ed.att!==""&&ed.att!=null||ed.weather||ed.ref)?`<div class="minfo">${ed.att!==""&&ed.att!=null?`<span>👥 ${(+ed.att).toLocaleString("id-ID")} spectators</span>`:""}${ed.weather?`<span>${esc(wxLabel(ed.weather))}</span>`:""}${ed.ref?`<span>🧑‍⚖️ Referee: ${esc(ed.ref)}</span>`:""}</div>`:""}
-    <div style="display:flex;justify-content:center;margin-top:8px"><button class="btn small primary" data-editmatch="${esc(key)}">Edit match</button></div></div>`;
+    ${(()=>{const ref=(ed&&ed.ref)||(f.officials&&f.officials.referee)||"",att=ed&&ed.att!==""&&ed.att!=null;
+      return att||(ed&&ed.weather)||ref?`<div class="minfo">${att?`<span>👥 ${(+ed.att).toLocaleString("id-ID")} spectators</span>`:""}${ed&&ed.weather?`<span>${esc(wxLabel(ed.weather))}</span>`:""}${ref?`<span>🧑‍⚖️ Referee: ${esc(ref)}</span>`:""}</div>`:""})()}
+    <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small primary" data-editmatch="${esc(key)}">Edit match</button>
+      <button class="btn small" data-mcard="${esc(key)}">📸 Match card</button>
+      ${/^https:\/\//.test(f.video||"")?`<a class="btn small" href="${esc(f.video)}" target="_blank" rel="noopener">▶ Full match video</a>`:""}</div></div>`;
   if(!ed)return back+head+`<p class="note" style="margin-top:10px">No match details yet. Use <b>Edit match</b> to add the scorers (and how they scored), assists, both starting XIs, substitutions and cards.</p>`;
   const icon={right:"right foot",left:"left foot",header:"header",other:"other"};
   const goals=(ed.goals||[]).slice().sort(byMin).map(g=>{const team=sideTeam(f,g.side);
@@ -663,11 +672,60 @@ function renderMatch(key){
     ${goals?`<h3 class="mh">Goals</h3><div class="card">${goals}</div>`:""}
     ${sc?`<h3 class="mh">Substitutions & cards</h3><div class="card">${sc}</div>`:""}
     <h3 class="mh">Line-ups <span class="muted" style="font-size:12px;text-transform:none">— minutes played (90' basis)</span></h3>
-    <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"home",ed),22,"Kit worn")} ${esc(H?H.name:f.home)}</div>${lineup("home")}</div>
-      <div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"away",ed),22,"Kit worn")} ${esc(A?A.name:f.away)}</div>${lineup("away")}</div></div>
+    <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"home",ed),22,"Kit worn")} ${esc(H?H.name:f.home)}${ed.form&&ed.form.home?` <span class="badge">${esc(ed.form.home)}</span>`:""}</div>${lineup("home")}</div>
+      <div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"away",ed),22,"Kit worn")} ${esc(A?A.name:f.away)}${ed.form&&ed.form.away?` <span class="badge">${esc(ed.form.away)}</span>`:""}</div>${lineup("away")}</div></div>
     <p class="note">⚽ goal (P penalty, OG own goal) · 👟 assist · <span class="cd y"></span> yellow · <span class="cd yr"></span> 2nd yellow · <span class="cd r"></span> red · <span class="arr-on">↑</span><span class="arr-off">↓</span> subbed on/off · <span class="capt" style="margin:0">C</span> captain</p>
+    ${f.officials&&Object.keys(f.officials).length>1?`<p class="note" style="margin-top:8px">Officials — ${[["referee","Referee"],["ar1","Assistant 1"],["ar2","Assistant 2"],["fourth","4th official"],["commissioner","Match commissioner"]].filter(([k])=>f.officials[k]).map(([k,l])=>`${l}: ${esc(f.officials[k])}`).join(" · ")}</p>`:""}
     ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
     <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>, and the score counts in <b>Standings</b>.</p>`;
+}
+/* --- match card: one PNG for social media (1080×1350) --- */
+let MCARD={footer:""};try{MCARD.footer=localStorage.getItem("hub:card_footer")||""}catch(e){}
+function drawMatchCard(cv,key){
+  const f=fxByKey(key),ed=f.ed||{},H=byShort[f.home]||{name:f.home},A=byShort[f.away]||{name:f.away},x=cv.getContext("2d"),W=1080,HH=1350;
+  cv.width=W;cv.height=HH;const played=f.hg!=null&&f.ag!=null;
+  const hk=kitOf(f,"home",ed),ak=kitOf(f,"away",ed),F="Inter, 'Segoe UI', Roboto, Arial, sans-serif";
+  const g=x.createLinearGradient(0,0,0,HH);g.addColorStop(0,"#0c1a13");g.addColorStop(1,"#11261b");x.fillStyle=g;x.fillRect(0,0,W,HH);
+  x.fillStyle=hk;x.fillRect(0,0,W/2,14);x.fillStyle=ak;x.fillRect(W/2,0,W/2,14);
+  x.globalAlpha=.07;x.beginPath();x.arc(W/2,400,230,0,7);x.lineWidth=6;x.strokeStyle="#fff";x.stroke();x.globalAlpha=1;
+  const T=(s,X,Y,size,{w=800,c="#fff",a="center",max=0}={})=>{x.font=`${w} ${size}px ${F}`;x.fillStyle=c;x.textAlign=a;
+    let t=String(s);if(max)while(t.length>3&&x.measureText(t).width>max)t=t.slice(0,-2)+"…";x.fillText(t,X,Y)};
+  const wrap=(s,X,Y,size,max,lh)=>{x.font=`800 ${size}px ${F}`;const ws=String(s).toUpperCase().split(" "),L=[];let cur="";
+    ws.forEach(w=>{const tt=cur?cur+" "+w:w;if(x.measureText(tt).width>max&&cur){L.push(cur);cur=w}else cur=tt});if(cur)L.push(cur);
+    L.slice(0,3).forEach((l,i)=>T(l,X,Y+i*lh,size));return Math.min(L.length,3)};
+  T("LIGA NUSANTARA "+(DATA.season||"2026/27"),W/2,92,34,{c:"#9fd4b3"});
+  T([f.round,f.group?"Group "+f.group:""].filter(Boolean).join(" · ").toUpperCase(),W/2,142,30,{w:700,c:"#e8f1eb"});
+  T([f.date,ed.ko].filter(Boolean).join(" · "),W/2,186,26,{w:500,c:"#a9bcb0"});
+  const shirt=(X,col)=>{x.save();x.translate(X-90,240);x.scale(7.5,7.5);const p=new Path2D("M8 2.5 3 5.2 1.3 10l3.6 1.6L6 10v11.5h12V10l1.1 1.6 3.6-1.6L21 5.2 16 2.5c-.6 1.6-2.2 2.6-4 2.6S8.6 4.1 8 2.5Z");
+    x.fillStyle=col;x.fill(p);x.lineWidth=.35;x.strokeStyle="rgba(255,255,255,.55)";x.stroke(p);x.restore()};
+  shirt(230,hk);shirt(850,ak);
+  const nl=Math.max(wrap(H.name,230,490,36,360,42),wrap(A.name,850,490,36,360,42));
+  T(played?`${f.hg} – ${f.ag}`:"VS",W/2,played?430:410,played?150:90,{w:900});
+  if(!played)T("PREVIEW",W/2,470,26,{w:700,c:"#9fd4b3"});
+  const fm=ed.form||{};if(fm.home)T(fm.home,230,490+nl*42+6,24,{w:600,c:"#a9bcb0"});if(fm.away)T(fm.away,850,490+nl*42+6,24,{w:600,c:"#a9bcb0"});
+  let y=730;x.fillStyle="rgba(255,255,255,.14)";x.fillRect(80,y-70,W-160,2);
+  const gl=side=>(ed.goals||[]).filter(g=>g.side===side).slice().sort(byMin).map(g=>`${playerName(goalScorerTeam(f,g),g.scorer,f.date)||"?"}${g.min!==""&&g.min!=null?" "+g.min+"'":""}${g.kind==="penalty"?" (P)":g.kind==="own goal"?" (OG)":""}`);
+  let hs=gl("home"),as=gl("away");if(!hs.length&&!as.length){hs=f.scorers_home||[];as=f.scorers_away||[]}
+  const rows=Math.min(8,Math.max(hs.length,as.length));
+  if(rows){T("⚽",W/2,y,34,{w:400});hs.slice(0,8).forEach((s,i)=>T(s,W/2-50,y+i*46,30,{w:600,a:"right",max:420}));as.slice(0,8).forEach((s,i)=>T(s,W/2+50,y+i*46,30,{w:600,a:"left",max:420}));y+=rows*46+24}
+  const reds=side=>(ed.cards||[]).filter(c=>c.side===side&&c.card!=="yellow").map(c=>`🟥 ${playerName(sideTeam(f,side),c.player,f.date)} ${c.min}'`);
+  const rh=reds("home"),ra=reds("away");rh.forEach((s,i)=>T(s,W/2-50,y+i*40,26,{w:500,a:"right",c:"#ffb3bd",max:420}));ra.forEach((s,i)=>T(s,W/2+50,y+i*40,26,{w:500,a:"left",c:"#ffb3bd",max:420}));
+  const ref=ed.ref||(f.officials&&f.officials.referee)||"";
+  const info=[f.venue?"🏟 "+f.venue:"",ed.att!==""&&ed.att!=null?"👥 "+(+ed.att).toLocaleString("id-ID"):"",ed.weather?wxLabel(ed.weather):"",ref?"Referee: "+ref:""].filter(Boolean);
+  x.fillStyle="rgba(255,255,255,.14)";x.fillRect(80,1150,W-160,2);
+  T(info.slice(0,2).join("   ·   "),W/2,1205,26,{w:500,c:"#c9d8cf",max:W-140});if(info.length>2)T(info.slice(2).join("   ·   "),W/2,1245,26,{w:500,c:"#c9d8cf",max:W-140});
+  T(MCARD.footer||"Liga Nusantara Hub",W/2,1312,24,{w:700,c:"#7fae92",max:W-140});
+}
+function openMatchCard(key){
+  const d=document.createElement("div");d.className="askbg";
+  d.innerHTML=`<div class="askbox" style="max-width:520px;max-height:94vh;overflow:auto"><canvas id="mcardCv" style="width:100%;height:auto;border-radius:8px;display:block"></canvas>
+    <label class="note" style="display:block;margin:10px 0 4px" for="mcardFoot">Footer text (your account or handle)</label><input id="mcardFoot" style="width:100%;box-sizing:border-box;padding:8px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)" placeholder="e.g. @persiba.analytics">
+    <div class="askrow" style="margin-top:12px"><button class="btn" type="button" id="mcardClose">Close</button><button class="btn primary" type="button" id="mcardDl">Download PNG</button></div></div>`;
+  document.body.appendChild(d);const cv=$("#mcardCv"),ft=$("#mcardFoot");ft.value=MCARD.footer;
+  const draw=()=>drawMatchCard(cv,key);draw();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+  ft.oninput=()=>{MCARD.footer=ft.value;try{localStorage.setItem("hub:card_footer",ft.value)}catch(e){}draw()};
+  const close=()=>d.remove();$("#mcardClose").onclick=close;d.addEventListener("click",e=>{if(e.target===d)close()});
+  $("#mcardDl").onclick=()=>cv.toBlob(b=>{const f=fxByKey(key);saveFile(`${String(f.round||"").replace(/\s+/g,"")}_${f.home}-${f.away}${f.hg!=null?`_${f.hg}-${f.ag}`:""}.png`,b)},"image/png");
 }
 /* --- match editor --- */
 // sub rows: "off" lists who can be on the pitch, "on" lists the bench (or the rest of the squad if no bench is set)
@@ -702,7 +760,8 @@ function renderEditMatch(key){
       <span><span class="badge" style="${set.size>11?"color:var(--warn)":""}">XI ${set.size}/11</span> <span class="badge">Bench ${bn.size}</span></span></div>
       <div class="xigrid">${(c.players||[]).filter(p=>inSquadOn(p,f.date)||set.has(String(p.number))||bn.has(String(p.number))).map(p=>{const n=String(p.number),st=set.has(n)?"on":bn.has(n)?"bench":"";
         return`<button type="button" class="xichip ${st}" data-xi="${side}|${esc(n)}" title="Tap: starting XI → bench → not in squad">${esc(n)} ${esc(p.name)}${p.position==="GK"?" · GK":""}${st==="bench"?" · B":""}</button>`}).join("")}</div>
-      <div class="mrow" style="border:0;margin-top:6px"><span class="muted">Captain</span><select data-mp="cap.${side}">
+      <div class="mrow" style="border:0;margin-top:6px"><span class="muted">Formation</span><input list="formList" data-mp="form.${side}" value="${esc(M.form[side]||"")}" placeholder="e.g. 4-3-3" style="width:92px">
+        <span class="muted" style="margin-left:8px">Captain</span><select data-mp="cap.${side}">
         <option value="">—</option>${[...set].map(n=>`<option value="${esc(n)}" ${n===M.cap[side]?"selected":""}>#${esc(n)} ${esc(playerName(sideTeam(f,side),n,f.date))}</option>`).join("")}</select>
         <span class="muted" style="margin-left:8px">Kit</span>${opts.map(([l,col])=>`<button type="button" class="kitsw ${String(col).toLowerCase()===String(kit).toLowerCase()?"on":""}" style="background:${esc(col)}" title="${l}" data-kit="${side}|${esc(col)}"></button>`).join("")}
         <input type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(kit)?kit:"#888888")}" data-kitc="${side}" title="Other colour" style="width:34px;height:28px;padding:0;border:0;background:none">
@@ -731,6 +790,7 @@ function renderEditMatch(key){
       <label class="btn small" title="Load goals, assists and starting XIs from a Tagger CSV or a 'Send to Hub' file">Fill from Tagger…<input type="file" accept=".csv,.json,text/csv,application/json" data-mfill="${esc(key)}" hidden></label>
       <span class="note">Leave both empty if not played yet.</span></div>
     ${mismatch?`<p class="note" style="color:var(--warn)">The score doesn't match the goals listed (${gh}–${ga}) — fine if some scorers are unknown.</p>`:""}</div>
+  <datalist id="formList">${FORMATIONS.map(x=>`<option value="${x}">`).join("")}</datalist>
   <h3 class="mh">Match info</h3><div class="card"><div class="mrow" style="border:0">
     <label>Kick-off <input type="time" data-mp="ko" value="${esc(M.ko||"")}"></label>
     <label>Spectators <input type="number" min="0" step="1" data-mp="att" value="${esc(M.att??"")}" placeholder="e.g. 3500" style="width:110px"></label>
@@ -790,6 +850,7 @@ function cleanMatch(M){
     xi:{home:[...(M.xi.home||[])],away:[...(M.xi.away||[])]},
     bench:{home:[...(M.bench?.home||[])].filter(n=>!(M.xi.home||[]).includes(n)),away:[...(M.bench?.away||[])].filter(n=>!(M.xi.away||[]).includes(n))},
     cap:{home:(M.xi.home||[]).includes(String(M.cap?.home))?String(M.cap.home):"",away:(M.xi.away||[]).includes(String(M.cap?.away))?String(M.cap.away):""},
+    form:{home:(M.form?.home||"").trim(),away:(M.form?.away||"").trim()},
     att:num(M.att),weather:M.weather||"",ko:M.ko||"",ref:(M.ref||"").trim(),
     kit:{home:{shirt:M.kit?.home?.shirt||""},away:{shirt:M.kit?.away?.shirt||""}},
     subs:M.subs.filter(s=>s.off!==""||s.on!=="").map(s=>({side:s.side,min:num(s.min),off:s.off??"",on:s.on??""})),
@@ -805,7 +866,7 @@ async function exportMatches(){
   try{if(window.claude&&claude.use){const dl=await claude.use("downloads");
     if(dl){await dl.save({filename:"match_events.json",data:text});toastHub("match_events.json saved");return}}}
   catch(e){if(e&&e.code==="declined")return;console.warn(e)}
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  const a=document.createElement("a");a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type:"application/json"}));
   a.download="match_events.json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 
@@ -856,7 +917,9 @@ function render(){
 function wire(){
   document.querySelectorAll("[data-club]").forEach(el=>el.onclick=()=>{view={tab:view.tab||"clubs",club:el.dataset.club};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-back]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.back};render()});
-  const ps=$("#playerSearch");if(ps){ps.oninput=()=>renderPlayerRows(ps.value);renderPlayerRows(ps.value);ps.focus()}
+  const ps=$("#playerSearch");if(ps){ps.oninput=()=>renderPlayerRows(ps.value);renderPlayerRows(ps.value);
+    [["#pfClub","club"],["#pfPos","pos"],["#pfFoot","foot"],["#pfAge","age"]].forEach(([s,k])=>{const e=$(s);if(e)e.onchange=()=>{PF[k]=e.value;renderPlayerRows(ps.value)}});
+    const r=$("#pfReset");if(r)r.onclick=()=>{PF={club:"",pos:"",foot:"",age:""};ps.value="";rerender()}}
   const imp=$("#csvIn");if(imp)imp.onchange=onImport;
   document.querySelectorAll("[data-an]").forEach(el=>el.onclick=()=>{view={tab:"analysis",analysis:el.dataset.an};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!await ask("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
@@ -875,6 +938,7 @@ function wire(){
   document.querySelectorAll("[data-tabgo]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.tabgo};document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===view.tab));render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-keepclub]").forEach(el=>el.onclick=async()=>{const s=el.dataset.keepclub;
     if(await saveClubEdit(s,JSON.parse(JSON.stringify(byShort[s]))))render()});
+  document.querySelectorAll("[data-mcard]").forEach(el=>el.onclick=()=>openMatchCard(el.dataset.mcard));
   document.querySelectorAll("[data-dledits]").forEach(el=>el.onclick=downloadAllEdits);
   const ef=$("#edFile");if(ef)ef.onchange=async()=>{const file=ef.files[0];ef.value="";if(!file)return;
     try{IMPORT=planImport(JSON.parse(await file.text()));rerender();const pn=document.querySelector("[data-impgo]");if(pn)pn.scrollIntoView({block:"center",behavior:"smooth"})}
@@ -1000,6 +1064,8 @@ function wire(){
   const fr=$("#fxRound");if(fr)fr.onchange=()=>{fxRound=fr.value;render()};
   const fg=$("#fxGroup");if(fg)fg.onchange=()=>{fxGroup=fg.value;render()};
   document.querySelectorAll("[data-scsrc]").forEach(el=>el.onclick=()=>{scSrc=el.dataset.scsrc;render()});
+  document.querySelectorAll("[data-scb]").forEach(el=>el.onclick=()=>{scBoard=el.dataset.scb;rerender()});
+  const scc=$("#scClub");if(scc)scc.onchange=()=>{scClub=scc.value;rerender()};
   document.querySelectorAll("[data-stsrc]").forEach(el=>el.onclick=()=>{stSrc=el.dataset.stsrc;render()});
   document.querySelectorAll("[data-mfill]").forEach(el=>el.onchange=async()=>{const file=el.files[0];if(!file||!MDRAFT)return;
     const key=el.dataset.mfill,f=fxByKey(key);
@@ -1246,17 +1312,32 @@ const HAS_POS=()=>allPlayers().some(p=>p.position);
 function playerCols(){const ps=allPlayers();return{pos:ps.some(p=>p.position),age:ps.some(p=>ageOf(p.dob)!=null),foot:ps.some(p=>p.foot),ht:ps.some(p=>p.height_cm)}}
 function renderPlayers(){
   const k=playerCols();
-  return `<div class="toolbar"><input type="search" id="playerSearch" placeholder="Search ${allPlayers().length} players by name, number, club or position…"></div>
+  const ps=allPlayers(),fs="padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px";
+  const clubs=DATA.clubs.slice().sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
+  return `<div class="toolbar" style="flex-wrap:wrap;gap:6px"><input type="search" id="playerSearch" placeholder="Search ${ps.length} players by name, number, club or position…" style="flex:1 1 240px">
+    <select id="pfClub" style="${fs}"><option value="">All clubs</option>${["A","B","C"].map(g=>`<optgroup label="Group ${g}">${clubs.filter(c=>c.group===g).map(c=>`<option value="${esc(c.short)}" ${PF.club===c.short?"selected":""}>${esc(c.name)}</option>`).join("")}</optgroup>`).join("")}</select>
+    <select id="pfPos" style="${fs}"><option value="">All positions</option>${[["@GK","Goalkeepers"],["@DEF","Defenders"],["@MID","Midfielders"],["@FWD","Forwards"]].map(([v,l])=>`<option value="${v}" ${PF.pos===v?"selected":""}>${l}</option>`).join("")}${POS_ORDER.map(x=>`<option value="${x}" ${PF.pos===x?"selected":""}>${x} — ${POS_ID[x]}</option>`).join("")}<option value="-" ${PF.pos==="-"?"selected":""}>No position set</option></select>
+    <select id="pfFoot" style="${fs}"><option value="">Any foot</option>${["Right","Left","Both"].map(x=>`<option ${PF.foot===x?"selected":""}>${x}</option>`).join("")}</select>
+    <select id="pfAge" style="${fs}"><option value="">Any age</option>${[["u21","U-21"],["u23","U-23"],["23-29","23–29"],["30+","30+"]].map(([v,l])=>`<option value="${v}" ${PF.age===v?"selected":""}>${l}</option>`).join("")}</select>
+    <button class="btn small" type="button" id="pfReset">Clear</button><span class="note" id="pfCount"></span></div>
     <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${k.pos?"<th>Pos</th>":""}${k.age?'<th class="n">Age</th>':""}${k.foot?"<th>Foot</th>":""}${k.ht?'<th class="n">Height</th>':""}<th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>
     <p class="note" style="margin-top:8px">Tap a player for their profile (DOB, foot, height, weight, club history) and to edit it. Club pages carry the team's <b>Track B form</b>; per-player tracking stats appear in <b>Analysis → Physical</b> once shirt numbers are resolved.</p>`;
 }
+let PF={club:"",pos:"",foot:"",age:""};
+const POS_GROUP={"@GK":["GK"],"@DEF":["LB","CB","RB"],"@MID":["LM","RM","DM","CM","AM"],"@FWD":["LWF","CF","RWF"]};
 function renderPlayerRows(q){
   q=(q||"").trim().toLowerCase();const k=playerCols();
   let rows=allPlayers();
+  if(PF.club)rows=rows.filter(p=>p.club===PF.club);
+  if(PF.pos)rows=rows.filter(p=>PF.pos==="-"?!p.position:POS_GROUP[PF.pos]?POS_GROUP[PF.pos].includes(p.position):p.position===PF.pos);
+  if(PF.foot)rows=rows.filter(p=>p.foot===PF.foot);
+  if(PF.age)rows=rows.filter(p=>{const a=ageOf(p.dob);if(a==null)return false;
+    return PF.age==="u21"?a<21:PF.age==="u23"?a<23:PF.age==="23-29"?a>=23&&a<=29:a>=30});
   if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||(p.full_name||"").toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q)||(p.position||"").toLowerCase().includes(q));
-  rows=rows.slice(0,400);
+  const total=rows.length;rows=rows.slice(0,400);
+  const cnt=$("#pfCount");if(cnt)cnt.textContent=`${total} player${total===1?"":"s"}${total>400?" (first 400 shown)":""}`;
   const ncol=3+k.pos+k.age+k.foot+k.ht;
-  $("#playerRows").innerHTML=rows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
+  $("#playerRows").innerHTML=rows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td${posTitle(p.position)}>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
     <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td></tr>`}).join("")
     ||`<tr><td colspan="${ncol}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
   document.querySelectorAll("#playerRows [data-pview]").forEach(el=>el.onclick=()=>{const [s,i]=el.dataset.pview.split("|");view={tab:"players",player:{short:s,idx:+i}};render();window.scrollTo(0,0)});
@@ -1326,7 +1407,7 @@ function renderReplay(){
 }
 
 /* ---------- scorers (a sub-view of Analysis) ---------- */
-let scSrc="official";
+let scSrc="official",scBoard="goals",scClub="";
 function seasonStats(){
   const S={},P=(t,n)=>{const k=t+"|"+n;return S[k]||(S[k]={team:t,no:String(n),apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]})};
   let n=0;
@@ -1352,17 +1433,28 @@ function renderScorers(){
     ${DATA.scorers.map((s,i)=>`<tr class="clickable" data-club="${esc(s.club)}"><td class="n">${i+1}</td><td>${esc(s.name)}</td>
       <td><span class="swatch" style="background:${esc(byShort[s.club].color)}"></span> ${esc(s.clubName)}</td><td class="n"><b>${s.goals}</b></td></tr>`).join("")}
   </tbody></table></div><p class="note" style="margin-top:10px">Top scorers snapshot from ileague.id.</p>`;
-  const rows=Object.values(stats).filter(p=>p.g||p.a||p.yc||p.rc||p.min);
-  if(!rows.length)return tog+`<div class="empty">No match details yet. Open a fixture → <b>Edit match</b> to add scorers, assists and line-ups — or fill it from the Tagger.</div>`;
-  rows.sort((a,b)=>b.g-a.g||b.a-a.a||b.min-a.min);
-  const per90=p=>p.min>=90?((p.g+p.a)*90/p.min).toFixed(2):"–";
-  return tog+`<div class="card" style="padding:4px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th><th class="n">G</th><th class="n">A</th><th class="n">Pen</th><th class="n">Hdr</th><th class="n">Apps</th><th class="n">Min</th><th class="n">G+A/90</th><th class="n">🟨/🟥</th></tr></thead><tbody>
-    ${rows.map((p,i)=>{const ix=pIdx(p.team,p.no),c=byShort[p.team];return`<tr class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><td class="n">${i+1}</td>
+  let all=Object.values(stats);if(scClub)all=all.filter(p=>p.team===scClub);
+  const p90=(v,m)=>m>=90?(v*90/m).toFixed(2):"–";
+  // each board: what it ranks, its columns, and which rows qualify
+  const B={
+    goals:{l:"Goals",has:p=>p.g,sort:(a,b)=>b.g-a.g||b.pen-a.pen||a.min-b.min,cols:[["G",p=>`<b>${p.g}</b>`],["Pen",p=>p.pen||""],["Hdr",p=>p.hdr||""],["Left",p=>p.lf||""],["Right",p=>p.rf||""],["Min",p=>p.min||""],["G/90",p=>p90(p.g,p.min)]]},
+    assists:{l:"Assists",has:p=>p.a,sort:(a,b)=>b.a-a.a||a.min-b.min,cols:[["A",p=>`<b>${p.a}</b>`],["Apps",p=>p.apps||""],["Min",p=>p.min||""],["A/90",p=>p90(p.a,p.min)]]},
+    ga:{l:"Goals + assists",has:p=>p.g+p.a,sort:(a,b)=>(b.g+b.a)-(a.g+a.a)||b.g-a.g,cols:[["G+A",p=>`<b>${p.g+p.a}</b>`],["G",p=>p.g],["A",p=>p.a],["Min",p=>p.min||""],["G+A/90",p=>p90(p.g+p.a,p.min)]]},
+    apps:{l:"Appearances & minutes",has:p=>p.apps,sort:(a,b)=>b.min-a.min||b.apps-a.apps,cols:[["Min",p=>`<b>${p.min}</b>`],["Apps",p=>p.apps],["Starts",p=>p.starts],["Sub",p=>p.apps-p.starts||""],["Min/app",p=>p.apps?Math.round(p.min/p.apps):""]]},
+    cards:{l:"Cards",has:p=>p.yc+p.rc,sort:(a,b)=>(b.rc*3+b.yc)-(a.rc*3+a.yc),cols:[[`<span class="cd y"></span>`,p=>p.yc||""],[`<span class="cd r"></span>`,p=>p.rc||""],["Min",p=>p.min||""]]}};
+  const bd=B[scBoard]||B.goals,rows=all.filter(bd.has).sort(bd.sort);
+  const clubs=DATA.clubs.slice().sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
+  const bar=`<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center">${Object.entries(B).map(([k,v])=>`<button class="btn small ${scBoard===k?"on":""}" data-scb="${k}">${v.l}</button>`).join("")}
+    <select id="scClub" class="btn small"><option value="">All clubs</option>${clubs.map(c=>`<option value="${esc(c.short)}" ${scClub===c.short?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>`;
+  if(!rows.length)return tog+bar+`<div class="empty">${matches?`Nothing for ${esc(bd.l.toLowerCase())} yet${scClub?" for this club":""}.`:`No match details yet. Open a fixture → <b>Edit match</b> to add scorers, assists and line-ups — or fill it from the Tagger.`}</div>`;
+  let rank=0,prev=null;
+  return tog+bar+`<div class="card" style="padding:4px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th>${bd.cols.map(([h])=>`<th class="n">${h}</th>`).join("")}</tr></thead><tbody>
+    ${rows.map((p,i)=>{const key=bd.cols[0][1](p);if(key!==prev){rank=i+1;prev=key}const ix=pIdx(p.team,p.no),c=byShort[p.team];
+      return`<tr class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><td class="n">${rank}</td>
       <td><span class="muted mono">#${esc(p.no)}</span> ${esc(playerName(p.team,p.no))}</td><td><span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:p.team)}</td>
-      <td class="n"><b>${p.g}</b></td><td class="n">${p.a}</td><td class="n">${p.pen||""}</td><td class="n">${p.hdr||""}</td>
-      <td class="n">${p.apps?`${p.apps}${p.starts!==p.apps?` <span class="muted">(${p.starts})</span>`:""}`:""}</td><td class="n">${p.min||""}</td><td class="n">${per90(p)}</td>
-      <td class="n">${p.yc||p.rc?`${p.yc}/${p.rc}`:""}</td></tr>`}).join("")}</tbody></table></div>
-  <p class="note" style="margin-top:8px">Built from the match details you entered (or filled from the Tagger), so it only counts those ${matches} match${matches===1?"":"es"}. Apps (starts) and minutes need line-ups; G+A/90 shows from 90 minutes. Own goals aren't counted as goals.</p>`;
+      ${bd.cols.map(([,fn])=>`<td class="n">${fn(p)}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>
+  <p class="note" style="margin-top:8px">From the match details entered for ${matches} match${matches===1?"":"es"}, so it only counts those. Apps and minutes need line-ups; per-90 figures show from 90 minutes. Own goals aren't counted as goals.</p>`;
+
 }
 
 /* ---------- analysis (import Tagger CSV) ---------- */
@@ -1411,7 +1503,7 @@ function renderScouting(){
   const picker=teams.length?`<div class="card" style="margin-bottom:14px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
     <span class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Scout a matchup</span>
     <select id="scoutH" class="btn small">${opts(scoutH)}</select><span class="muted">vs</span><select id="scoutA" class="btn small">${opts(scoutA)}</select>
-    </div><span class="note">Any two tracked teams. Pekan 8 (Persika vs Persiba) carries the full written preview; others show the data comparison.</span></div>`:"";
+    </div><span class="note">Any two tracked teams. Pekan 10 (Persiba vs Persibo) carries the full written preview; others show the data comparison.</span></div>`:"";
   const isFeat=feat&&feat.home&&scoutH===feat.home.short&&scoutA===feat.away.short;
   const body=isFeat?renderCuratedScouting(feat,hp):(teams.length?renderMatchupCompare(scoutH,scoutA,hp):(feat?renderCuratedScouting(feat,hp):`<div class="empty">No scouting data yet.</div>`));
   return picker+body;
