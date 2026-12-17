@@ -11,6 +11,19 @@ Light on CPU, memory and disk by default:
   * Checks free disk space before downloading.
   * --crop auto removes black bars (only needed for screen recordings).
 
+YOUTUBE CLIENT FALLBACK
+  YouTube serves different formats to different "player clients" (web, mweb,
+  tv, ...), and it A/B-tests them: the "SABR-only" experiment strips the
+  downloadable https formats from a client for a whole session, which yt-dlp
+  reports as "formats have been skipped as they are missing a URL". Pinning a
+  single client therefore fails as soon as that client is in the experiment.
+  This script probes clients in order and uses the first one that actually
+  offers a format between --min-height and --height:
+      YT_PLAYER_CLIENTS (if set) -> default -> mweb -> web_safari (HLS)
+      -> tv,tv_simply -> android_vr -> all
+  Set YT_NO_CLIENT_FALLBACK=1 to try only YT_PLAYER_CLIENTS.
+  `--list` prints which heights each client offers, for diagnosing.
+
 WHERE VIDEOS GO
   Outside the repo, so the editor never indexes them. Order of preference:
   --out, then the FOOTBALL_VIDEO_DIR environment variable, then a sibling
@@ -33,6 +46,7 @@ For personal analysis only: the footage belongs to the league or broadcaster.
 from __future__ import annotations
 import argparse
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -40,6 +54,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = Path(os.environ.get("FOOTBALL_VIDEO_DIR") or REPO.parent / "football-video")
+
+# Tried in order after YT_PLAYER_CLIENTS. "default" = yt-dlp's own current pick;
+# web_safari serves HLS (m3u8) formats, which the SABR experiment leaves alone;
+# "all" is the slow last resort.
+DEFAULT_CLIENT_PLANS: list[list[str]] = [
+    ["default"], ["mweb"], ["web_safari"], ["tv", "tv_simply"], ["android_vr"], ["all"],
+]
 
 
 def to_seconds(t: str) -> float:
@@ -57,6 +78,23 @@ def js_runtimes() -> dict:
     return {}
 
 
+def client_plans() -> list[list[str]]:
+    """YT_PLAYER_CLIENTS first (if set), then the fallbacks, without duplicates."""
+    plans: list[list[str]] = []
+    env = os.environ.get("YT_PLAYER_CLIENTS", "")
+    if env.strip():
+        plans.append([c.strip() for c in env.split(",") if c.strip()])
+    if os.environ.get("YT_NO_CLIENT_FALLBACK") != "1" or not plans:
+        plans += DEFAULT_CLIENT_PLANS
+    seen: set[tuple[str, ...]] = set()
+    out: list[list[str]] = []
+    for p in plans:
+        if p and tuple(p) not in seen:
+            seen.add(tuple(p))
+            out.append(p)
+    return out
+
+
 def format_selector(min_height: int, height: int, fps: int) -> str:
     # Enforce the quality floor and maximum resolution. Do not silently fall back
     # to 360p when the source has no format at or above min_height.
@@ -70,6 +108,22 @@ def format_selector(min_height: int, height: int, fps: int) -> str:
 # Pick, among streams allowed by the selector: highest resolution, then H.264
 # (so a same-res H.264 beats VP9), then lower fps (smaller files), then AAC/mp4.
 FORMAT_SORT = ["res", "vcodec:h264", "+fps", "acodec:aac", "ext:mp4:m4a"]
+
+
+def video_heights(info: dict) -> list[int]:
+    """Heights of the video formats a client actually offers (SABR-stripped ones are already gone)."""
+    return sorted({
+        int(f["height"])
+        for f in (info.get("formats") or [])
+        if f.get("vcodec") not in (None, "none") and f.get("height")
+    })
+
+
+def short_error(e: BaseException) -> str:
+    msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+    msg = re.sub(r"^ERROR:\s*", "", msg)
+    msg = re.sub(r"^\[youtube\]\s*[\w-]+:\s*", "", msg)
+    return msg[:160]
 
 
 def estimate_bytes(info: dict) -> float | None:
@@ -110,6 +164,23 @@ def resolve_output(info: dict, out_dir: Path, stem: str) -> Path | None:
     return None
 
 
+def list_clients(yt_dlp, base_opts: dict, url: str, plans: list[list[str]]) -> int:
+    """Diagnostic: which heights does each player client offer for this video?"""
+    print(f"Video heights offered per YouTube client for {url}:")
+    for plan in plans:
+        label = ",".join(plan)
+        opts = {**base_opts, "extractor_args": {"youtube": {"player_client": plan}},
+                "quiet": True, "no_warnings": True}
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                raw = ydl.extract_info(url, download=False, process=False)
+            hs = video_heights(raw)
+            print(f"  {label:<16} {', '.join(f'{h}p' for h in hs) or 'no video formats'}")
+        except Exception as e:  # noqa: BLE001 - diagnostic: report and keep going
+            print(f"  {label:<16} failed: {short_error(e)}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Download a match video for tagging.")
     ap.add_argument("url")
@@ -126,13 +197,14 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"output folder (default: {DEFAULT_OUT})")
     ap.add_argument("--cookies", type=Path, help="Netscape cookies.txt for YouTube "
                     "(gets past the 'confirm you're not a bot' check on datacenter IPs)")
-    ap.add_argument("--list", action="store_true", help="list available qualities and exit")
+    ap.add_argument("--list", action="store_true", help="show which heights each YouTube client offers, then exit")
     a = ap.parse_args()
     if a.min_height < 1 or a.min_height > a.height:
         ap.error("--min-height must be positive and <= --height")
 
     try:
         import yt_dlp
+        from yt_dlp.utils import DownloadError
     except ImportError:
         print('yt-dlp is not installed. Run:  pip install -U "yt-dlp[default]"')
         return 1
@@ -144,13 +216,7 @@ def main() -> int:
     if not runtimes:
         print("Note: no JavaScript runtime found, so some YouTube formats may be missing.\n"
               "      Fix once with:  winget install DenoLand.Deno   (then open a new window)\n")
-    base_opts = {"js_runtimes": runtimes} if runtimes else {}
-    # Cookie-free first: try YouTube player clients that usually pass the datacenter
-    # bot check without sign-in (mobile / tv apps). yt-dlp tries them in order and uses
-    # the first that returns formats, so no cookies are needed in the common case.
-    # Override with YT_PLAYER_CLIENTS="ios,tv" etc. if YouTube shifts again.
-    clients = [c.strip() for c in os.environ.get("YT_PLAYER_CLIENTS", "ios,android,mweb,tv,web").split(",") if c.strip()]
-    base_opts["extractor_args"] = {"youtube": {"player_client": clients}}
+    base_opts: dict = {"js_runtimes": runtimes} if runtimes else {}
     if a.cookies:
         ck = a.cookies
         if ck.is_dir():   # a Kaggle dataset folder was passed: find the cookie file inside it
@@ -172,10 +238,9 @@ def main() -> int:
             base_opts["cookiefile"] = str(ck)   # fall back to the original
         print(f"Using cookies from {ck}")
 
+    plans = client_plans()
     if a.list:
-        with yt_dlp.YoutubeDL({**base_opts, "listformats": True}) as ydl:
-            ydl.download([a.url])
-        return 0
+        return list_clients(yt_dlp, base_opts, a.url, plans)
 
     out_dir: Path = a.out
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -198,28 +263,54 @@ def main() -> int:
         if a.exact:
             opts["external_downloader_args"] = {"ffmpeg_o": ["-threads", str(a.threads), "-preset", "veryfast"]}
 
-    with yt_dlp.YoutubeDL(opts) as ydl:
-        info = ydl.extract_info(a.url, download=False)
+    # Probe clients until one offers a format in [min_height, height] that the
+    # selector accepts. extract_info(process=False) lists formats WITHOUT running
+    # format selection, so a client with nothing in range doesn't abort the run.
+    tried: list[tuple[str, list[int] | None, str]] = []
+    chosen = None
+    for plan in plans:
+        label = ",".join(plan)
+        ydl = yt_dlp.YoutubeDL({**opts, "extractor_args": {"youtube": {"player_client": plan}}})
+        try:
+            raw = ydl.extract_info(a.url, download=False, process=False)
+        except DownloadError as e:
+            tried.append((label, None, short_error(e)))
+            ydl.close()
+            print(f"-> client {label}: {short_error(e)}; trying the next client ...")
+            continue
+        hs = video_heights(raw)
+        if not any(a.min_height <= h <= a.height for h in hs):
+            tried.append((label, hs, "nothing in range"))
+            ydl.close()
+            print(f"-> client {label}: heights {', '.join(map(str, hs)) or 'none'} "
+                  f"(none in {a.min_height}-{a.height}p); trying the next client ...")
+            continue
+        try:
+            info = ydl.process_ie_result(raw, download=False)
+        except DownloadError as e:
+            tried.append((label, hs, short_error(e)))
+            ydl.close()
+            print(f"-> client {label}: {short_error(e)}; trying the next client ...")
+            continue
+        chosen = (ydl, info, label)
+        break
 
-        # Fail clearly rather than silently accepting a low-resolution fallback.
-        available_heights = sorted({
-            int(fmt["height"])
-            for fmt in (info.get("formats") or [])
-            if fmt.get("vcodec") not in (None, "none")
-            and fmt.get("height") is not None
-        })
-        qualifying_heights = [
-            h for h in available_heights if a.min_height <= h <= a.height
-        ]
-        if not qualifying_heights:
-            available = ", ".join(map(str, available_heights)) or "none reported"
-            print(
-                f"No video format between {a.min_height}p and {a.height}p is "
-                f"available for this YouTube video. Available heights: {available}."
-            )
-            print("The downloader will not save a video below the configured minimum.")
-            return 2
+    if chosen is None:
+        print(f"\nNo YouTube client offered a {a.min_height}p-{a.height}p format for this video. Tried:")
+        for label, hs, why in tried:
+            heights = ", ".join(map(str, hs)) if hs else "-"
+            print(f"  {label:<16} heights: {heights:<28} {why}")
+        print("\nWhat to try:\n"
+              "  * update yt-dlp (YouTube changes weekly):  pip install -U --pre \"yt-dlp[default]\"\n"
+              "  * check the PO-token provider is running (Kaggle notebook setup cell)\n"
+              "  * pass --cookies cookies.txt from a logged-in browser\n"
+              "  * if every client tops out below the floor, the upload itself is low-res: "
+              "lower --min-height")
+        return 2
 
+    ydl, info, label = chosen
+    try:
+        print(f"Using YouTube client: {label}")
         # Disk check before a single byte is written.
         est = estimate_bytes(info)
         duration = info.get("duration") or 0
@@ -235,6 +326,8 @@ def main() -> int:
                 return 1
 
         info = ydl.process_ie_result(info, download=True)
+    finally:
+        ydl.close()
 
     path = resolve_output(info, out_dir, stem)
     if not path or not path.exists():
@@ -242,7 +335,8 @@ def main() -> int:
         return 1
     fps = info.get("fps")
     print(f"\nSaved: {path}")
-    print(f"{info.get('width')}x{info.get('height')} @ {fps} fps, codec {info.get('vcodec')}, {gb(path.stat().st_size)}")
+    print(f"{info.get('width')}x{info.get('height')} @ {fps} fps, codec {info.get('vcodec')}, "
+          f"{gb(path.stat().st_size)} (client {label})")
     over_fps = a.fps and fps and fps > a.fps + 1
     if over_fps:
         print(f"Note: YouTube had no {a.fps} fps stream at this height, so this is {fps} fps. "

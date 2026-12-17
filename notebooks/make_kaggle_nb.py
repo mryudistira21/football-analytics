@@ -159,9 +159,13 @@ if not POT_READY:
     )
 
 # Official yt-dlp guidance recommends mweb with a PO-token provider for GVS requests.
+# mweb is tried FIRST; if YouTube puts it in the SABR-only experiment (formats
+# "missing a URL") or it has nothing >=480p, the downloader falls back on its own:
+# default -> web_safari (HLS) -> tv -> android_vr -> all.
 os.environ["YT_PLAYER_CLIENTS"] = "mweb"
 print("BgUtils PO-token provider ready at http://127.0.0.1:4416")
-print("YouTube player client:", os.environ["YT_PLAYER_CLIENTS"])
+print("YouTube player client:", os.environ["YT_PLAYER_CLIENTS"],
+      "first, then automatic fallback (default, web_safari, tv, android_vr, all)")
 
 # Config = repo config + your overrides (kept in the output for reference)
 cfg = json.loads((REPO / "matches" / "persiba_2026-27.json").read_text())
