@@ -35,6 +35,8 @@ STEPS = [
     ("build_player_ids.py",     "player identities (OCR numbers -> names)", have_reports),
     ("build_fmcards.py",        "physical cards", have_reports),
     ("build_scouting.py",       "per-team scouting", have_reports),
+    ("sync_tracks.py",          "Track A <-> B sync + players to watch", True),
+    ("build_club_recommendations.py", "club recommendations & clips", have_reports),
     ("build_replay_data.py",    "2D replay data", have_tracking),
     ("update_hub_r8.py",        "hub data.json (standings/fixtures/status)", True),
 ]

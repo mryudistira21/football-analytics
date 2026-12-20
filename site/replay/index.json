@@ -8,7 +8,8 @@
     1,
     1
    ],
-   "round": "Pekan 2"
+   "round": "Pekan 2",
+   "group": "B"
   },
   {
    "id": "persiba_gresik_20261113",
@@ -18,7 +19,8 @@
     0,
     0
    ],
-   "round": "Pekan 1"
+   "round": "Pekan 1",
+   "group": "B"
   },
   {
    "id": "persiba_persinga_20261126",
@@ -28,56 +30,73 @@
     0,
     1
    ],
-   "round": "Pekan 4"
+   "round": "Pekan 4",
+   "group": "B"
   },
   {
    "id": "persiba_psf_r7",
    "home": "Persiba Bantul",
    "away": "Putra Sang Fajar FC",
    "score": null,
-   "round": "Pekan 7"
+   "round": "Pekan 7",
+   "group": "B"
   },
   {
    "id": "persibangga_persiba_r5",
-   "home": "persibangga_persiba_r5",
-   "away": "",
-   "score": null,
-   "round": ""
+   "home": "Persibangga Purbalingga",
+   "away": "Persiba Bantul",
+   "score": [
+    1,
+    3
+   ],
+   "round": "Pekan 5",
+   "group": "B"
   },
   {
    "id": "persibangga_persika_r6",
    "home": "Persibangga Purbalingga",
    "away": "Persika Karanganyar",
-   "score": null,
-   "round": "Pekan 6"
+   "score": [
+    3,
+    2
+   ],
+   "round": "Pekan 6",
+   "group": "B"
   },
   {
    "id": "persibo_persiba_r6",
    "home": "Persibo Bojonegoro",
    "away": "Persiba Bantul",
    "score": null,
-   "round": "Pekan 6"
+   "round": "Pekan 6",
+   "group": "B"
   },
   {
    "id": "persibo_persika_r7",
-   "home": "persibo_persika_r7",
-   "away": "",
-   "score": null,
-   "round": ""
+   "home": "Persibo Bojonegoro",
+   "away": "Persika Karanganyar",
+   "score": [
+    0,
+    1
+   ],
+   "round": "Pekan 7",
+   "group": "B"
   },
   {
    "id": "persika_persipa_r4",
    "home": "Persika Karanganyar",
    "away": "Persipa",
    "score": null,
-   "round": "Pekan 4"
+   "round": "Pekan 4",
+   "group": "B"
   },
   {
    "id": "persika_psf_r5",
    "home": "Persika Karanganyar",
    "away": "Putra Sang Fajar FC",
    "score": null,
-   "round": "Pekan 5"
+   "round": "Pekan 5",
+   "group": "B"
   },
   {
    "id": "persipa_persiba_20261117",
@@ -87,7 +106,276 @@
     2,
     2
    ],
-   "round": "Pekan 2"
+   "round": "Pekan 2",
+   "group": "B"
+  },
+  {
+   "id": "batavia_persekat_r7",
+   "home": "Batavia FC",
+   "away": "Persekat",
+   "score": null,
+   "round": "Pekan 7",
+   "group": "A"
+  },
+  {
+   "id": "batavia_persikotas_r1",
+   "home": "Batavia FC",
+   "away": "Persikotas Nusantara",
+   "score": null,
+   "round": "Pekan 1",
+   "group": "A"
+  },
+  {
+   "id": "batavia_persitara_r8",
+   "home": "Batavia FC",
+   "away": "Persitara Jakarta Utara",
+   "score": [
+    2,
+    0
+   ],
+   "round": "Pekan 8",
+   "group": "A"
+  },
+  {
+   "id": "donggala_pasuruan_r1",
+   "home": "Donggala United FC",
+   "away": "Pasuruan United",
+   "score": null,
+   "round": "Pekan 1",
+   "group": "C"
+  },
+  {
+   "id": "donggala_persipani_r8",
+   "home": "Donggala United FC",
+   "away": "Persipani Paniai",
+   "score": [
+    5,
+    2
+   ],
+   "round": "Pekan 8",
+   "group": "C"
+  },
+  {
+   "id": "gresik_persibangga_20261126",
+   "home": "Gresik United FC",
+   "away": "Persibangga Purbalingga",
+   "score": [
+    2,
+    1
+   ],
+   "round": "Pekan 4",
+   "group": "B"
+  },
+  {
+   "id": "gresik_persibo_r8",
+   "home": "Gresik United FC",
+   "away": "Persibo Bojonegoro",
+   "score": [
+    0,
+    0
+   ],
+   "round": "Pekan 8",
+   "group": "B"
+  },
+  {
+   "id": "pekanbaru_persekat_r6",
+   "home": "Pekanbaru FC",
+   "away": "Persekat",
+   "score": null,
+   "round": "Pekan 6",
+   "group": "A"
+  },
+  {
+   "id": "pekanbaru_persikota_r3",
+   "home": "Pekanbaru FC",
+   "away": "Persikota Kota Tangerang",
+   "score": null,
+   "round": "Pekan 3",
+   "group": "A"
+  },
+  {
+   "id": "perseden_persikutim_r1",
+   "home": "Perseden Denpasar",
+   "away": "Persikutim Patriot United",
+   "score": null,
+   "round": "Pekan 1",
+   "group": "C"
+  },
+  {
+   "id": "perseden_persinab_r8",
+   "home": "Perseden Denpasar",
+   "away": "Persinab FC",
+   "score": [
+    2,
+    0
+   ],
+   "round": "Pekan 8",
+   "group": "C"
+  },
+  {
+   "id": "persekabpas_persikutim_r8",
+   "home": "Persekabpas",
+   "away": "Persikutim Patriot United",
+   "score": [
+    2,
+    0
+   ],
+   "round": "Pekan 8",
+   "group": "C"
+  },
+  {
+   "id": "persekabpas_persinab_r1",
+   "home": "Persekabpas",
+   "away": "Persinab FC",
+   "score": null,
+   "round": "Pekan 1",
+   "group": "C"
+  },
+  {
+   "id": "persekat_persitara_r5",
+   "home": "Persekat",
+   "away": "Persitara Jakarta Utara",
+   "score": null,
+   "round": "Pekan 5",
+   "group": "A"
+  },
+  {
+   "id": "persekat_pesik_r8",
+   "home": "Persekat",
+   "away": "Pesik Kuningan",
+   "score": [
+    2,
+    0
+   ],
+   "round": "Pekan 8",
+   "group": "A"
+  },
+  {
+   "id": "persiba_persika_20261121",
+   "home": "PERSIBA Bantul",
+   "away": "Persika Karanganyar",
+   "score": [
+    0,
+    1
+   ],
+   "round": "Pekan 3",
+   "group": "B"
+  },
+  {
+   "id": "persibangga_persibo_20261118",
+   "home": "Persibangga Purbalingga",
+   "away": "Persibo Bojonegoro",
+   "score": [
+    2,
+    1
+   ],
+   "round": "Pekan 2",
+   "group": "B"
+  },
+  {
+   "id": "persibangga_persinga_r8",
+   "home": "Persibangga Purbalingga",
+   "away": "Persinga Ngawi",
+   "score": [
+    1,
+    1
+   ],
+   "round": "Pekan 8",
+   "group": "B"
+  },
+  {
+   "id": "persibo_persipa_r1",
+   "home": "Persibo Bojonegoro",
+   "away": "Persipa Pati",
+   "score": null,
+   "round": "Pekan 1",
+   "group": "B"
+  },
+  {
+   "id": "persika_persinga_20261113",
+   "home": "Persika Karanganyar",
+   "away": "Persinga Ngawi",
+   "score": [
+    1,
+    0
+   ],
+   "round": "Pekan 1",
+   "group": "B"
+  },
+  {
+   "id": "persikota_batavia_r6",
+   "home": "Persikota Kota Tangerang",
+   "away": "Batavia FC",
+   "score": null,
+   "round": "Pekan 6",
+   "group": "A"
+  },
+  {
+   "id": "persikotas_pekanbaru_r2",
+   "home": "Persikotas Nusantara",
+   "away": "Pekanbaru FC",
+   "score": null,
+   "round": "Pekan 2",
+   "group": "A"
+  },
+  {
+   "id": "persikotas_persikota_r7",
+   "home": "Persikotas Nusantara",
+   "away": "Persikota Kota Tangerang",
+   "score": null,
+   "round": "Pekan 7",
+   "group": "A"
+  },
+  {
+   "id": "persikotas_pesik_r5",
+   "home": "Persikotas Nusantara",
+   "away": "Pesik Kuningan",
+   "score": null,
+   "round": "Pekan 5",
+   "group": "A"
+  },
+  {
+   "id": "persinga_gresik_r7",
+   "home": "Persinga Ngawi",
+   "away": "Gresik United FC",
+   "score": null,
+   "round": "Pekan 7",
+   "group": "B"
+  },
+  {
+   "id": "persinga_persibangga_20261122",
+   "home": "Persinga Ngawi",
+   "away": "Persibangga Purbalingga",
+   "score": [
+    1,
+    1
+   ],
+   "round": "Pekan 3",
+   "group": "B"
+  },
+  {
+   "id": "persitara_persikotas_r6",
+   "home": "Persitara Jakarta Utara",
+   "away": "Persikotas Nusantara",
+   "score": null,
+   "round": "Pekan 6",
+   "group": "A"
+  },
+  {
+   "id": "pesik_pekanbaru_r7",
+   "home": "Pesik Kuningan",
+   "away": "Pekanbaru FC",
+   "score": null,
+   "round": "Pekan 7",
+   "group": "A"
+  },
+  {
+   "id": "pesik_persekat_r3",
+   "home": "Pesik Kuningan",
+   "away": "Persekat",
+   "score": null,
+   "round": "Pekan 3",
+   "group": "A"
   }
  ]
 }

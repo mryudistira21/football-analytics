@@ -1,6 +1,57 @@
 {
- "generated": "2026-12-16",
+ "generated": "2026-12-19",
  "teams": {
+  "BAT": {
+   "name": "BATAVIA FC",
+   "short": "BAT",
+   "rows": [
+    {
+     "opp": "Persikota Kota Tangerang",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.643,
+     "block": 26.1,
+     "cp": 0.2
+    },
+    {
+     "opp": "Persekat",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.526,
+     "block": 37.0,
+     "cp": 0.276
+    },
+    {
+     "opp": "Persitara Jakarta Utara",
+     "ha": "H",
+     "gf": 2,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 8",
+     "poss": 0.565,
+     "block": 36.1,
+     "cp": 0.196
+    }
+   ],
+   "agg": {
+    "poss": 0.578,
+    "cp": 0.224,
+    "block": 33.0667,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 0,
+    "n": 3,
+    "nknown": 1
+   }
+  },
   "BTL": {
    "name": "Persiba",
    "short": "BTL",
@@ -12,9 +63,9 @@
      "ga": 0,
      "res": "D",
      "round": "Pekan 1",
-     "poss": 0.564,
-     "block": 25.4,
-     "cp": 0.189
+     "poss": 0.435,
+     "block": 23.6,
+     "cp": 0.187
     },
     {
      "opp": "Persipa",
@@ -28,6 +79,17 @@
      "cp": 0.127
     },
     {
+     "opp": "Persika",
+     "ha": "H",
+     "gf": 0,
+     "ga": 1,
+     "res": "L",
+     "round": "Pekan 3",
+     "poss": 0.538,
+     "block": 75.5,
+     "cp": 0.363
+    },
+    {
      "opp": "Persinga",
      "ha": "H",
      "gf": 0,
@@ -35,43 +97,61 @@
      "res": "L",
      "round": "Pekan 4",
      "poss": 0.593,
-     "block": 42.4,
-     "cp": 0.214
+     "block": 43.0,
+     "cp": 0.207
+    }
+   ],
+   "agg": {
+    "poss": 0.5148,
+    "cp": 0.221,
+    "block": 47.375,
+    "w": 0,
+    "d": 2,
+    "l": 2,
+    "gf": 2,
+    "ga": 4,
+    "n": 4,
+    "nknown": 4
+   }
+  },
+  "DON": {
+   "name": "Donggala United FC",
+   "short": "DON",
+   "rows": [
+    {
+     "opp": "Pasuruan United",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.432,
+     "block": null,
+     "cp": 0.163
     },
     {
-     "opp": "Persibo",
-     "ha": "A",
-     "gf": 1,
-     "ga": 2,
-     "res": "L",
-     "round": "Pekan 6",
-     "poss": 0.605,
-     "block": 70.9,
-     "cp": 0.226
-    },
-    {
-     "opp": "PSF",
+     "opp": "Persipani Paniai",
      "ha": "H",
      "gf": 5,
      "ga": 2,
      "res": "W",
-     "round": "Pekan 7",
-     "poss": 0.525,
-     "block": 72.7,
+     "round": "Pekan 8",
+     "poss": 0.374,
+     "block": 43.0,
      "cp": 0.221
     }
    ],
    "agg": {
-    "poss": 0.556,
-    "cp": 0.1954,
-    "block": 51.76,
+    "poss": 0.403,
+    "cp": 0.192,
+    "block": 43.0,
     "w": 1,
-    "d": 2,
-    "l": 2,
-    "gf": 8,
-    "ga": 7,
-    "n": 5,
-    "nknown": 5
+    "d": 0,
+    "l": 0,
+    "gf": 5,
+    "ga": 2,
+    "n": 2,
+    "nknown": 1
    }
   },
   "GRS": {
@@ -85,140 +165,13 @@
      "ga": 0,
      "res": "D",
      "round": "Pekan 1",
-     "poss": 0.436,
-     "block": 23.7,
-     "cp": 0.178
+     "poss": 0.565,
+     "block": 25.6,
+     "cp": 0.198
     },
     {
      "opp": "Persika",
      "ha": "H",
-     "gf": 1,
-     "ga": 1,
-     "res": "D",
-     "round": "Pekan 2",
-     "poss": 0.489,
-     "block": 23.2,
-     "cp": 0.252
-    }
-   ],
-   "agg": {
-    "poss": 0.4625,
-    "cp": 0.215,
-    "block": 23.45,
-    "w": 0,
-    "d": 2,
-    "l": 0,
-    "gf": 1,
-    "ga": 1,
-    "n": 2,
-    "nknown": 2
-   }
-  },
-  "PBG": {
-   "name": "Persibangga",
-   "short": "PBG",
-   "rows": [
-    {
-     "opp": "Persika",
-     "ha": "H",
-     "gf": 3,
-     "ga": 2,
-     "res": "W",
-     "round": "Pekan 6",
-     "poss": 0.38,
-     "block": 50.0,
-     "cp": 0.09
-    }
-   ],
-   "agg": {
-    "poss": 0.38,
-    "cp": 0.09,
-    "block": 50.0,
-    "w": 1,
-    "d": 0,
-    "l": 0,
-    "gf": 3,
-    "ga": 2,
-    "n": 1,
-    "nknown": 1
-   }
-  },
-  "PBO": {
-   "name": "Persibo",
-   "short": "PBO",
-   "rows": [
-    {
-     "opp": "Persiba",
-     "ha": "H",
-     "gf": 2,
-     "ga": 1,
-     "res": "W",
-     "round": "Pekan 6",
-     "poss": 0.395,
-     "block": 29.3,
-     "cp": 0.172
-    }
-   ],
-   "agg": {
-    "poss": 0.395,
-    "cp": 0.172,
-    "block": 29.3,
-    "w": 1,
-    "d": 0,
-    "l": 0,
-    "gf": 2,
-    "ga": 1,
-    "n": 1,
-    "nknown": 1
-   }
-  },
-  "PIP": {
-   "name": "Persipa",
-   "short": "PIP",
-   "rows": [
-    {
-     "opp": "Persiba",
-     "ha": "H",
-     "gf": 2,
-     "ga": 2,
-     "res": "D",
-     "round": "Pekan 2",
-     "poss": 0.507,
-     "block": 61.9,
-     "cp": 0.145
-    },
-    {
-     "opp": "Persika",
-     "ha": "A",
-     "gf": 1,
-     "ga": 3,
-     "res": "L",
-     "round": "Pekan 4",
-     "poss": 0.545,
-     "block": 31.0,
-     "cp": 0.127
-    }
-   ],
-   "agg": {
-    "poss": 0.526,
-    "cp": 0.136,
-    "block": 46.45,
-    "w": 0,
-    "d": 1,
-    "l": 1,
-    "gf": 3,
-    "ga": 5,
-    "n": 2,
-    "nknown": 2
-   }
-  },
-  "PKA": {
-   "name": "Persika",
-   "short": "PKA",
-   "rows": [
-    {
-     "opp": "Gresik",
-     "ha": "A",
      "gf": 1,
      "ga": 1,
      "res": "D",
@@ -228,26 +181,303 @@
      "cp": 0.25
     },
     {
-     "opp": "Persipa",
+     "opp": "Persibangga",
      "ha": "H",
-     "gf": 3,
+     "gf": 2,
      "ga": 1,
      "res": "W",
      "round": "Pekan 4",
-     "poss": 0.455,
-     "block": 66.2,
-     "cp": 0.141
+     "poss": 0.42,
+     "block": 31.2,
+     "cp": 0.248
     },
     {
-     "opp": "PSF",
+     "opp": "Persinga",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.537,
+     "block": 74.7,
+     "cp": 0.207
+    },
+    {
+     "opp": "Persibo",
      "ha": "H",
      "gf": 0,
      "ga": 0,
      "res": "D",
+     "round": "Pekan 8",
+     "poss": 0.446,
+     "block": 49.0,
+     "cp": 0.304
+    }
+   ],
+   "agg": {
+    "poss": 0.4958,
+    "cp": 0.2414,
+    "block": 41.36,
+    "w": 1,
+    "d": 3,
+    "l": 0,
+    "gf": 3,
+    "ga": 2,
+    "n": 5,
+    "nknown": 4
+   }
+  },
+  "PBG": {
+   "name": "Persibangga",
+   "short": "PBG",
+   "rows": [
+    {
+     "opp": "Persibo",
+     "ha": "H",
+     "gf": 2,
+     "ga": 1,
+     "res": "W",
+     "round": "Pekan 2",
+     "poss": 0.307,
+     "block": 42.7,
+     "cp": 0.083
+    },
+    {
+     "opp": "Persinga",
+     "ha": "A",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 3",
+     "poss": 0.389,
+     "block": 24.2,
+     "cp": 0.083
+    },
+    {
+     "opp": "Gresik",
+     "ha": "A",
+     "gf": 1,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 4",
+     "poss": 0.58,
+     "block": 52.1,
+     "cp": 0.323
+    },
+    {
+     "opp": "Persika",
+     "ha": "H",
+     "gf": 3,
+     "ga": 2,
+     "res": "W",
+     "round": "Pekan 6",
+     "poss": 0.62,
+     "block": 54.4,
+     "cp": 0.169
+    },
+    {
+     "opp": "Persinga",
+     "ha": "H",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 8",
+     "poss": 0.682,
+     "block": 39.5,
+     "cp": 0.256
+    }
+   ],
+   "agg": {
+    "poss": 0.5156,
+    "cp": 0.1828,
+    "block": 42.58,
+    "w": 2,
+    "d": 2,
+    "l": 1,
+    "gf": 8,
+    "ga": 7,
+    "n": 5,
+    "nknown": 5
+   }
+  },
+  "PBO": {
+   "name": "Persibo",
+   "short": "PBO",
+   "rows": [
+    {
+     "opp": "Persipa",
+     "ha": "H",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 1",
+     "poss": 0.494,
+     "block": 83.9,
+     "cp": 0.143
+    },
+    {
+     "opp": "Persibangga",
+     "ha": "A",
+     "gf": 1,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 2",
+     "poss": 0.693,
+     "block": 38.1,
+     "cp": 0.167
+    },
+    {
+     "opp": "Gresik",
+     "ha": "A",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 8",
+     "poss": 0.554,
+     "block": 26.7,
+     "cp": 0.317
+    }
+   ],
+   "agg": {
+    "poss": 0.5803,
+    "cp": 0.209,
+    "block": 49.5667,
+    "w": 0,
+    "d": 2,
+    "l": 1,
+    "gf": 1,
+    "ga": 2,
+    "n": 3,
+    "nknown": 3
+   }
+  },
+  "PIP": {
+   "name": "Persipa",
+   "short": "PIP",
+   "rows": [
+    {
+     "opp": "Persibo",
+     "ha": "A",
+     "gf": 0,
+     "ga": 0,
+     "res": "D",
+     "round": "Pekan 1",
+     "poss": 0.506,
+     "block": 81.4,
+     "cp": 0.157
+    },
+    {
+     "opp": "Persiba",
+     "ha": "H",
+     "gf": 2,
+     "ga": 2,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.507,
+     "block": 61.8,
+     "cp": 0.145
+    }
+   ],
+   "agg": {
+    "poss": 0.5065,
+    "cp": 0.151,
+    "block": 71.6,
+    "w": 0,
+    "d": 2,
+    "l": 0,
+    "gf": 2,
+    "ga": 2,
+    "n": 2,
+    "nknown": 2
+   }
+  },
+  "PJU": {
+   "name": "Persitara Jakarta Utara",
+   "short": "PJU",
+   "rows": [
+    {
+     "opp": "Persekat",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
      "round": "Pekan 5",
-     "poss": 0.537,
-     "block": 32.1,
-     "cp": 0.147
+     "poss": 0.856,
+     "block": 50.5,
+     "cp": 0.294
+    },
+    {
+     "opp": "Persikotas Nusantara",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.614,
+     "block": 60.6,
+     "cp": 0.118
+    },
+    {
+     "opp": "BATAVIA FC",
+     "ha": "A",
+     "gf": 0,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 8",
+     "poss": 0.435,
+     "block": 36.8,
+     "cp": 0.238
+    }
+   ],
+   "agg": {
+    "poss": 0.635,
+    "cp": 0.2167,
+    "block": 49.3,
+    "w": 0,
+    "d": 0,
+    "l": 1,
+    "gf": 0,
+    "ga": 2,
+    "n": 3,
+    "nknown": 1
+   }
+  },
+  "PKA": {
+   "name": "Persika",
+   "short": "PKA",
+   "rows": [
+    {
+     "opp": "Persinga",
+     "ha": "H",
+     "gf": 1,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 1",
+     "poss": 0.605,
+     "block": 84.4,
+     "cp": 0.188
+    },
+    {
+     "opp": "Gresik",
+     "ha": "A",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 2",
+     "poss": 0.489,
+     "block": 23.1,
+     "cp": 0.252
+    },
+    {
+     "opp": "Persiba",
+     "ha": "A",
+     "gf": 1,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 3",
+     "poss": 0.462,
+     "block": 80.9,
+     "cp": 0.295
     },
     {
      "opp": "Persibangga",
@@ -256,28 +486,418 @@
      "ga": 3,
      "res": "L",
      "round": "Pekan 6",
-     "poss": 0.62,
-     "block": 54.4,
-     "cp": 0.169
+     "poss": 0.38,
+     "block": 50.0,
+     "cp": 0.09
     }
    ],
    "agg": {
-    "poss": 0.5308,
-    "cp": 0.1767,
-    "block": 44.75,
-    "w": 1,
-    "d": 2,
+    "poss": 0.484,
+    "cp": 0.2062,
+    "block": 59.6,
+    "w": 2,
+    "d": 1,
     "l": 1,
-    "gf": 6,
-    "ga": 5,
+    "gf": 5,
+    "ga": 4,
     "n": 4,
     "nknown": 4
+   }
+  },
+  "PKB": {
+   "name": "Pekanbaru FC",
+   "short": "PKB",
+   "rows": [
+    {
+     "opp": "Persikotas Nusantara",
+     "ha": "A",
+     "gf": 2,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 2",
+     "poss": 0.564,
+     "block": 70.0,
+     "cp": 0.143
+    },
+    {
+     "opp": "Persikota Kota Tangerang",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 3",
+     "poss": 0.532,
+     "block": 86.8,
+     "cp": 0.16
+    },
+    {
+     "opp": "Persekat",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.358,
+     "block": 24.4,
+     "cp": 0.118
+    },
+    {
+     "opp": "Pesik Kuningan",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.574,
+     "block": 56.1,
+     "cp": 0.298
+    }
+   ],
+   "agg": {
+    "poss": 0.507,
+    "cp": 0.1797,
+    "block": 59.325,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 0,
+    "n": 4,
+    "nknown": 1
+   }
+  },
+  "PKN": {
+   "name": "Persikotas Nusantara",
+   "short": "PKN",
+   "rows": [
+    {
+     "opp": "Pekanbaru FC",
+     "ha": "H",
+     "gf": 0,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 2",
+     "poss": 0.436,
+     "block": 22.9,
+     "cp": 0.102
+    },
+    {
+     "opp": "Pesik Kuningan",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 5",
+     "poss": 0.347,
+     "block": 64.4,
+     "cp": 0.116
+    },
+    {
+     "opp": "Persitara Jakarta Utara",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.386,
+     "block": 71.0,
+     "cp": 0.059
+    },
+    {
+     "opp": "Persikota Kota Tangerang",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.54,
+     "block": 34.0,
+     "cp": 0.172
+    }
+   ],
+   "agg": {
+    "poss": 0.4273,
+    "cp": 0.1122,
+    "block": 48.075,
+    "w": 0,
+    "d": 0,
+    "l": 1,
+    "gf": 0,
+    "ga": 2,
+    "n": 4,
+    "nknown": 1
+   }
+  },
+  "PKO": {
+   "name": "Persikota Kota Tangerang",
+   "short": "PKO",
+   "rows": [
+    {
+     "opp": "Pekanbaru FC",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 3",
+     "poss": 0.468,
+     "block": 84.6,
+     "cp": 0.113
+    },
+    {
+     "opp": "BATAVIA FC",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.357,
+     "block": 27.3,
+     "cp": 0.12
+    },
+    {
+     "opp": "Persikotas Nusantara",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.46,
+     "block": 49.0,
+     "cp": 0.219
+    }
+   ],
+   "agg": {
+    "poss": 0.4283,
+    "cp": 0.1507,
+    "block": 53.6333,
+    "w": 0,
+    "d": 0,
+    "l": 0,
+    "gf": 0,
+    "ga": 0,
+    "n": 3,
+    "nknown": 0
+   }
+  },
+  "PKP": {
+   "name": "Persekabpas",
+   "short": "PKP",
+   "rows": [
+    {
+     "opp": "Persinab FC",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.378,
+     "block": 46.5,
+     "cp": 0.213
+    },
+    {
+     "opp": "Persikutim Patriot United",
+     "ha": "H",
+     "gf": 2,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 8",
+     "poss": 0.577,
+     "block": 38.5,
+     "cp": 0.16
+    }
+   ],
+   "agg": {
+    "poss": 0.4775,
+    "cp": 0.1865,
+    "block": 42.5,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 0,
+    "n": 2,
+    "nknown": 1
+   }
+  },
+  "PKT": {
+   "name": "Persekat",
+   "short": "PKT",
+   "rows": [
+    {
+     "opp": "Pesik Kuningan",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 3",
+     "poss": 0.538,
+     "block": 40.9,
+     "cp": 0.057
+    },
+    {
+     "opp": "Persitara Jakarta Utara",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 5",
+     "poss": 0.144,
+     "block": 21.8,
+     "cp": 0.059
+    },
+    {
+     "opp": "Pekanbaru FC",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 6",
+     "poss": 0.642,
+     "block": 80.0,
+     "cp": 0.169
+    },
+    {
+     "opp": "BATAVIA FC",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.474,
+     "block": 41.7,
+     "cp": 0.261
+    },
+    {
+     "opp": "Pesik Kuningan",
+     "ha": "H",
+     "gf": 2,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 8",
+     "poss": 0.467,
+     "block": 44.1,
+     "cp": 0.164
+    }
+   ],
+   "agg": {
+    "poss": 0.453,
+    "cp": 0.142,
+    "block": 45.7,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 0,
+    "n": 5,
+    "nknown": 1
+   }
+  },
+  "PKU": {
+   "name": "Persikutim Patriot United",
+   "short": "PKU",
+   "rows": [
+    {
+     "opp": "Perseden Denpasar",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.477,
+     "block": 84.7,
+     "cp": 0.095
+    },
+    {
+     "opp": "Persekabpas",
+     "ha": "A",
+     "gf": 0,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 8",
+     "poss": 0.423,
+     "block": 64.1,
+     "cp": 0.152
+    }
+   ],
+   "agg": {
+    "poss": 0.45,
+    "cp": 0.1235,
+    "block": 74.4,
+    "w": 0,
+    "d": 0,
+    "l": 1,
+    "gf": 0,
+    "ga": 2,
+    "n": 2,
+    "nknown": 1
+   }
+  },
+  "PNB": {
+   "name": "Persinab FC",
+   "short": "PNB",
+   "rows": [
+    {
+     "opp": "Persekabpas",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.622,
+     "block": 78.3,
+     "cp": 0.227
+    },
+    {
+     "opp": "Perseden Denpasar",
+     "ha": "A",
+     "gf": 0,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 8",
+     "poss": 0.41,
+     "block": 36.9,
+     "cp": 0.165
+    }
+   ],
+   "agg": {
+    "poss": 0.516,
+    "cp": 0.196,
+    "block": 57.6,
+    "w": 0,
+    "d": 0,
+    "l": 1,
+    "gf": 0,
+    "ga": 2,
+    "n": 2,
+    "nknown": 1
    }
   },
   "PNG": {
    "name": "Persinga",
    "short": "PNG",
    "rows": [
+    {
+     "opp": "Persika",
+     "ha": "A",
+     "gf": 0,
+     "ga": 1,
+     "res": "L",
+     "round": "Pekan 1",
+     "poss": 0.395,
+     "block": 33.0,
+     "cp": 0.16
+    },
+    {
+     "opp": "Persibangga",
+     "ha": "H",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 3",
+     "poss": 0.611,
+     "block": 37.7,
+     "cp": 0.165
+    },
     {
      "opp": "Persiba",
      "ha": "A",
@@ -286,61 +906,203 @@
      "res": "W",
      "round": "Pekan 4",
      "poss": 0.407,
-     "block": 29.9,
-     "cp": 0.171
+     "block": 30.0,
+     "cp": 0.164
+    },
+    {
+     "opp": "Gresik",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.463,
+     "block": 31.5,
+     "cp": 0.115
+    },
+    {
+     "opp": "Persibangga",
+     "ha": "A",
+     "gf": 1,
+     "ga": 1,
+     "res": "D",
+     "round": "Pekan 8",
+     "poss": 0.318,
+     "block": 66.5,
+     "cp": 0.183
     }
    ],
    "agg": {
-    "poss": 0.407,
-    "cp": 0.171,
-    "block": 29.9,
+    "poss": 0.4388,
+    "cp": 0.1574,
+    "block": 39.74,
     "w": 1,
-    "d": 0,
-    "l": 0,
-    "gf": 1,
-    "ga": 0,
-    "n": 1,
-    "nknown": 1
+    "d": 2,
+    "l": 1,
+    "gf": 3,
+    "ga": 3,
+    "n": 5,
+    "nknown": 4
    }
   },
-  "PSF": {
-   "name": "PSF",
-   "short": "PSF",
+  "PPI": {
+   "name": "Persipani Paniai",
+   "short": "PPI",
    "rows": [
     {
-     "opp": "Persika",
-     "ha": "A",
-     "gf": 0,
-     "ga": 0,
-     "res": "D",
-     "round": "Pekan 5",
-     "poss": 0.463,
-     "block": 32.2,
-     "cp": 0.162
-    },
-    {
-     "opp": "Persiba",
+     "opp": "Donggala United FC",
      "ha": "A",
      "gf": 2,
      "ga": 5,
      "res": "L",
-     "round": "Pekan 7",
-     "poss": 0.475,
-     "block": 26.1,
-     "cp": 0.191
+     "round": "Pekan 8",
+     "poss": 0.626,
+     "block": 32.4,
+     "cp": 0.257
     }
    ],
    "agg": {
-    "poss": 0.469,
-    "cp": 0.1765,
-    "block": 29.15,
+    "poss": 0.626,
+    "cp": 0.257,
+    "block": 32.4,
     "w": 0,
-    "d": 1,
+    "d": 0,
     "l": 1,
     "gf": 2,
     "ga": 5,
+    "n": 1,
+    "nknown": 1
+   }
+  },
+  "PSD": {
+   "name": "Perseden Denpasar",
+   "short": "PSD",
+   "rows": [
+    {
+     "opp": "Persikutim Patriot United",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.523,
+     "block": 87.0,
+     "cp": 0.111
+    },
+    {
+     "opp": "Persinab FC",
+     "ha": "H",
+     "gf": 2,
+     "ga": 0,
+     "res": "W",
+     "round": "Pekan 8",
+     "poss": 0.59,
+     "block": 32.4,
+     "cp": 0.156
+    }
+   ],
+   "agg": {
+    "poss": 0.5565,
+    "cp": 0.1335,
+    "block": 59.7,
+    "w": 1,
+    "d": 0,
+    "l": 0,
+    "gf": 2,
+    "ga": 0,
     "n": 2,
-    "nknown": 2
+    "nknown": 1
+   }
+  },
+  "PSK": {
+   "name": "Pesik Kuningan",
+   "short": "PSK",
+   "rows": [
+    {
+     "opp": "Persekat",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 3",
+     "poss": 0.462,
+     "block": 52.3,
+     "cp": 0.086
+    },
+    {
+     "opp": "Persikotas Nusantara",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 5",
+     "poss": 0.653,
+     "block": 67.1,
+     "cp": 0.143
+    },
+    {
+     "opp": "Pekanbaru FC",
+     "ha": "H",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 7",
+     "poss": 0.426,
+     "block": 25.0,
+     "cp": 0.225
+    },
+    {
+     "opp": "Persekat",
+     "ha": "A",
+     "gf": 0,
+     "ga": 2,
+     "res": "L",
+     "round": "Pekan 8",
+     "poss": 0.533,
+     "block": 55.8,
+     "cp": 0.174
+    }
+   ],
+   "agg": {
+    "poss": 0.5185,
+    "cp": 0.157,
+    "block": 50.05,
+    "w": 0,
+    "d": 0,
+    "l": 1,
+    "gf": 0,
+    "ga": 2,
+    "n": 4,
+    "nknown": 1
+   }
+  },
+  "PSU": {
+   "name": "Pasuruan United",
+   "short": "PSU",
+   "rows": [
+    {
+     "opp": "Donggala United FC",
+     "ha": "A",
+     "gf": null,
+     "ga": null,
+     "res": null,
+     "round": "Pekan 1",
+     "poss": 0.568,
+     "block": 55.8,
+     "cp": 0.25
+    }
+   ],
+   "agg": {
+    "poss": 0.568,
+    "cp": 0.25,
+    "block": 55.8,
+    "w": 0,
+    "d": 0,
+    "l": 0,
+    "gf": 0,
+    "ga": 0,
+    "n": 1,
+    "nknown": 0
    }
   }
  }

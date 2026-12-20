@@ -6332,9 +6332,632 @@
      }
     }
    ]
+  },
+  "BAT": {
+   "name": "BATAVIA FC",
+   "group": "A",
+   "players": [
+    {
+     "no": 11,
+     "name": "FERRY CAHYO",
+     "role": "CF",
+     "why": "4 goal(s) in official Liga Nusantara top scorers snapshot.",
+     "why_id": "4 gol di daftar top skor resmi Liga Nusantara.",
+     "stats": {
+      "goals": 4,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 0
+     }
+    },
+    {
+     "no": 1,
+     "name": "REZA ARDIANSYAH",
+     "role": "GK",
+     "why": "Leading tracked work-rate: 1696 m (256 m HI) across 12.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1696 m (256 m intensitas tinggi) dalam 12.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 12.8
+     }
+    },
+    {
+     "no": 7,
+     "name": "BRIAN",
+     "role": "RW",
+     "why": "Leading tracked work-rate: 1297 m (243 m HI) across 7.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1297 m (243 m intensitas tinggi) dalam 7.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 7.7
+     }
+    }
+   ]
+  },
+  "DON": {
+   "name": "Donggala United FC",
+   "group": "C",
+   "players": [
+    {
+     "no": 6,
+     "name": "Player #6",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1177 m (203 m HI) across 7.0 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1177 m (203 m intensitas tinggi) dalam 7.0 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 7.0
+     }
+    },
+    {
+     "no": 8,
+     "name": "Player #8",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 862 m (121 m HI) across 5.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 862 m (121 m intensitas tinggi) dalam 5.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 5.8
+     }
+    },
+    {
+     "no": 2,
+     "name": "MUHAMMAD IZAM",
+     "role": "LB",
+     "why": "Leading tracked work-rate: 462 m (71 m HI) across 3.0 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 462 m (71 m intensitas tinggi) dalam 3.0 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.0
+     }
+    }
+   ]
+  },
+  "PSU": {
+   "name": "Pasuruan United",
+   "group": "C",
+   "players": [
+    {
+     "no": 0,
+     "name": "FARID F.",
+     "role": "Top scorer",
+     "why": "3 goal(s) in official Liga Nusantara top scorers snapshot.",
+     "why_id": "3 gol di daftar top skor resmi Liga Nusantara.",
+     "stats": {
+      "goals": 3,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 0
+     }
+    }
+   ]
+  },
+  "PKB": {
+   "name": "Pekanbaru FC",
+   "group": "A",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1336 m (233 m HI) across 8.2 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1336 m (233 m intensitas tinggi) dalam 8.2 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 8.2
+     }
+    },
+    {
+     "no": 6,
+     "name": "Player #6",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 768 m (89 m HI) across 4.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 768 m (89 m intensitas tinggi) dalam 4.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.8
+     }
+    },
+    {
+     "no": 1,
+     "name": "DIKA.S",
+     "role": "GK",
+     "why": "Leading tracked work-rate: 748 m (128 m HI) across 4.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 748 m (128 m intensitas tinggi) dalam 4.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.8
+     }
+    }
+   ]
+  },
+  "PSD": {
+   "name": "Perseden Denpasar",
+   "group": "C",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 992 m (260 m HI) across 5.2 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 992 m (260 m intensitas tinggi) dalam 5.2 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 5.2
+     }
+    },
+    {
+     "no": 2,
+     "name": "Player #2",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 804 m (203 m HI) across 3.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 804 m (203 m intensitas tinggi) dalam 3.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.7
+     }
+    },
+    {
+     "no": 3,
+     "name": "Player #3",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 472 m (113 m HI) across 2.1 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 472 m (113 m intensitas tinggi) dalam 2.1 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 2.1
+     }
+    }
+   ]
+  },
+  "PKP": {
+   "name": "Persekabpas",
+   "group": "C",
+   "players": [
+    {
+     "no": 9,
+     "name": "BETO",
+     "role": "CF",
+     "why": "3 goal(s) in official Liga Nusantara top scorers snapshot.",
+     "why_id": "3 gol di daftar top skor resmi Liga Nusantara.",
+     "stats": {
+      "goals": 3,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 0
+     }
+    },
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 635 m (73 m HI) across 3.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 635 m (73 m intensitas tinggi) dalam 3.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.7
+     }
+    },
+    {
+     "no": 2,
+     "name": "JOKO SUSILO",
+     "role": "CB",
+     "why": "Leading tracked work-rate: 536 m (170 m HI) across 2.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 536 m (170 m intensitas tinggi) dalam 2.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 2.7
+     }
+    }
+   ]
+  },
+  "PKT": {
+   "name": "Persekat",
+   "group": "A",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1892 m (322 m HI) across 11.4 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1892 m (322 m intensitas tinggi) dalam 11.4 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 11.4
+     }
+    },
+    {
+     "no": 1,
+     "name": "Player #1",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1314 m (149 m HI) across 8.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1314 m (149 m intensitas tinggi) dalam 8.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 8.7
+     }
+    },
+    {
+     "no": 6,
+     "name": "MALIK AKBAR",
+     "role": "DM",
+     "why": "Leading tracked work-rate: 827 m (73 m HI) across 6.1 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 827 m (73 m intensitas tinggi) dalam 6.1 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 6.1
+     }
+    }
+   ]
+  },
+  "PKO": {
+   "name": "Persikota Kota Tangerang",
+   "group": "A",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 719 m (126 m HI) across 4.0 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 719 m (126 m intensitas tinggi) dalam 4.0 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.0
+     }
+    },
+    {
+     "no": 1,
+     "name": "Player #1",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 673 m (94 m HI) across 4.5 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 673 m (94 m intensitas tinggi) dalam 4.5 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.5
+     }
+    },
+    {
+     "no": 3,
+     "name": "DAFFA",
+     "role": "CB",
+     "why": "Leading tracked work-rate: 655 m (125 m HI) across 3.6 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 655 m (125 m intensitas tinggi) dalam 3.6 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.6
+     }
+    }
+   ]
+  },
+  "PKN": {
+   "name": "Persikotas Nusantara",
+   "group": "A",
+   "players": [
+    {
+     "no": 2,
+     "name": "Player #2",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1298 m (194 m HI) across 7.1 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1298 m (194 m intensitas tinggi) dalam 7.1 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 7.1
+     }
+    },
+    {
+     "no": 6,
+     "name": "TRAORE",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1110 m (187 m HI) across 6.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1110 m (187 m intensitas tinggi) dalam 6.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 6.8
+     }
+    },
+    {
+     "no": 3,
+     "name": "Player #3",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1069 m (243 m HI) across 5.3 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1069 m (243 m intensitas tinggi) dalam 5.3 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 5.3
+     }
+    }
+   ]
+  },
+  "PKU": {
+   "name": "Persikutim Patriot United",
+   "group": "C",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1104 m (193 m HI) across 6.3 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1104 m (193 m intensitas tinggi) dalam 6.3 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 6.3
+     }
+    },
+    {
+     "no": 4,
+     "name": "RAMA",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 864 m (215 m HI) across 4.3 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 864 m (215 m intensitas tinggi) dalam 4.3 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.3
+     }
+    },
+    {
+     "no": 3,
+     "name": "ERGUN",
+     "role": "RB",
+     "why": "Leading tracked work-rate: 747 m (223 m HI) across 3.4 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 747 m (223 m intensitas tinggi) dalam 3.4 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.4
+     }
+    }
+   ]
+  },
+  "PNB": {
+   "name": "Persinab FC",
+   "group": "C",
+   "players": [
+    {
+     "no": 2,
+     "name": "Player #2",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1762 m (381 m HI) across 9.2 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1762 m (381 m intensitas tinggi) dalam 9.2 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 9.2
+     }
+    },
+    {
+     "no": 7,
+     "name": "KARARBO",
+     "role": "CF",
+     "why": "Leading tracked work-rate: 723 m (143 m HI) across 3.6 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 723 m (143 m intensitas tinggi) dalam 3.6 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.6
+     }
+    },
+    {
+     "no": 4,
+     "name": "MUSA KUBIA",
+     "role": "CB",
+     "why": "Leading tracked work-rate: 716 m (180 m HI) across 3.7 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 716 m (180 m intensitas tinggi) dalam 3.7 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 3.7
+     }
+    }
+   ]
+  },
+  "PPI": {
+   "name": "Persipani Paniai",
+   "group": "C",
+   "players": [
+    {
+     "no": 8,
+     "name": "JAMES",
+     "role": "DM",
+     "why": "Leading tracked work-rate: 1349 m (129 m HI) across 9.8 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1349 m (129 m intensitas tinggi) dalam 9.8 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 9.8
+     }
+    },
+    {
+     "no": 1,
+     "name": "ISAK",
+     "role": "GK",
+     "why": "Leading tracked work-rate: 759 m (80 m HI) across 5.4 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 759 m (80 m intensitas tinggi) dalam 5.4 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 5.4
+     }
+    },
+    {
+     "no": 3,
+     "name": "Player #3",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 623 m (100 m HI) across 4.4 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 623 m (100 m intensitas tinggi) dalam 4.4 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 4.4
+     }
+    }
+   ]
+  },
+  "PJU": {
+   "name": "Persitara Jakarta Utara",
+   "group": "A",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1383 m (114 m HI) across 10.0 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1383 m (114 m intensitas tinggi) dalam 10.0 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 10.0
+     }
+    },
+    {
+     "no": 6,
+     "name": "Player #6",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1235 m (224 m HI) across 7.6 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1235 m (224 m intensitas tinggi) dalam 7.6 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 7.6
+     }
+    },
+    {
+     "no": 1,
+     "name": "Player #1",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1084 m (92 m HI) across 8.2 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1084 m (92 m intensitas tinggi) dalam 8.2 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 8.2
+     }
+    }
+   ]
+  },
+  "PSK": {
+   "name": "Pesik Kuningan",
+   "group": "A",
+   "players": [
+    {
+     "no": 0,
+     "name": "Player #0",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1617 m (258 m HI) across 9.9 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1617 m (258 m intensitas tinggi) dalam 9.9 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 9.9
+     }
+    },
+    {
+     "no": 1,
+     "name": "Player #1",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1442 m (178 m HI) across 10.0 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1442 m (178 m intensitas tinggi) dalam 10.0 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 10.0
+     }
+    },
+    {
+     "no": 2,
+     "name": "Player #2",
+     "role": "High work-rate (Track B)",
+     "why": "Leading tracked work-rate: 1083 m (166 m HI) across 6.9 tracked min (OCR).",
+     "why_id": "Output lari tracking tertinggi: 1083 m (166 m intensitas tinggi) dalam 6.9 menit terpantau (OCR).",
+     "stats": {
+      "goals": 0,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 6.9
+     }
+    }
+   ]
+  },
+  "NGA": {
+   "name": "PS Ngada",
+   "group": "C",
+   "players": [
+    {
+     "no": 15,
+     "name": "ALDON LALU",
+     "role": "LWF",
+     "why": "3 goal(s) in official Liga Nusantara top scorers snapshot.",
+     "why_id": "3 gol di daftar top skor resmi Liga Nusantara.",
+     "stats": {
+      "goals": 3,
+      "starts": 0,
+      "sub_apps": 0,
+      "minutes": 0
+     }
+    }
+   ]
   }
  },
- "ptw_basis": "Official ileague data, rounds 1-4: goals, starts, approximate minutes, captaincy, suspensions.",
+ "ptw_basis": "Curated picks for 8 Group B clubs (R1-4) + auto-generated picks from official scorers, Track B OCR physicals, and active squad rosters for all other Liga Nusantara clubs.",
  "persiba_schedule": [
   {
    "round": 5,
@@ -6417,13 +7040,13 @@
    "hg": 0,
    "ag": 1,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
     "PERSIBA match",
-    "video + period times set"
+    "Track B report in runs/"
    ],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persika_persinga_20261113",
@@ -6434,13 +7057,13 @@
    "hg": 1,
    "ag": 0,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
     "next opponent",
-    "video + period times set"
+    "Track B report in runs/"
    ],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "gresik_persika_20261117",
@@ -6482,13 +7105,13 @@
    "hg": 1,
    "ag": 1,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
     "next opponent",
-    "video + period times set"
+    "Track B report in runs/"
    ],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persiba_persinga_20261126",
@@ -6530,10 +7153,10 @@
    "hg": 2,
    "ag": 1,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "gresik_persibangga_20261126",
@@ -6544,10 +7167,10 @@
    "hg": 2,
    "ag": 1,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persibo_persipa_r1",
@@ -6558,10 +7181,10 @@
    "hg": null,
    "ag": null,
    "played": false,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persipa_psf_r3",
@@ -6614,10 +7237,10 @@
    "hg": 3,
    "ag": 1,
    "played": true,
-   "stage": "analysed",
-   "label": "Analysed ✓",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [],
-   "notes": "Track B report in runs/"
+   "notes": "video + period times set"
   },
   {
    "match_id": "persinga_persibo_r5",
@@ -6645,13 +7268,13 @@
    "hg": 1,
    "ag": 3,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (tracking done)",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [
     "PERSIBA match",
-    "tracking.csv present, report pending"
+    "video + period times set"
    ],
-   "notes": "tracking.csv present, report pending"
+   "notes": "video + period times set"
   },
   {
    "match_id": "persika_psf_r5",
@@ -6662,10 +7285,10 @@
    "hg": 0,
    "ag": 0,
    "played": true,
-   "stage": "analysed",
-   "label": "Analysed ✓",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [],
-   "notes": "Track B report in runs/"
+   "notes": "video + period times set"
   },
   {
    "match_id": "gresik_persipa_r5",
@@ -6721,13 +7344,13 @@
    "hg": 2,
    "ag": 1,
    "played": true,
-   "stage": "analysed",
-   "label": "Analysed ✓",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [
     "PERSIBA match",
-    "Track B report in runs/"
+    "video + period times set"
    ],
-   "notes": "Track B report in runs/"
+   "notes": "video + period times set"
   },
   {
    "match_id": "psf_gresik_r6",
@@ -6752,13 +7375,13 @@
    "hg": null,
    "ag": null,
    "played": false,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
     "next opponent",
-    "video + period times set"
+    "Track B report in runs/"
    ],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persibo_persika_r7",
@@ -6769,10 +7392,10 @@
    "hg": 0,
    "ag": 1,
    "played": true,
-   "stage": "queued",
-   "label": "Queued (tracking done)",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [],
-   "notes": "tracking.csv present, report pending"
+   "notes": "video + period times set"
   },
   {
    "match_id": "persipa_persibangga_r7",
@@ -6797,13 +7420,13 @@
    "hg": 5,
    "ag": 2,
    "played": true,
-   "stage": "analysed",
-   "label": "Analysed ✓",
+   "stage": "ready",
+   "label": "Ready to run",
    "why": [
     "PERSIBA match",
-    "Track B report in runs/"
+    "video + period times set"
    ],
-   "notes": "Track B report in runs/"
+   "notes": "video + period times set"
   },
   {
    "match_id": "persibangga_persinga_r8",
@@ -6814,13 +7437,13 @@
    "hg": 1,
    "ag": 1,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [
     "next opponent",
-    "video + period times set"
+    "Track B report in runs/"
    ],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "persika_persiba_r8",
@@ -6848,10 +7471,10 @@
    "hg": 0,
    "ag": 0,
    "played": true,
-   "stage": "ready",
-   "label": "Ready to run",
+   "stage": "analysed",
+   "label": "Analysed ✓",
    "why": [],
-   "notes": "video + period times set"
+   "notes": "Track B report in runs/"
   },
   {
    "match_id": "psf_persipa_r8",

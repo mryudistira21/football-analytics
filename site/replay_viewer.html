@@ -32,6 +32,8 @@ input[type=range]{flex:1;accent-color:var(--home)}
 <div class="wrap">
 <h1>PERSIBA · Liga Nusantara — 2D Replay</h1>
 <div class="bar">
+  <select id="grpFilter" title="Filter by Group"><option value="">All groups</option></select>
+  <select id="pekanFilter" title="Filter by Pekan"><option value="">All pekan</option></select>
   <select id="match"></select>
   <button id="btnTrail" data-k="trail">Trails</button>
   <button id="btnCtrl" data-k="ctrl">Space control</button>
@@ -66,15 +68,46 @@ function parseFrame(f){ // [t_ms, per, flat, ball, cam]
   for(let i=0;i<flat.length;i+=4) ps.push({t:flat[i],id:flat[i+1],x:flat[i+2]/10,y:flat[i+3]/10});
   return {t:f[0],per:f[1],ps,ball:f[3]&&f[3].length?{x:f[3][0]/10,y:f[3][1]/10}:null,cam:f[4]};
 }
-async function loadIndex(){
-  idx=await (await fetch("replay/index.json")).json();
-  const sel=document.getElementById("match");
-  idx.matches.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${m.round}: ${m.home} ${m.score} ${m.away}`;sel.appendChild(o);});
-  sel.onchange=()=>loadMatch(+sel.value);
-  await loadMatch(0);
+let filteredMatches=[];
+function rnum(r){const m=String(r||"").match(/\d+/);return m?+m[0]:999;}
+function fmtScore(s){return Array.isArray(s)&&s.length===2&&s[0]!=null?`${s[0]}–${s[1]}`:(s==null?"vs":String(s));}
+function populateFilters(){
+  const gSel=document.getElementById("grpFilter"), pSel=document.getElementById("pekanFilter");
+  const groups=[...new Set(idx.matches.map(m=>m.group).filter(Boolean))].sort();
+  const pekans=[...new Set(idx.matches.map(m=>m.round).filter(Boolean))].sort((a,b)=>rnum(a)-rnum(b)||a.localeCompare(b));
+  gSel.innerHTML=`<option value="">All groups</option>`+groups.map(g=>`<option value="${g}">Group ${g}</option>`).join("");
+  pSel.innerHTML=`<option value="">All pekan</option>`+pekans.map(p=>`<option value="${p}">${p}</option>`).join("");
+  gSel.onchange=()=>applyReplayFilters(true);
+  pSel.onchange=()=>applyReplayFilters(true);
 }
-async function loadMatch(i){
-  const m=idx.matches[i]; document.getElementById("note").textContent="Loading "+m.home+" vs "+m.away+"…";
+async function applyReplayFilters(loadFirst){
+  const g=document.getElementById("grpFilter").value, p=document.getElementById("pekanFilter").value;
+  filteredMatches=idx.matches.filter(m=>(!g||m.group===g)&&(!p||m.round===p))
+    .slice().sort((a,b)=>rnum(a.round)-rnum(b.round)||String(a.home).localeCompare(String(b.home)));
+  const sel=document.getElementById("match");
+  sel.innerHTML="";
+  if(!filteredMatches.length){
+    const o=document.createElement("option");o.textContent="No matches for this filter";sel.appendChild(o);
+    document.getElementById("note").textContent="No replay matches this Group / Pekan filter.";
+    return;
+  }
+  filteredMatches.forEach((m,i)=>{
+    const o=document.createElement("option");o.value=i;
+    const tag=[m.group?`Grp ${m.group}`:"",m.round||""].filter(Boolean).join(" · ");
+    o.textContent=`${tag?tag+": ":""}${m.home} ${fmtScore(m.score)} ${m.away}`;
+    sel.appendChild(o);
+  });
+  sel.onchange=()=>loadMatch(filteredMatches[+sel.value]);
+  if(loadFirst) await loadMatch(filteredMatches[0]);
+}
+async function loadIndex(){
+  idx=await (await fetch("replay/index.json",{cache:"no-store"})).json();
+  populateFilters();
+  await applyReplayFilters(true);
+}
+async function loadMatch(m){
+  if(!m)return;
+  document.getElementById("note").textContent="Loading "+m.home+" vs "+m.away+"…";
   document.getElementById("lblH").textContent=m.home; document.getElementById("lblA").textContent=m.away;
   const raw=await (await fetch("replay/"+m.id+".json")).json();
   frames=raw.frames.map(parseFrame); times=frames.map(f=>f.t);
@@ -82,7 +115,7 @@ async function loadMatch(i){
   // precompute possession (nearest team to ball) + heat grid
   possPre=frames.map(f=>{ if(!f.ball)return null; let best=null,bd=18; for(const p of f.ps){if(p.t>1)continue;const d=Math.hypot(p.x-f.ball.x,p.y-f.ball.y);if(d<bd){bd=d;best=p.t;}} return best;});
   heatGrid=null; cur=0; document.getElementById("seek").value=0;
-  document.getElementById("note").textContent=`${m.home} ${m.score} ${m.away} · ${m.round} · ${frames.length} frames · green = ${m.home} (home), blue = ${m.away} (away). Keys: T trails · C control · S shape · H heatmap · Space play.`;
+  document.getElementById("note").textContent=`${m.home} ${fmtScore(m.score)} ${m.away} · ${m.group?"Group "+m.group+" · ":""}${m.round||""} · ${frames.length} frames · red = ${m.home} (home), blue = ${m.away} (away). Keys: T trails · C control · S shape · H heatmap · Space play.`;
   draw();
 }
 function curIndexByTime(ct){ let lo=0,hi=times.length-1; while(lo<hi){const mid=(lo+hi)>>1; if(times[mid]<ct)lo=mid+1;else hi=mid;} return Math.max(0,lo-1);}

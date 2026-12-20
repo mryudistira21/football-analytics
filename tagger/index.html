@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <meta charset="utf-8">
 <title>Pitchside Tagger</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -105,7 +106,7 @@ input[type=color]{width:34px;height:32px;border:1px solid var(--line);border-rad
 .keys kbd{margin:0 1px}
 
 /* tabs + analysis */
-.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}
 .tabs button{border:0;background:transparent;padding:8px 9px;font-family:var(--font-display);font-size:16px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
 .cmp{width:100%;border-collapse:collapse}
@@ -1837,12 +1838,12 @@ let FIXT=[],HUBEV=null;
 async function tryFetchJSON(paths){for(const p of paths){try{const r=await fetch(p);if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadLeagueData(){
   if(!Squads.clubs().length){
-    const cj=await tryFetchJSON(["clubs.json","../data/clubs.json"]);
+    const cj=await tryFetchJSON(["../data/clubs.json","clubs.json"]);
     if(cj&&Array.isArray(cj.clubs)){Squads.save(cj);sqRefresh()}
   }
-  const cfg=await tryFetchJSON(["fixtures.json","../matches/persiba_2026-27.json"]);
+  const cfg=await tryFetchJSON(["../matches/persiba_2026-27.json","fixtures.json"]);
   if(cfg){const ms=cfg.matches||cfg;FIXT=Array.isArray(ms)?ms.filter(m=>m.home&&m.away):[]}
-  HUBEV=await tryFetchJSON(["match_events.json","../data/match_events.json"]);
+  HUBEV=await tryFetchJSON(["../data/match_events.json","match_events.json"]);
   await loadHubLocal();
   fillPrefill();
 }

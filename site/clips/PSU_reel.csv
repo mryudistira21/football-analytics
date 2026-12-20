@@ -1,0 +1,16 @@
+moment,start_s,end_s,duration_s,start_clock,events,label
+donggala_pasuruan_r1_counter_press_win_3978,3978.6,3986.6,8.0,1:06:19,cp_regain_2pressers,ok
+donggala_pasuruan_r1_transition_risk_1403,1403.7,1411.7,8.0,23:24,turnover_no_regain_0pressers,review
+donggala_pasuruan_r1_final_third_pass_6643,6643.8,6650.8,7.0,1:50:44,pass_fail,ok
+donggala_pasuruan_r1_defensive_action_3979,3979.9,3985.9,6.0,1:06:20,interception_ok,ok
+donggala_pasuruan_r1_counter_press_win_4216,4216.2,4224.2,8.0,1:10:16,cp_regain_4pressers,ok
+donggala_pasuruan_r1_transition_risk_1719,1719.7,1727.7,8.0,28:40,turnover_no_regain_0pressers,review
+donggala_pasuruan_r1_final_third_pass_4709,4709.5,4717.3,7.8,1:18:30,pass_ok,review
+donggala_pasuruan_r1_defensive_action_6521,6521.6,6527.6,6.0,1:48:42,interception_ok,ok
+donggala_pasuruan_r1_counter_press_win_5882,5882.6,5890.6,8.0,1:38:03,cp_regain_3pressers,ok
+donggala_pasuruan_r1_transition_risk_1905,1905.9,1913.9,8.0,31:46,turnover_no_regain_0pressers,review
+donggala_pasuruan_r1_final_third_pass_5127,5127.9,5137.5,9.6,1:25:28,pass_ok,review
+donggala_pasuruan_r1_defensive_action_4875,4875.1,4881.1,6.0,1:21:15,recovery_ok,review
+donggala_pasuruan_r1_counter_press_win_1708,1708.6,1716.6,8.0,28:29,cp_regain_1pressers,review
+donggala_pasuruan_r1_transition_risk_1939,1939.1,1947.1,8.0,32:19,turnover_no_regain_0pressers,review
+donggala_pasuruan_r1_defensive_action_4999,4999.4,5005.4,6.0,1:23:19,recovery_ok,review

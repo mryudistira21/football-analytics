@@ -72,11 +72,12 @@ PAGES = [
     ("2D Replay", "site/replay_viewer.html", "Animated tracking: trails, space control, team shape, heatmap."),
     ("Pressing & Physical", "site/pressing_physical.html", "PPDA press index + physical cards."),
     ("Matchday review (Pekan 8)", "site/md8_review.html", "Sofascore-style MD8 comparison. Switchable matchups live in the Hub → Scouting tab."),
+    ("Club Recommendations (A/B/C)", "site/club_recommendations.html", "All Liga Nusantara clubs: interactive dossier (A), Print/PDF brief (B), video clip playlists & FFmpeg cut scripts (C)."),
 ]
 
 def stage_data():
     hub = REPO / "hub"
-    for f in ("ppda.json", "fmcards.json", "scouting_teams.json"):
+    for f in ("ppda.json", "fmcards.json", "scouting_teams.json", "club_recommendations.json"):
         src = REPO / "data" / f
         if src.exists():
             shutil.copy2(src, SITE / f)
@@ -126,6 +127,12 @@ def main():
         extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
                           ".html": "text/html; charset=utf-8",
                           ".json": "application/json; charset=utf-8"}
+
+        def end_headers(self):
+            path = self.path.split("?")[0]
+            if path.endswith((".html", ".json", ".js", ".css")):
+                self.send_header("Cache-Control", "no-store")
+            super().end_headers()
 
         def _send(self, code, obj):
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")

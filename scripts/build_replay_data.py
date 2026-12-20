@@ -45,13 +45,38 @@ def convert(csv_path, out_path):
               open(out_path, "w"), separators=(",", ":"))
     return len(out)
 
-def meta_for(mid):
+def _group_lookup():
+    name2grp = {}
+    hub_p = ROOT / "hub" / "data.json"
+    if hub_p.exists():
+        for g, rows in (json.load(open(hub_p, encoding="utf-8")).get("standings") or {}).items():
+            for r in rows:
+                name2grp[(r.get("name") or "").strip().lower()] = g
+                name2grp[(r.get("short") or "").strip().lower()] = g
+    clubs_p = ROOT / "data" / "clubs.json"
+    if clubs_p.exists():
+        for c in json.load(open(clubs_p, encoding="utf-8")).get("clubs", []):
+            g = c.get("group") or name2grp.get((c.get("name") or "").strip().lower()) or ""
+            if g:
+                name2grp[(c.get("name") or "").strip().lower()] = g
+                name2grp[(c.get("short") or "").strip().lower()] = g
+    return name2grp
+
+def meta_for(mid, name2grp=None):
     rep = glob.glob(str(RUNS / mid / "report" / "*_team_report.json"))
     if rep:
         j = json.load(open(rep[0]))
-        return {"id": mid, "home": j.get("home"), "away": j.get("away"),
-                "score": j.get("score"), "round": j.get("round")}
-    return {"id": mid, "home": mid, "away": "", "score": None, "round": ""}
+        home, away = j.get("home"), j.get("away")
+        grp = ""
+        if name2grp:
+            for nm in (home, away):
+                k = (nm or "").strip().lower()
+                grp = name2grp.get(k) or next((g for a, g in name2grp.items() if len(a) >= 5 and (a in k or k in a)), "")
+                if grp:
+                    break
+        return {"id": mid, "home": home, "away": away,
+                "score": j.get("score"), "round": j.get("round"), "group": grp}
+    return {"id": mid, "home": mid, "away": "", "score": None, "round": "", "group": ""}
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
@@ -62,13 +87,14 @@ def main():
     if not mids:
         print("No tracking CSVs in runs/ — nothing to build."); return 0
     index = []
+    name2grp = _group_lookup()
     for mid in mids:
         csvp = RUNS / mid / f"{mid}_tracking.csv"
         if not csvp.exists():
             print(f"  skip {mid}: no tracking.csv"); continue
         n = convert(csvp, OUT / f"{mid}.json")
         sz = (OUT / f"{mid}.json").stat().st_size / 1024
-        index.append(meta_for(mid))
+        index.append(meta_for(mid, name2grp))
         print(f"{mid}: {n} frames, {sz:.0f} KB")
     # merge into any existing index (keep matches not rebuilt this run)
     idx_path = OUT / "index.json"

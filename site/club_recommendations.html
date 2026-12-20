@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Liga Nusantara — Club Recommendations (Options A / B / C)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel-2:#1c232d; --line:#26303d;
+  --ink:#e6edf3; --mut:#8b949e; --accent:#3b82f6; --good:#2ea043;
+  --warn:#d29922; --bad:#e5383b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5;font-size:14px}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 64px}
+.topbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.brand h1{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0}
+.brand .sub{font-size:12.5px;color:var(--mut);margin-top:2px}
+.navlinks{display:flex;flex-wrap:wrap;gap:8px}
+.navlinks a{color:var(--mut);text-decoration:none;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.navlinks a:hover{color:var(--ink);border-color:var(--accent)}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+select,button,.btn{background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+select:hover,button:hover,.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.good{background:#1b4728;border-color:var(--good);color:#b7f5c6}
+.btn.warn{background:#3d2c10;border-color:var(--warn);color:#f5d58a}
+.spacer{flex:1}
+
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;border-left:5px solid var(--club-col, var(--accent))}
+.hero h2{margin:0;font-size:24px;line-height:1.2}
+.hero .meta{color:var(--mut);font-size:13px;margin-top:4px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink)}
+.pill.high{border-color:var(--bad);color:#ff9492;background:rgba(229,56,59,.12)}
+.pill.med{border-color:var(--warn);color:#f5d58a;background:rgba(210,153,34,.12)}
+.pill.info{border-color:var(--accent);color:#9cc2ff;background:rgba(59,130,246,.12)}
+.pill.ok{border-color:var(--good);color:#8be9a5;background:rgba(46,160,67,.12)}
+
+.section-title{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:20px 0 10px}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .klabel{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.kpi .kval{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin:2px 0}
+.kpi .ksub{font-size:11.5px;color:var(--mut)}
+.pbar{height:5px;background:#0a0d12;border-radius:3px;overflow:hidden;margin-top:6px}
+.pbar span{display:block;height:100%;background:var(--accent)}
+
+.rec-list{display:grid;gap:12px}
+.rec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;break-inside:avoid}
+.rec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.rec-title{font-size:16px;font-weight:700;margin:0}
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+@media(max-width:720px){.rec-grid{grid-template-columns:1fr}}
+.rec-box{background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px}
+.rec-box b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:3px}
+.clip-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.clip-chip{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;padding:4px 8px;border-radius:6px;background:#0d1520;border:1px solid #283b54;color:#9cc2ff}
+
+.two-col{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+@media(max-width:860px){.two-col{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;break-inside:avoid}
+.panel h3{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.res{font-weight:700;padding:1px 6px;border-radius:4px;font-size:11px}
+.res.W{background:rgba(46,160,67,.2);color:#7ee787}
+.res.D{background:rgba(139,148,158,.2);color:#c9d1d9}
+.res.L{background:rgba(229,56,59,.2);color:#ff9492}
+
+.clip-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.clip-filters button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.qa-banner{background:rgba(210,153,34,.08);border:1px solid rgba(210,153,34,.35);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:12.5px}
+.foot{color:var(--mut);font-size:12px;margin-top:18px;line-height:1.6}
+
+@media print{
+  body{background:#fff;color:#111;font-size:12px}
+  .wrap{max-width:100%;padding:0}
+  .topbar .navlinks,.controls,.clip-filters,.no-print{display:none!important}
+  .hero,.kpi,.rec,.panel,.qa-banner{background:#fff;border-color:#ccc;color:#111}
+  .rec-box,.clip-chip,.pill{background:#f6f8fa;border-color:#ccc;color:#111}
+  .kpi .ksub,.hero .meta,.section-title,.panel h3,th,.foot,.rec-box b{color:#444}
+  .pbar{background:#e5e7eb}
+  .pbar span{background:#1d5fc4!important}
+  .res.W{background:#dcfce7;color:#166534}
+  .res.D{background:#f3f4f6;color:#374151}
+  .res.L{background:#fee2e2;color:#991b1b}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <h1>Liga Nusantara · Club Recommendations</h1>
+      <div class="sub" id="subtitle">Track B automated analysis · Options A (HTML Dossier), B (Print/PDF Brief), C (Video Clip Package)</div>
+    </div>
+    <div class="navlinks no-print">
+      <a href="../_local.html">Local Home</a>
+      <a href="../hub/index.html">League Hub</a>
+      <a href="../tagger/index.html">Pitchside Tagger</a>
+      <a href="replay_viewer.html">2D Replay</a>
+      <a href="pressing_physical.html">Pressing &amp; Physical</a>
+    </div>
+  </div>
+
+  <div class="controls no-print" id="controlsBar">
+    <label>Group:
+      <select id="groupSel">
+        <option value="">All groups</option>
+        <option value="A">Group A</option>
+        <option value="B">Group B</option>
+        <option value="C">Group C</option>
+      </select>
+    </label>
+    <label>Club:
+      <select id="clubSel"></select>
+    </label>
+    <div class="spacer"></div>
+    <button class="btn primary" id="btnStandalone" title="Option A: Self-contained single-club HTML file to share via WhatsApp/email">Option A: Download Club HTML</button>
+    <button class="btn good" id="btnPrint" title="Option B: Clean print layout / Save as PDF">Option B: Print / Save PDF</button>
+    <a class="btn warn" id="btnReel" download>Option C: Tagger Reel CSV</a>
+    <a class="btn" id="btnFfmpeg" download>Option C: FFmpeg Cut Script (.bat)</a>
+  </div>
+
+  <div id="app">Loading club recommendations…</div>
+</div>
+
+<script>
+let DATA = window.__EMBEDDED_CLUB_DATA__ || null;
+let curShort = null;
+let clipCat = "all";
+
+const pct = v => v == null ? "—" : `${Math.round(v * 100)}%`;
+const fmt = (v, u = "", d = 1) => v == null ? "—" : `${Number(v).toFixed(d)}${u}`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function populateClubSelect() {
+  const grp = document.getElementById("groupSel").value;
+  const sel = document.getElementById("clubSel");
+  const clubs = Object.values(DATA.clubs)
+    .filter(c => !grp || c.group === grp)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  sel.innerHTML = clubs.map(c => {
+    const g = c.group ? `[Grp ${c.group}] ` : "";
+    return `<option value="${esc(c.short)}">${esc(g + c.name)} (${c.agg.n} match${c.agg.n > 1 ? "es" : ""})</option>`;
+  }).join("");
+  if (!curShort || !clubs.some(c => c.short === curShort)) {
+    curShort = clubs.find(c => c.short === "BTL")?.short || clubs[0]?.short || null;
+  }
+  if (curShort) sel.value = curShort;
+}
+
+function renderClub() {
+  if (!DATA || !curShort || !DATA.clubs[curShort]) return;
+  const c = DATA.clubs[curShort];
+  const agg = c.agg || {};
+  const avg = DATA.league_avg || {};
+  const pcts = c.percentiles || {};
+  const q = c.quality || {};
+  const st = c.standing;
+
+  document.getElementById("btnReel").href = c.exports?.reel_csv || "#";
+  document.getElementById("btnReel").setAttribute("download", `${c.short}_reel.csv`);
+  document.getElementById("btnFfmpeg").href = c.exports?.ffmpeg_bat || "#";
+  document.getElementById("btnFfmpeg").setAttribute("download", `${c.short}_ffmpeg.bat`);
+
+  const standingTxt = st ? `Rank #${st.rank} · ${st.pts} pts (${st.w}W-${st.d}D-${st.l}L, GD ${st.gd >= 0 ? "+" + st.gd : st.gd})` : "Standings snapshot n/a";
+  const trackedRec = agg.nknown ? `${agg.w}W-${agg.d}D-${agg.l}L (${agg.gf}:${agg.ga} goals)` : "scores pending";
+
+  const kpis = [
+    { label: "Possession Share", val: pct(agg.poss), sub: `League avg ${pct(avg.poss)} · ${pcts.poss ?? "—"}th pct`, p: pcts.poss },
+    { label: "Block Height", val: fmt(agg.block, " m"), sub: `In poss ${fmt(agg.block_in, "m")} · Out ${fmt(agg.block_out, "m")} (avg ${fmt(avg.block, "m")})`, p: pcts.block },
+    { label: "Back Line Depth", val: fmt(agg.def_line, " m"), sub: `League avg ${fmt(avg.def_line, " m")} · ${pcts.def_line ?? "—"}th pct`, p: pcts.def_line },
+    { label: "Team Width / Length", val: `${fmt(agg.width, "m", 0)} / ${fmt(agg.length, "m", 0)}`, sub: `League avg ${fmt(avg.width, "m", 0)} / ${fmt(avg.length, "m", 0)}`, p: pcts.width },
+    { label: "Press Share (Opp 3rd)", val: pct(agg.press), sub: `PPDA proxy ${fmt(agg.ppda_proxy, "", 2)} · avg ${pct(avg.press)}`, p: pcts.press },
+    { label: "Counter-Press Regain", val: pct(agg.cp_regain), sub: `${fmt(agg.cp_pressers, " pressers", 1)} avg · league ${pct(avg.cp_regain)}`, p: pcts.cp_regain },
+    { label: "Tracked Distance", val: fmt(agg.dist_km, " km"), sub: `HI ${fmt(agg.hi_km, " km")} · Sprint ${fmt(agg.sprint_km, " km")}`, p: pcts.dist_km },
+  ];
+
+  const halfBlockDelta = (agg.p1_block != null && agg.p2_block != null) ? (agg.p2_block - agg.p1_block) : null;
+  const halfPossDelta = (agg.p1_poss != null && agg.p2_poss != null) ? (agg.p2_poss - agg.p1_poss) : null;
+
+  const recsHtml = (c.recommendations || []).map(r => {
+    const pcls = r.priority === "HIGH" ? "high" : (r.priority === "MED" ? "med" : "info");
+    const clipsHtml = (r.clips || []).length
+      ? `<div class="clip-chips">${r.clips.map(cl => `<span class="clip-chip" title="${esc(cl.events)}">${esc(cl.match_id)} · ${esc(cl.start_clock)} (${cl.duration_s}s)</span>`).join("")}</div>`
+      : "";
+    return `<div class="rec">
+      <div class="rec-head">
+        <h3 class="rec-title">${esc(r.title)}</h3>
+        <div style="display:flex;gap:6px">
+          <span class="pill ${pcls}">${esc(r.priority)}</span>
+          <span class="pill">${esc(r.category)}</span>
+        </div>
+      </div>
+      <div class="rec-grid">
+        <div class="rec-box"><b>Tracking Evidence</b>${esc(r.evidence)}</div>
+        <div class="rec-box"><b>Tactical Recommendation</b>${esc(r.action)}</div>
+      </div>
+      <div class="rec-box" style="margin-top:8px"><b>Suggested Training Focus</b>${esc(r.drill_focus)}</div>
+      ${clipsHtml}
+    </div>`;
+  }).join("");
+
+  const matchesHtml = (c.matches || []).map(m => {
+    const sc = (m.gf != null && m.ga != null) ? `${m.gf}–${m.ga}` : "—";
+    const rbadge = m.res ? `<span class="res ${m.res}">${m.res}</span>` : "—";
+    const dpill = m.dir_conf === "high" ? "ok" : (m.dir_conf === "medium" ? "info" : "med");
+    return `<tr>
+      <td>${esc(m.round || "—")}</td>
+      <td>${esc(m.ha)} · ${esc(m.opp_name)}</td>
+      <td class="num">${sc} ${rbadge}</td>
+      <td class="num">${pct(m.poss)}</td>
+      <td class="num">${fmt(m.block, "m")}</td>
+      <td class="num">${pct(m.cp_regain)}</td>
+      <td class="num">${fmt(m.dist_km, "k")}</td>
+      <td><span class="pill ${dpill}">${esc(m.dir_conf)}</span></td>
+    </tr>`;
+  }).join("");
+
+  const playersHtml = (c.players || []).length
+    ? `<table><thead><tr><th>#</th><th>Player (OCR/re-ID)</th><th class="num">Min</th><th class="num">Dist</th><th class="num">m/min</th><th class="num">HI</th></tr></thead><tbody>` +
+      c.players.map(p => `<tr><td>${esc(p.number)}</td><td>${esc(p.name)}</td><td class="num">${fmt(p.minutes, "", 1)}</td><td class="num">${p.distance_m} m</td><td class="num">${p.dist_per_min}</td><td class="num">${p.hi_distance_m} m</td></tr>`).join("") +
+      `</tbody></table>`
+    : `<div style="color:var(--mut);font-size:12.5px">No confident OCR shirt numbers resolved for ${esc(c.name)} yet. Confirm track numbers in Pitchside Tagger → Review (Track B) to populate named player cards.</div>`;
+
+  const cats = ["all", "counter_press_win", "transition_risk", "attack_chance", "final_third_pass", "defensive_action"];
+  const catLabels = {
+    all: "All clips",
+    counter_press_win: "Counter-press wins",
+    transition_risk: "Turnover risks",
+    attack_chance: "Shots & crosses",
+    final_third_pass: "Final-3rd passes",
+    defensive_action: "Defensive actions",
+  };
+  const filteredClips = (c.clips || []).filter(cl => clipCat === "all" || cl.category === clipCat);
+  const clipsTable = filteredClips.length
+    ? `<table><thead><tr><th>Match</th><th>Clock</th><th>Dur</th><th>Category</th><th>Event</th><th>Conf</th></tr></thead><tbody>` +
+      filteredClips.map(cl => `<tr>
+        <td style="font-family:monospace;font-size:11.5px">${esc(cl.match_id)}</td>
+        <td style="font-family:monospace">${esc(cl.start_clock)}</td>
+        <td class="num">${cl.duration_s}s</td>
+        <td>${esc(catLabels[cl.category] || cl.category)}</td>
+        <td style="font-family:monospace;font-size:11.5px">${esc(cl.events)}</td>
+        <td><span class="pill ${cl.label === "ok" ? "ok" : "med"}">${esc(cl.label)}</span></td>
+      </tr>`).join("") +
+      `</tbody></table>`
+    : `<div style="color:var(--mut);font-size:12.5px">No clips matched this filter.</div>`;
+
+  const flaggedHtml = (DATA.flagged_matches || []).length && !window.__EMBEDDED_CLUB_DATA__
+    ? `<div class="qa-banner no-print">
+        <b>League Data Quality Watchlist (${DATA.flagged_matches.length} matches needing direction/team verification):</b>
+        ${DATA.flagged_matches.slice(0, 12).map(f => `<span style="display:inline-block;margin:4px 8px 0 0;font-family:monospace;font-size:11.5px">${esc(f.match_id)} (${esc(f.status)})</span>`).join("")}
+        ${DATA.flagged_matches.length > 12 ? `<span style="color:var(--mut)">+${DATA.flagged_matches.length - 12} more in club_recommendations.json</span>` : ""}
+      </div>`
+    : "";
+
+  document.getElementById("app").innerHTML = `
+    <div class="hero" style="--club-col:${esc(c.color || "#3b82f6")}">
+      <div>
+        <h2>${esc(c.name)} <span style="color:var(--mut);font-weight:500;font-size:16px">(${esc(c.short)})</span></h2>
+        <div class="meta">${c.group ? `Group ${esc(c.group)} · ` : ""}${esc(standingTxt)} · Tracked: ${agg.n} match(es) (${esc(trackedRec)})</div>
+        <div class="badges">
+          <span class="pill ok">High dir: ${q.high_matches || 0}</span>
+          <span class="pill info">Med dir: ${q.medium_matches || 0}</span>
+          ${(q.conflict_matches || 0) ? `<span class="pill high">Conflict dir: ${q.conflict_matches}</span>` : ""}
+          ${(q.none_matches || 0) ? `<span class="pill med">Unresolved dir: ${q.none_matches}</span>` : ""}
+          ${halfBlockDelta != null ? `<span class="pill">2H Block Shift: ${halfBlockDelta >= 0 ? "+" : ""}${halfBlockDelta.toFixed(1)} m</span>` : ""}
+          ${halfPossDelta != null ? `<span class="pill">2H Poss Shift: ${halfPossDelta >= 0 ? "+" : ""}${(halfPossDelta * 100).toFixed(1)}%</span>` : ""}
+        </div>
+      </div>
+      <div style="text-align:right;font-size:12px;color:var(--mut)">
+        Generated ${esc(DATA.generated)}<br>
+        Benchmark: ${DATA.total_clubs} Liga Nusantara clubs (${DATA.total_matches_with_report} matches)
+      </div>
+    </div>
+
+    <div class="section-title">Performance Summary vs Liga Nusantara Benchmark</div>
+    <div class="kpi-grid">
+      ${kpis.map(k => `<div class="kpi">
+        <div class="klabel">${esc(k.label)}</div>
+        <div class="kval">${esc(k.val)}</div>
+        <div class="ksub">${esc(k.sub)}</div>
+        <div class="pbar"><span style="width:${k.p ?? 50}%"></span></div>
+      </div>`).join("")}
+    </div>
+
+    <div class="section-title">Actionable Tactical Recommendations</div>
+    <div class="rec-list">${recsHtml}</div>
+
+    <div class="section-title">Match Log &amp; Tracked Player Physical Output</div>
+    <div class="two-col">
+      <div class="panel">
+        <h3>Tracked Matches (${agg.n})</h3>
+        <table>
+          <thead><tr><th>Rd</th><th>Opponent</th><th class="num">Score</th><th class="num">Poss</th><th class="num">Block</th><th class="num">CP%</th><th class="num">Dist</th><th>Dir</th></tr></thead>
+          <tbody>${matchesHtml}</tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3>Top Tracked Players (OCR + Re-ID)</h3>
+        ${playersHtml}
+      </div>
+    </div>
+
+    <div class="section-title">Option C · Coach Video Clip Package (${(c.clips || []).length} clips)</div>
+    <div class="panel">
+      <div class="clip-filters no-print">
+        ${cats.map(cat => `<button class="${clipCat === cat ? "active" : ""}" data-cat="${cat}">${esc(catLabels[cat])}</button>`).join("")}
+      </div>
+      <div style="font-size:12.5px;color:var(--mut);margin-bottom:10px">
+        Import <code>${esc(c.short)}_reel.csv</code> into <b>Pitchside Tagger → Moments → Imported (Track B)</b> to play back-to-back &amp; draw telestrations, or run <code>${esc(c.short)}_ffmpeg.bat</code> locally to cut lossless MP4 clips from <code>D:\\Video-Bola-Analis\\&lt;match_id&gt;.mp4</code>.
+      </div>
+      ${clipsTable}
+    </div>
+
+    ${flaggedHtml}
+
+    <div class="foot">
+      <b>Methodology &amp; Disclaimer:</b> Metrics are broadcast-camera computer vision proxies (Track B: wide-camera frames only). Tracked distance reflects on-camera tracked time rather than full 90-minute optical/GPS tracking. Compare trends across halves and fixtures, and verify flagged direction matches before formal coaching presentations.
+    </div>
+  `;
+
+  document.querySelectorAll(".clip-filters button").forEach(btn => {
+    btn.onclick = () => { clipCat = btn.dataset.cat; renderClub(); };
+  });
+}
+
+function downloadStandaloneHtml() {
+  if (!DATA || !curShort || !DATA.clubs[curShort]) return;
+  const singlePayload = {
+    schema: DATA.schema,
+    generated: DATA.generated,
+    total_matches_with_report: DATA.total_matches_with_report,
+    total_clubs: DATA.total_clubs,
+    league_avg: DATA.league_avg,
+    flagged_matches: [],
+    clubs: { [curShort]: DATA.clubs[curShort] },
+  };
+  const jsonText = JSON.stringify(singlePayload).replace(/<\/script>/gi, "<\\/script>");
+  const docClone = document.documentElement.cloneNode(true);
+  const appEl = docClone.querySelector("#app");
+  if (appEl) appEl.textContent = "Loading…";
+  const ctrlEl = docClone.querySelector("#controlsBar");
+  if (ctrlEl) {
+    ctrlEl.innerHTML = `<span style="color:#8b949e;font-size:12.5px">Standalone Club Dossier · ${esc(DATA.clubs[curShort].name)}</span><div class="spacer"></div><button class="btn good" onclick="window.print()">Print / Save PDF</button>`;
+  }
+  const embedScript = document.createElement("script");
+  embedScript.textContent = `window.__EMBEDDED_CLUB_DATA__ = ${jsonText};`;
+  docClone.querySelector("head").appendChild(embedScript);
+  const html = "<!DOCTYPE html>\n" + docClone.outerHTML;
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${curShort}_club_dossier.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+async function init() {
+  if (!DATA) {
+    try {
+      const r = await fetch("club_recommendations.json", { cache: "no-store" });
+      DATA = await r.json();
+    } catch (e) {
+      document.getElementById("app").innerHTML = `<div class="panel">Could not load <code>club_recommendations.json</code>. Run <code>python scripts/build_club_recommendations.py</code> and open via <code>http://localhost:8000/site/club_recommendations.html</code>.</div>`;
+      return;
+    }
+  }
+  const params = new URLSearchParams(location.search);
+  const qClub = (params.get("club") || "").toUpperCase();
+  if (qClub && DATA.clubs[qClub]) curShort = qClub;
+
+  if (window.__EMBEDDED_CLUB_DATA__) {
+    curShort = Object.keys(DATA.clubs)[0];
+  } else {
+    populateClubSelect();
+    document.getElementById("groupSel").onchange = () => { populateClubSelect(); renderClub(); };
+    document.getElementById("clubSel").onchange = e => { curShort = e.target.value; clipCat = "all"; renderClub(); };
+    document.getElementById("btnStandalone").onclick = downloadStandaloneHtml;
+    document.getElementById("btnPrint").onclick = () => window.print();
+  }
+  renderClub();
+}
+
+init();
+</script>
+</body>
+</html>

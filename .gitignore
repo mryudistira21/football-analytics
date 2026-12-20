@@ -39,3 +39,9 @@ hub/ppda.json
 hub/fmcards.json
 hub/scouting_teams.json
 site/scouting_teams.json
+hub/club_recommendations.json
+site/club_recommendations.json
+
+#File
+*.pdf
+*.xlsx
