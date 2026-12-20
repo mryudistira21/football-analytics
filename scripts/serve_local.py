@@ -32,7 +32,7 @@ SITE = REPO / "site"
 # data/local/ is git-ignored: git push never uploads it and git pull never touches it.
 # Each save keeps the previous file in data/local/backups/ (last 50 per file).
 LOCAL = REPO / "data" / "local"
-EDIT_FILES = {"clubs": "club_edits.json", "fixtures": "fixture_edits.json"}
+EDIT_FILES = {"clubs": "club_edits.json", "fixtures": "fixture_edits.json", "pipeline": "pipeline.json"}
 # Files the hub may write into the repo, only when you press "Write to data/…".
 REPO_FILES = {"clubs.json": REPO / "data" / "clubs.json",
               "match_events.json": REPO / "data" / "match_events.json"}

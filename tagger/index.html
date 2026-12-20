@@ -92,6 +92,12 @@ input[type=color]{width:34px;height:32px;border:1px solid var(--line);border-rad
 .step{font-family:var(--font-display);font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent)}
 .outbar{border:1px dashed var(--line);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface-2);margin-top:8px}
 .outbar .outs .btn{font-weight:600}
+.shotdet{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr);gap:12px;align-items:start}
+.shotdet .seg{margin:4px 0}
+.goalmouth{width:100%;max-width:360px;display:block;border:1px solid var(--line);border-radius:4px;cursor:crosshair;margin-top:4px}
+.gmgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.gmgrid .goalmouth{cursor:default;max-width:none}
+@media (max-width:700px){.shotdet,.gmgrid{grid-template-columns:1fr}}
 .btn.goal{background:var(--ok);border-color:var(--ok);color:#fff}
 .teambtn{border:2px solid var(--line);background:var(--surface-2);border-radius:6px;padding:6px 10px;font-weight:600;display:inline-flex;align-items:center;gap:8px;max-width:100%}
 .teambtn[aria-pressed="true"]{border-color:var(--ink);background:var(--surface)}
@@ -363,7 +369,7 @@ table.grid th.n{text-align:right}
       <div class="keys">
         <kbd>Q</kbd>/<kbd>W</kbd> team · <kbd>P</kbd> pass · <kbd>C</kbd> cross · <kbd>S</kbd> shot · <kbd>T</kbd> tackle · <kbd>I</kbd> interception · <kbd>R</kbd> recovery · <kbd>L</kbd> clearance · <kbd>F</kbd> foul ·
         digits = player # (after the end click: receiver #) · <kbd>Enter</kbd>/<kbd>X</kbd> complete/incomplete or won/lost ·
-        <kbd>G</kbd> <kbd>O</kbd> <kbd>F</kbd> <kbd>B</kbd> shot outcome · <kbd>H</kbd> header · <kbd>A</kbd> start from last ball · <kbd>Z</kbd> undo · <kbd>Space</kbd> play · <kbd>←</kbd>/<kbd>→</kbd> 3 s (<kbd>Shift</kbd> 10 s)
+        <kbd>G</kbd> goal · <kbd>O</kbd> saved · <kbd>B</kbd> blocked · <kbd>L</kbd> off the line · <kbd>F</kbd> wide · <kbd>V</kbd> over · <kbd>P</kbd> woodwork · <kbd>K</kbd> keeper spot · <kbd>H</kbd> header · <kbd>A</kbd> start from last ball · <kbd>Z</kbd> undo · <kbd>Space</kbd> play · <kbd>←</kbd>/<kbd>→</kbd> 3 s (<kbd>Shift</kbd> 10 s)
       </div>
       <p class="note" style="margin:6px 0 0">Click the pitch as the camera shows it. The analysis flips every team to attack left → right.</p>
     </section>
@@ -474,8 +480,23 @@ let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;
 const TYPES={pass:"Pass",cross:"Cross",shot:"Shot",tackle:"Tackle",interception:"Interception",recovery:"Recovery",clearance:"Clearance",foul:"Foul"};
 const DEF=["tackle","interception","recovery","clearance","foul"];
 const INSTANT=["interception","recovery","clearance","foul"];
-const OUTS={pass:["ok","fail"],cross:["ok","fail"],shot:["goal","on","off","blocked"],tackle:["won","lost"],interception:["ok"],recovery:["ok"],clearance:["ok"],foul:["ok"]};
-const labelOut=o=>({ok:"complete",fail:"incomplete",goal:"goal",on:"on target",off:"off target",blocked:"blocked",won:"won",lost:"lost"}[o]||o);
+/* Shot outcomes. "on" = saved by the keeper and "off" = off target (no detail) are kept from older files.
+   own goal (og): the attack forced it in — counts for the team's score, not in shots, xG or the player's goals. */
+const SHOT_OUTS=["goal","on","offline","blocked","wide","over","post","off","og"];
+const OUTS={pass:["ok","fail"],cross:["ok","fail"],shot:SHOT_OUTS,tackle:["won","lost"],interception:["ok"],recovery:["ok"],clearance:["ok"],foul:["ok"]};
+const labelOut=o=>({ok:"complete",fail:"incomplete",goal:"goal",on:"saved",offline:"cleared off the line",blocked:"blocked",wide:"wide",over:"over the bar",post:"hit the woodwork",off:"off target",og:"own goal",won:"won",lost:"lost"}[o]||o);
+const isGoalOut=o=>o==="goal"||o==="og";
+const isOnT=o=>o==="goal"||o==="on"||o==="offline";
+const isOffT=o=>o==="off"||o==="wide"||o==="over"||o==="post";
+const isRealShot=e=>e.type==="shot"&&e.out!=="og";
+/* where the ball went, seen from the shooter: gy = metres from the LEFT post (0–7.32 inside), gz = height (0–2.44 under the bar) */
+const GOAL_W=7.32,GOAL_H=2.44;
+function gmZone(gy,gz){if(gy==null||gz==null)return"";
+  if(gz>GOAL_H)return gy<0?"over, left":gy>GOAL_W?"over, right":"over the bar";
+  if(gy<0)return"wide left";if(gy>GOAL_W)return"wide right";
+  return(gz>=GOAL_H/2?"high ":"low ")+(gy<GOAL_W/3?"left":gy>2*GOAL_W/3?"right":"centre")}
+/* pass situations (set pieces); shots also use "corner" and "sp" (indirect free kick) for the phase they came from */
+const PSITS=[["open","Open play"],["corner","Corner"],["fk","Free kick"],["throw","Throw-in"],["gk","Goal kick"]];
 const isPassLike=e=>e.type==="pass"||e.type==="cross";
 
 /* review / confidence state on an event: unmarked → review → wrong → ok → unmarked */
@@ -620,8 +641,10 @@ function demoEvents(){
       holder=rcv;x=ex;y=ey;
       if(cross||(x>80&&r()<0.33)){clock+=2;
         const sx=cross?ex:clamp(x+r()*8,80,103),sy=cross?ey:clamp(jit(34,12),12,56);
-        const out=r()<0.13?"goal":r()<0.42?"on":r()<0.78?"off":"blocked";
-        add({clock,team,type:"shot",p:String(holder),x:sx,y:sy,ex:null,ey:null,body:cross?"head":"foot",sit:"open",ast:pe.id,out});
+        const q=r(),out=q<0.13?"goal":q<0.4?"on":q<0.62?"wide":q<0.76?"over":q<0.8?"post":"blocked";
+        const gy=out==="wide"?(r()<0.5?-0.4-r():GOAL_W+0.4+r()):0.3+r()*(GOAL_W-0.6),gz=out==="over"?GOAL_H+0.2+r()*0.8:out==="blocked"?null:r()*GOAL_H*0.95;
+        add({clock,team,type:"shot",p:String(holder),x:sx,y:sy,ex:null,ey:null,body:cross?"head":"foot",sit:"open",ast:pe.id,out,
+          gy:out==="blocked"?null:Math.round(gy*100)/100,gz:gz==null?null:Math.round(gz*100)/100,gkx:out==="blocked"?null:Math.round((102.5+r()*2)*10)/10,gky:out==="blocked"?null:Math.round((34+(r()*2-1)*2)*10)/10});
         team=1-team;ended=true;break}
     }
     if(!ended){clock+=2;const opp=1-team;const dn=[4,5,6,8,2,3][Math.floor(r()*6)];
@@ -727,7 +750,8 @@ function svgPoint(evt){
 }
 function startAt(x,y){
   const g=S.tag;
-  Object.assign(g,{sx:x,sy:y,ex:null,ey:null,...nowTimes(),body:"foot",foot:"",sit:"open",astOn:undefined,astFor:undefined});
+  Object.assign(g,{sx:x,sy:y,ex:null,ey:null,...nowTimes(),body:"foot",foot:"",sit:"open",astOn:undefined,astFor:undefined,
+    psit:S.nextPsit||"open",gy:null,gz:null,gkx:null,gky:null,pick:"end"});S.nextPsit=null;
   if(INSTANT.includes(S.type)){g.stage="outcome";commit("ok");return}
   if(S.src==="video"&&videoLoaded&&$("#autoPause").checked&&!video.paused){video.pause();S.pausedByTag=true}
   if(S.type==="shot"||S.type==="tackle"){g.stage="outcome";openOutcome()}else g.stage="end";
@@ -739,6 +763,7 @@ tagSvg.addEventListener("click",evt=>{
   const [x,y]=svgPoint(evt),g=S.tag;
   if(g.stage==="start"){startAt(x,y);return}
   if(isPassLike({type:S.type})&&(g.stage==="end"||g.stage==="outcome")){g.ex=x;g.ey=y;g.stage="outcome";openOutcome()}
+  else if(S.type==="shot"&&g.stage==="outcome"){if(g.pick==="gk"){g.gkx=x;g.gky=y;g.pick="end"}else{g.ex=x;g.ey=y}openOutcome()}
   numFocus();drawTagPitch();renderHint();
 });
 function continueFromLast(){
@@ -775,6 +800,17 @@ function candidateAssist(){
     if(pool[0].rcv&&pool[0].rcv!==shooter)return null;}
   return pool[0];
 }
+function goalMouthSvg(g,shots){
+  // x = metres from the left post (shooter's view), y = 3.3 - height
+  let s=`<rect x="-2" y="0" width="${GOAL_W+4}" height="3.3" fill="var(--surface)"/><rect x="-2" y="${3.3-0.02}" width="${GOAL_W+4}" height=".3" fill="#2f7a46" opacity=".35"/>
+    <rect x="0" y="${3.3-GOAL_H}" width="${GOAL_W}" height="${GOAL_H}" fill="none" stroke="var(--ink)" stroke-width=".09"/>
+    ${[1,2].map(k=>`<line x1="${GOAL_W*k/3}" x2="${GOAL_W*k/3}" y1="${3.3-GOAL_H}" y2="3.3" stroke="var(--line)" stroke-width=".03" stroke-dasharray=".12 .12"/>`).join("")}
+    <line x1="0" x2="${GOAL_W}" y1="${3.3-GOAL_H/2}" y2="${3.3-GOAL_H/2}" stroke="var(--line)" stroke-width=".03" stroke-dasharray=".12 .12"/>`;
+  (shots||[]).forEach(e=>{if(e.gy==null)return;const c=isGoalOut(e.out)?teamColor(e.team):"none";
+    s+=`<circle cx="${e.gy}" cy="${3.3-e.gz}" r="${0.12+Math.sqrt(e.xg||0)*0.35}" fill="${c}" stroke="${teamColor(e.team)}" stroke-width=".05"><title>${esc(teamName(e.team))} ${esc(pLabel(e.team,e.p))} ${fmt(e.clock)} — ${labelOut(e.out)}, ${esc(gmZone(e.gy,e.gz))}, xG ${f2(e.xg)}</title></circle>`});
+  if(g&&g.gy!=null)s+=`<circle cx="${g.gy}" cy="${3.3-g.gz}" r=".18" fill="${teamColor(S.team)}" stroke="#000" stroke-width=".04"/>`;
+  return`<svg ${g?'id="gmSvg"':""} class="goalmouth" viewBox="-2 0 ${GOAL_W+4} 3.4" role="img" aria-label="Goal mouth">${s}</svg>`;
+}
 function openOutcome(){
   const ob=$("#outbar"),g=S.tag;ob.hidden=false;
   if(S.type==="shot"){
@@ -782,13 +818,25 @@ function openOutcome(){
     if(g.astFor!==(a?a.id:null)){g.ast=a?a.id:null;g.astOn=!!a;g.astFor=a?a.id:null}
     ob.innerHTML=`<div class="row"><span class="label">Body</span><div class="seg" role="group"><button data-body="foot" aria-pressed="${g.body==="foot"}">Foot</button><button data-body="head" aria-pressed="${g.body==="head"}">Head <kbd>H</kbd></button></div>
       ${g.body==="foot"?`<div class="seg" role="group" title="Which foot (optional)"><button data-foot="right" aria-pressed="${g.foot==="right"}">Right</button><button data-foot="left" aria-pressed="${g.foot==="left"}">Left</button><button data-foot="" aria-pressed="${!g.foot}">?</button></div>`:""}
-      <span class="label">Situation</span><div class="seg" role="group"><button data-sit="open" aria-pressed="${g.sit==="open"}">Open play</button><button data-sit="fk" aria-pressed="${g.sit==="fk"}">Direct free kick</button><button data-sit="pen" aria-pressed="${g.sit==="pen"}">Penalty</button></div></div>
+      <span class="label">Situation</span><div class="seg" role="group"><button data-sit="open" aria-pressed="${g.sit==="open"}">Open play</button><button data-sit="corner" aria-pressed="${g.sit==="corner"}" title="Shot in the phase after a corner">From corner</button><button data-sit="sp" aria-pressed="${g.sit==="sp"}" title="Shot after an indirect free kick or long throw">Other set piece</button><button data-sit="fk" aria-pressed="${g.sit==="fk"}">Direct free kick</button><button data-sit="pen" aria-pressed="${g.sit==="pen"}">Penalty</button></div></div>
       <div class="row">${a?`<label class="chip"><input type="checkbox" id="astChk" ${g.astOn?"checked":""}> Assisted by ${esc(TYPES[a.type].toLowerCase())} from ${esc(pLabel(a.team,a.p))} at ${fmt(a.clock)}</label>`:`<span class="note">No completed pass to this shooter in the last 20 s, so no assist is linked.</span>`}
       <span class="chip mono" id="xgPrev"></span></div>
-      <div class="row outs"><button class="btn goal" data-out="goal">Goal <kbd>G</kbd></button><button class="btn" data-out="on">Saved / on target <kbd>O</kbd></button><button class="btn" data-out="off">Off target <kbd>F</kbd></button><button class="btn" data-out="blocked">Blocked <kbd>B</kbd></button><button class="btn ghost" id="cancelTag">Cancel <kbd>Esc</kbd></button></div>`;
+      <div class="shotdet">
+        <div><span class="label">Where it went <span class="muted">(click the goal; outside the frame = wide / over)</span></span>${goalMouthSvg(g)}
+          <div class="note">${g.gy!=null?`${esc(gmZone(g.gy,g.gz))} <button class="btn small ghost" id="gmClear">Clear</button>`:"Optional — skip for blocked shots."}</div></div>
+        <div><span class="label">On the pitch <span class="muted">(click the pitch)</span></span>
+          <div class="seg" role="group"><button data-pick="end" aria-pressed="${g.pick!=="gk"}">Ball end point</button><button data-pick="gk" aria-pressed="${g.pick==="gk"}">Keeper position <kbd>K</kbd></button></div>
+          <div class="note">${g.ex!=null?"End point set":"End point: where it was blocked, saved or crossed the line (optional)"} · ${g.gkx!=null?"keeper set":"keeper: optional"}${g.ex!=null||g.gkx!=null?` <button class="btn small ghost" id="ptClear">Clear</button>`:""}</div></div>
+      </div>
+      <div class="row outs"><button class="btn goal" data-out="goal">Goal <kbd>G</kbd></button><button class="btn" data-out="on">Saved by keeper <kbd>O</kbd></button><button class="btn" data-out="blocked">Blocked <kbd>B</kbd></button><button class="btn" data-out="offline" title="On target, cleared off the line by a defender">Off the line <kbd>L</kbd></button><button class="btn" data-out="wide">Wide <kbd>F</kbd></button><button class="btn" data-out="over">Over <kbd>V</kbd></button><button class="btn" data-out="post">Woodwork <kbd>P</kbd></button><button class="btn" data-out="og" title="Forced in by a defender: counts for the score, not in shots or xG">Own goal</button><button class="btn ghost" id="cancelTag">Cancel <kbd>Esc</kbd></button></div>`;
     ob.querySelectorAll("[data-body]").forEach(b=>b.onclick=()=>{g.body=b.dataset.body;openOutcome()});
     ob.querySelectorAll("[data-foot]").forEach(b=>b.onclick=()=>{g.foot=b.dataset.foot;openOutcome()});
     ob.querySelectorAll("[data-sit]").forEach(b=>b.onclick=()=>{g.sit=b.dataset.sit;openOutcome()});
+    ob.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{g.pick=b.dataset.pick;openOutcome()});
+    const gm=ob.querySelector("#gmSvg");if(gm)gm.addEventListener("click",ev=>{const pt=gm.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(gm.getScreenCTM().inverse());
+      g.gy=Math.round(clamp(q.x,-2,GOAL_W+2)*100)/100;g.gz=Math.round(clamp(3.3-q.y,0,3.3)*100)/100;openOutcome()});
+    const gc=$("#gmClear");if(gc)gc.onclick=()=>{g.gy=g.gz=null;openOutcome()};
+    const pc=$("#ptClear");if(pc)pc.onclick=()=>{g.ex=g.ey=g.gkx=g.gky=null;openOutcome()};
     const ch=$("#astChk");if(ch)ch.onchange=()=>{g.astOn=ch.checked};
     $("#xgPrev").textContent="xG "+f2(buildEvent(null).xg);
   }else if(S.type==="tackle"){
@@ -797,7 +845,9 @@ function openOutcome(){
     const pv=buildEvent("ok"),xa=xtAdded(pv);
     ob.innerHTML=`<div class="row outs"><button class="btn primary" data-out="ok">Complete <kbd>Enter</kbd></button><button class="btn" data-out="fail">Incomplete <kbd>X</kbd></button><button class="btn ghost" id="cancelTag">Cancel <kbd>Esc</kbd></button>
       <span class="chip mono">xT if complete ${xa>=0?"+":""}${f3(xa)}${isProgressive(pv)?" · progressive":""}${intoBox(pv)?" · into box":""}</span></div>
-      <span class="note">Type the receiver's shirt number now (it goes to Receiver #). Click the pitch again to move the end point.</span>`;
+      <div class="row"><span class="label">Situation</span><div class="seg" role="group">${PSITS.map(([k,l])=>`<button data-psit="${k}" aria-pressed="${(g.psit||"open")===k}">${l}</button>`).join("")}</div></div>
+      <span class="note">Type the receiver's shirt number now (it goes to Receiver #). Click the pitch again to move the end point. Set pieces: pick Corner, Free kick, Throw-in or Goal kick before Complete.</span>`;
+    ob.querySelectorAll("[data-psit]").forEach(b=>b.onclick=()=>{g.psit=b.dataset.psit;openOutcome()});
   }
   ob.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>commit(b.dataset.out));
   $("#cancelTag").onclick=cancelTag;
@@ -806,13 +856,15 @@ function buildEvent(out){
   const g=S.tag,team=S.team,half=S.half;
   let [x,y]=norm(team,half,g.sx,g.sy);
   let ex=null,ey=null;
-  if(isPassLike({type:S.type})&&g.ex!=null)[ex,ey]=norm(team,half,g.ex,g.ey);
+  if((isPassLike({type:S.type})||S.type==="shot")&&g.ex!=null)[ex,ey]=norm(team,half,g.ex,g.ey);
   if(S.type==="shot"&&g.sit==="pen"){x=94;y=34}
   const r1=v=>v==null?null:Math.round(v*10)/10;
   const e={id:uid(),c:0,half,clock:Math.round(g.clock*10)/10,t:g.t==null?null:Math.round(g.t*10)/10,team,type:S.type,p:$("#pnum").value.trim(),
     x:r1(x),y:r1(y),ex:r1(ex),ey:r1(ey),out:out||null};
-  if(isPassLike(e))e.rcv=out==="ok"?$("#rnum").value.trim():"";
-  if(S.type==="shot"){e.body=g.body;e.foot=g.body==="foot"?(g.foot||""):"";e.sit=g.sit;e.ast=g.astOn?g.ast:null}
+  if(isPassLike(e)){e.rcv=out==="ok"?$("#rnum").value.trim():"";if(g.psit&&g.psit!=="open")e.sp=g.psit}
+  if(S.type==="shot"){e.body=g.body;e.foot=g.body==="foot"?(g.foot||""):"";e.sit=g.sit;e.ast=g.astOn&&out!=="og"?g.ast:null;
+    if(g.gy!=null&&out!=="blocked"){e.gy=g.gy;e.gz=g.gz}
+    if(g.gkx!=null){const [kx,ky]=norm(team,half,g.gkx,g.gky);e.gkx=r1(kx);e.gky=r1(ky)}}
   e.xg=xgOf(e);return e;
 }
 function commit(out){
@@ -823,7 +875,7 @@ function commit(out){
   S.events.push(e);markDirty(e.c);
   let msg=`${teamName(e.team)} ${TYPES[e.type].toLowerCase()}${e.p?" #"+e.p:""}`;
   if(isPassLike(e))msg+=e.out==="ok"?` → ${e.rcv?"#"+e.rcv:"?"}`:" — lost";
-  else if(e.type==="shot")msg+=` — ${labelOut(e.out)} · xG ${f2(e.xg)}`;
+  else if(e.type==="shot")msg+=` — ${labelOut(e.out)}${e.gy!=null?" ("+gmZone(e.gy,e.gz)+")":""}${e.out==="og"?"":" · xG "+f2(e.xg)}`;
   else if(e.type==="tackle")msg+=` — ${e.out}`;
   toast(msg);
   let nextP="",auto=false;
@@ -885,6 +937,7 @@ function drawTagPitch(){
   if(g.stage!=="start"&&g.sx!=null){
     if(g.ex!=null)s+=`<line x1="${g.sx}" y1="${g.sy}" x2="${g.ex}" y2="${g.ey}" stroke="${col}" stroke-width=".7" stroke-linecap="round"/><circle cx="${g.ex}" cy="${g.ey}" r="1" fill="${col}" stroke="#000" stroke-width=".2"/>`;
     else if(S.type==="shot")s+=`<line x1="${g.sx}" y1="${g.sy}" x2="${r?PL:0}" y2="34" stroke="${col}" stroke-width=".5" stroke-dasharray="1 1"/>`;
+    if(S.type==="shot"&&g.gkx!=null)s+=`<rect x="${g.gkx-1}" y="${g.gky-1}" width="2" height="2" rx=".4" fill="#ffd23f" stroke="#000" stroke-width=".25"><title>Keeper</title></rect>`;
     s+=`<circle cx="${g.sx}" cy="${g.sy}" r="1.4" fill="${col}" stroke="#000" stroke-width=".25"/>`;
   }
   tagSvg.innerHTML=s;
@@ -915,7 +968,8 @@ document.addEventListener("keydown",e=>{
   if(g.stage==="outcome"){
     if(S.type==="shot"){
       if(k==="h"){g.body=g.body==="head"?"foot":"head";openOutcome();return}
-      const m={g:"goal",o:"on",f:"off",b:"blocked"}[k];if(m){commit(m);return}
+      if(k==="k"){g.pick=g.pick==="gk"?"end":"gk";openOutcome();return}
+      const m={g:"goal",o:"on",f:"wide",b:"blocked",v:"over",p:"post",l:"offline"}[k];if(m){commit(m);return}
     }else if(S.type==="tackle"){
       if(e.key==="Enter"){e.preventDefault();commit("won");return}
       if(k==="x"){commit("lost");return}
@@ -935,7 +989,7 @@ $("#pnum").addEventListener("input",()=>{S.pAuto=false;renderHint()});
 function AEV(){const p=S.f.period;if(!p||p==="all")return S.events;if(p==="et")return S.events.filter(e=>e.half>=3);return S.events.filter(e=>String(e.half)===p)}
 function teamStats(t,evs){const EV=evs||AEV();
   const E=EV.filter(e=>e.team===t), O=EV.filter(e=>e.team!==t);
-  const P=E.filter(e=>e.type==="pass"),C=E.filter(e=>e.type==="cross"),PC=E.filter(isPassLike),Sh=E.filter(e=>e.type==="shot");
+  const P=E.filter(e=>e.type==="pass"),C=E.filter(e=>e.type==="cross"),PC=E.filter(isPassLike),Sh=E.filter(isRealShot);
   const astIds=new Set(Sh.filter(s=>s.ast).map(s=>s.ast));
   const xg=Sh.reduce((a,s)=>a+s.xg,0);
   const ft=P.filter(e=>e.ex!=null&&e.ex>=70);
@@ -944,7 +998,10 @@ function teamStats(t,evs){const EV=evs||AEV();
   const oppBuild=O.filter(e=>isPassLike(e)&&e.x<63).length;
   const ftAll=PC.filter(e=>e.x>=70).length, ftOpp=O.filter(e=>isPassLike(e)&&e.x>=70).length;
   return{passes:P.length,passOk:P.filter(e=>e.out==="ok").length,crosses:C.length,crossOk:C.filter(e=>e.out==="ok").length,
-    pc:PC.length,shots:Sh.length,onT:Sh.filter(s=>s.out==="goal"||s.out==="on").length,goals:Sh.filter(s=>s.out==="goal").length,
+    pc:PC.length,shots:Sh.length,onT:Sh.filter(s=>isOnT(s.out)).length,goals:E.filter(s=>s.type==="shot"&&isGoalOut(s.out)).length,
+    og:E.filter(s=>s.type==="shot"&&s.out==="og").length,saved:Sh.filter(s=>s.out==="on").length,blocked:Sh.filter(s=>s.out==="blocked").length,
+    offT:Sh.filter(s=>isOffT(s.out)).length,wood:Sh.filter(s=>s.out==="post").length,offline:Sh.filter(s=>s.out==="offline").length,
+    sp:PC.filter(e=>e.sp==="corner"||e.sp==="fk").length,spShots:Sh.filter(s=>["corner","sp","fk"].includes(s.sit)).length,spXg:Sh.filter(s=>["corner","sp","fk"].includes(s.sit)).reduce((a,s)=>a+s.xg,0),
     xg,xa:Sh.filter(s=>s.ast).reduce((a,s)=>a+s.xg,0),npxg:Sh.filter(s=>s.sit!=="pen").reduce((a,s)=>a+s.xg,0),kp:astIds.size,
     ft:ft.length,ftOk:ft.filter(e=>e.out==="ok").length,xgPerShot:Sh.length?xg/Sh.length:0,boxShots:Sh.filter(s=>inBox(s.x,s.y)).length,
     xt:PC.reduce((a,e)=>a+xtAdded(e),0),prog:PC.filter(isProgressive).length,box:PC.filter(intoBox).length,lost:PC.filter(e=>e.out==="fail").length,
@@ -965,11 +1022,11 @@ function renderBoard(){
 }
 
 function xgRace(){
-  const EV=AEV(), sh=EV.filter(e=>e.type==="shot").sort((a,b)=>a.clock-b.clock);
+  const EV=AEV(), sh=EV.filter(e=>e.type==="shot").sort((a,b)=>a.clock-b.clock);   // own goals add no xG but get a goal dot
   const last=Math.max(0,...EV.map(e=>e.clock));
   const maxT=Math.max(5400,Math.ceil(last/300)*300);
   const W=640,H=210,L=36,R=56,T=12,B=26;
-  const tot=[0,1].map(t=>sh.filter(s=>s.team===t).reduce((a,s)=>a+s.xg,0));
+  const tot=[0,1].map(t=>sh.filter(s=>s.team===t&&s.out!=="og").reduce((a,s)=>a+s.xg,0));
   const raw=Math.max(0.5,...tot)*1.12, step=raw>3?1:raw>1.5?0.5:raw>0.8?0.25:0.1, yMax=Math.ceil(raw/step)*step;
   const sx=t=>L+(t/maxT)*(W-L-R), sy=v=>H-B-(v/yMax)*(H-T-B);
   let s="";
@@ -978,8 +1035,8 @@ function xgRace(){
   s+=`<line x1="${sx(2700)}" x2="${sx(2700)}" y1="${T}" y2="${H-B}" stroke="var(--muted)" stroke-dasharray="3 3"/><text x="${sx(2700)+4}" y="${T+10}" font-size="10" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif">HT</text>`;
   [0,1].forEach(t=>{
     let cum=0,d=`M${sx(0)} ${sy(0)}`,dots="";
-    sh.filter(e=>e.team===t).forEach(e=>{d+=` H${sx(e.clock)}`;cum+=e.xg;d+=` V${sy(cum)}`;
-      if(e.out==="goal")dots+=`<circle cx="${sx(e.clock)}" cy="${sy(cum)}" r="5" fill="${teamColor(t)}" stroke="var(--ink)" stroke-width="1.5"><title>${esc(teamName(t))} goal ${fmt(e.clock)} — ${esc(pLabel(t,e.p))}, xG ${f2(e.xg)}</title></circle>`;});
+    sh.filter(e=>e.team===t).forEach(e=>{d+=` H${sx(e.clock)}`;if(e.out!=="og")cum+=e.xg;d+=` V${sy(cum)}`;
+      if(isGoalOut(e.out))dots+=`<circle cx="${sx(e.clock)}" cy="${sy(cum)}" r="5" fill="${teamColor(t)}" stroke="var(--ink)" stroke-width="1.5"><title>${esc(teamName(t))} goal ${fmt(e.clock)} — ${esc(pLabel(t,e.p))}, xG ${f2(e.xg)}</title></circle>`;});
     d+=` H${sx(Math.max(last,1))}`;
     s+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-opacity=".18" stroke-width="5" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${teamColor(t)}" stroke-width="2.6" stroke-linejoin="round"/>${dots}`;
     s+=`<text x="${sx(Math.max(last,1))+6}" y="${sy(cum)+4}" font-size="12" font-weight="600" fill="var(--ink)" font-family="IBM Plex Mono, monospace">${f2(cum)}</text>`;
@@ -1003,8 +1060,18 @@ function renderSummary(){
    ${row("Non-penalty xG",f2(a.npxg),f2(b.npxg),a.npxg,b.npxg)}
    ${row("xA (assisted shots' xG)",f2(a.xa),f2(b.xa),a.xa,b.xa)}
    ${row("Shots / on target",`${a.shots}/${a.onT}`,`${b.shots}/${b.onT}`,a.shots,b.shots)}
+   ${row("Saved by keeper",a.saved,b.saved,a.saved,b.saved)}
+   ${row("Blocked",a.blocked,b.blocked,a.blocked,b.blocked)}
+   ${row("Off target (wide, over, woodwork)",a.offT,b.offT,a.offT,b.offT)}
+   ${a.wood+b.wood?row("Hit the woodwork",a.wood,b.wood,a.wood,b.wood):""}
+   ${a.offline+b.offline?row("Cleared off the line",a.offline,b.offline,a.offline,b.offline):""}
+   ${a.og+b.og?row("Own goals in their favour",a.og,b.og,a.og,b.og):""}
    ${row("Shots inside the box",a.boxShots,b.boxShots,a.boxShots,b.boxShots)}
    ${row("xG per shot",f2(a.xgPerShot),f2(b.xgPerShot),a.xgPerShot,b.xgPerShot)}
+   ${sec("Set pieces")}
+   ${row("Corners and free kicks delivered",a.sp,b.sp,a.sp,b.sp)}
+   ${row("Shots from set pieces",a.spShots,b.spShots,a.spShots,b.spShots)}
+   ${row("xG from set pieces",f2(a.spXg),f2(b.spXg),a.spXg,b.spXg)}
    ${sec("Ball progression")}
    ${row("Possession (pass share)",pct(a.pc,tot),pct(b.pc,tot),a.pc,b.pc)}
    ${row("xT from passes",f2(a.xt),f2(b.xt),Math.max(0,a.xt),Math.max(0,b.xt))}
@@ -1037,7 +1104,7 @@ function playerRows(){
       if(e.type==="pass"){r.pa++;if(e.out==="ok")r.po++}else{r.ca++;if(e.out==="ok")r.co++}
       r.xt+=xtAdded(e);if(isProgressive(e))r.prog++;if(intoBox(e))r.box++;
       if(e.out==="ok"&&e.rcv)get(e.team,e.rcv).rcv++;
-    }else if(e.type==="shot"){r.sh++;if(e.out==="goal")r.g++;r.xg+=e.xg;
+    }else if(e.type==="shot"){if(e.out==="og")return;r.sh++;if(e.out==="goal")r.g++;r.xg+=e.xg;
       if(e.ast&&byId.has(e.ast)){const a=byId.get(e.ast);const ar=get(a.team,a.p);ar.kp++;ar.xa+=e.xg}}
     else if(e.type==="tackle"){r.tk++;if(e.out==="won")r.tw++}
     else if(e.type==="interception")r.int++;
@@ -1058,21 +1125,31 @@ function renderPlayers(){
   </tbody></table></div><p class="note">Click a column header to sort. Prog = progressive passes. Int = interceptions. Rec = recoveries. Tackles = won/attempted.</p>`;
 }
 
+const SHOT_STYLE={goal:"goal",og:"goal",on:"saved",offline:"saved",blocked:"blocked",wide:"off",over:"off",post:"off",off:"off"};
 function renderShots(){
-  const sh=AEV().filter(e=>e.type==="shot");
+  const sh=AEV().filter(isRealShot), ogs=AEV().filter(e=>e.type==="shot"&&e.out==="og");
   let s=pitch();
   s+=topLabel(`← ${esc(teamName(1))} attack`,26)+topLabel(`${esc(teamName(0))} attack →`,79);
+  const fl=(e,x,y)=>e.team===0?[x,y]:[PL-x,PW-y];
+  sh.forEach(e=>{if(e.ex==null)return;const [x,y]=fl(e,e.x,e.y),[x2,y2]=fl(e,e.ex,e.ey);
+    s+=`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${teamColor(e.team)}" stroke-width=".3" stroke-opacity=".7" stroke-dasharray="${e.out==="blocked"?".6 .5":"none"}"/>`});
+  sh.forEach(e=>{if(e.gkx==null)return;const [x,y]=fl(e,e.gkx,e.gky);s+=`<rect x="${x-.7}" y="${y-.7}" width="1.4" height="1.4" rx=".3" fill="#ffd23f" fill-opacity=".8" stroke="#000" stroke-width=".15"><title>Keeper at ${esc(pLabel(e.team,e.p))}'s shot ${fmt(e.clock)}</title></rect>`});
   sh.slice().sort((a,b)=>b.xg-a.xg).forEach(e=>{
-    const [x,y]=e.team===0?[e.x,e.y]:[PL-e.x,PW-e.y];
-    const r=0.9+Math.sqrt(e.xg)*4.2,col=teamColor(e.team),g=e.out==="goal";
-    s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${g?col:"none"}" fill-opacity="${g?.95:0}" stroke="${col}" stroke-width="${g?.5:.45}" ${e.out==="blocked"?'stroke-dasharray="0.8 0.6"':""}><title>${esc(teamName(e.team))} ${esc(pLabel(e.team,e.p))} ${fmt(e.clock)} — ${labelOut(e.out)}, ${e.body==="head"?"header":"foot"}${e.sit==="pen"?", penalty":e.sit==="fk"?", free kick":""}, xG ${f2(e.xg)}</title></circle>`;
+    const [x,y]=fl(e,e.x,e.y);
+    const r=0.9+Math.sqrt(e.xg)*4.2,col=teamColor(e.team),st=SHOT_STYLE[e.out]||"off",g=st==="goal";
+    s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${g?col:st==="saved"?col:"none"}" fill-opacity="${g?.95:st==="saved"?.3:0}" stroke="${col}" stroke-width="${g?.5:.45}" ${st==="blocked"?'stroke-dasharray="0.8 0.6"':""} ${st==="off"?'stroke-opacity=".75"':""}><title>${esc(teamName(e.team))} ${esc(pLabel(e.team,e.p))} ${fmt(e.clock)} — ${labelOut(e.out)}${e.gy!=null?" ("+esc(gmZone(e.gy,e.gz))+")":""}, ${e.body==="head"?"header":"foot"}${e.sit==="pen"?", penalty":e.sit==="fk"?", free kick":e.sit==="corner"?", from a corner":e.sit==="sp"?", set piece":""}, xG ${f2(e.xg)}</title></circle>`;
     if(g)s+=`<circle cx="${x}" cy="${y}" r=".45" fill="#fff" pointer-events="none"/>`;
   });
   const a=teamStats(0),b=teamStats(1);
+  const gmShots=sh.filter(e=>e.gy!=null);
+  const gm=t=>`<div><h3 style="margin:0 0 4px;font-size:13px"><span class="swatch" style="background:${teamColor(t)}"></span> ${esc(teamName(t))} — where shots went</h3>${goalMouthSvg(null,gmShots.filter(e=>e.team===t))}</div>`;
+  const brk=x=>`${x.goals} goals${x.og?` (${x.og} own goal${x.og>1?"s":""})`:""} · ${x.saved} saved · ${x.blocked} blocked · ${x.offT} off target${x.wood?` (${x.wood} woodwork)`:""}`;
   return`<svg class="pitch" viewBox="-4 -4 113 76" role="img" aria-label="Shot map">${s}</svg>
    ${sh.length?"":emptyMsg("Shots you tag appear here, sized by xG.")}
-   <div class="legend"><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="var(--muted)"/></svg>Goal</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5"/></svg>No goal</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Blocked</span><span>Bigger circle = higher xG. Hover a shot for details.</span></div>
-   <div class="legend"><span class="mono">${esc(teamName(0))}: ${a.shots} shots · ${a.goals} goals · xG ${f2(a.xg)}</span><span class="mono">${esc(teamName(1))}: ${b.shots} shots · ${b.goals} goals · xG ${f2(b.xg)}</span></div>`;
+   <div class="legend"><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="var(--muted)"/></svg>Goal</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="var(--muted)" fill-opacity=".3" stroke="var(--muted)" stroke-width="1.5"/></svg>Saved / off the line</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5"/></svg>Off target</span><span><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Blocked</span><span><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="3" width="12" height="12" rx="3" fill="#ffd23f" stroke="#000"/></svg>Keeper</span><span>Lines run to the ball's end point. Bigger circle = higher xG.</span></div>
+   <div class="legend"><span class="mono">${esc(teamName(0))}: ${a.shots} shots · ${brk(a)} · xG ${f2(a.xg)}</span><span class="mono">${esc(teamName(1))}: ${b.shots} shots · ${brk(b)} · xG ${f2(b.xg)}</span></div>
+   ${gmShots.length?`<div class="gmgrid">${gm(0)}${gm(1)}</div><p class="note">Seen from the shooter. Inside the frame: filled = goal, hollow = saved / cleared. Outside = wide or over.</p>`:`<p class="note">Click the goal picture while tagging a shot to see where shots went.</p>`}
+   ${ogs.length?`<p class="note">Own goals: ${ogs.map(e=>`${esc(teamName(e.team))} ${fmt(e.clock)}`).join(", ")} — counted in the score, not in shots or xG.</p>`:""}`;
 }
 
 function renderPasses(){
@@ -1179,8 +1256,9 @@ function renderLog(){
   if(!AEV().length)return emptyMsg(S.events.length?"No events in this period.":"Every tag is listed here, newest first. Click a time to jump the video there.");
   const E=AEV().slice().sort((a,b)=>b.clock-a.clock).slice(0,400);
   const detail=e=>{
-    if(isPassLike(e))return e.out==="ok"?`→ ${esc(pLabel(e.team,e.rcv))} <span class="muted">xT ${f3(xtAdded(e))}${isProgressive(e)?" · prog":""}${intoBox(e)?" · box":""}</span>`:`<span class="muted">lost</span>`;
-    if(e.type==="shot")return`${labelOut(e.out)} <span class="muted">(${e.body==="head"?"head":e.foot?e.foot+" foot":"foot"}${e.sit==="pen"?", pen":e.sit==="fk"?", FK":""}${e.ast?", assisted":""}) xG ${f2(e.xg)}</span>`;
+    const spl=e.sp?` <span class="muted">· ${esc((PSITS.find(p=>p[0]===e.sp)||[,e.sp])[1].toLowerCase())}</span>`:"";
+    if(isPassLike(e))return(e.out==="ok"?`→ ${esc(pLabel(e.team,e.rcv))} <span class="muted">xT ${f3(xtAdded(e))}${isProgressive(e)?" · prog":""}${intoBox(e)?" · box":""}</span>`:`<span class="muted">lost</span>`)+spl;
+    if(e.type==="shot")return`${labelOut(e.out)}${e.gy!=null?` <span class="muted">${esc(gmZone(e.gy,e.gz))}</span>`:""} <span class="muted">(${e.body==="head"?"head":e.foot?e.foot+" foot":"foot"}${e.sit==="pen"?", pen":e.sit==="fk"?", FK":e.sit==="corner"?", corner":e.sit==="sp"?", set piece":""}${e.ast?", assisted":""}${e.gkx!=null?", keeper":""})${e.out==="og"?"":" xG "+f2(e.xg)}</span>`;
     if(e.type==="tackle")return labelOut(e.out);
     return"";
   };
@@ -1218,7 +1296,7 @@ function buildMoments(team,player,pad,kind){
 }
 function momentLabel(m){
   const c={};m.events.forEach(e=>{c[e.type]=(c[e.type]||0)+1});
-  const goal=m.events.some(e=>e.type==="shot"&&e.out==="goal");
+  const goal=m.events.some(e=>e.type==="shot"&&isGoalOut(e.out));
   const parts=Object.entries(c).map(([t,n])=>n>1?`${n} ${TYPES[t].toLowerCase()}s`:TYPES[t].toLowerCase());
   return (goal?"⚽ ":"")+parts.join(" · ");
 }
@@ -1713,11 +1791,11 @@ $("#delYes").onclick=async()=>{
 };
 
 /* ---------- CSV ---------- */
-const COLS=["match_id","match_name","id","half","match_clock","match_seconds","video_seconds","team","side","player","player_name","event","outcome","receiver","receiver_name","x","y","end_x","end_y","body_part","situation","assist_event_id","xg","xt_added","progressive","into_box","review","source","candidate_id","track_id","track_to","foot_side"];
+const COLS=["match_id","match_name","id","half","match_clock","match_seconds","video_seconds","team","side","player","player_name","event","outcome","receiver","receiver_name","x","y","end_x","end_y","body_part","situation","assist_event_id","xg","xt_added","progressive","into_box","review","source","candidate_id","track_id","track_to","foot_side","goal_y","goal_z","gk_x","gk_y"];
 function toCSV(){
   const q=v=>{v=v==null?"":String(v);return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
   const rows=S.events.slice().sort((a,b)=>a.clock-b.clock).map(e=>[S.match?.id||"",S.match?.name||"",e.id,e.half,fmt(e.clock),e.clock,e.t,teamName(e.team),e.team===0?"home":"away",e.p,pName(e.team,e.p),e.type,labelOut(e.out),e.rcv||"",pName(e.team,e.rcv),
-    e.x,e.y,e.ex,e.ey,e.type==="shot"?e.body:"",e.type==="shot"?e.sit:"",e.ast||"",e.type==="shot"?e.xg.toFixed(3):"",isPassLike(e)?xtAdded(e).toFixed(4):"",isPassLike(e)?(isProgressive(e)?1:0):"",isPassLike(e)?(intoBox(e)?1:0):"",e.rev||"",e.src||"manual",e.cand||"",e.tr||"",e.tro||"",e.type==="shot"?(e.foot||""):""].map(q).join(","));
+    e.x,e.y,e.ex,e.ey,e.type==="shot"?e.body:"",e.type==="shot"?e.sit:isPassLike(e)?(e.sp||"open"):"",e.ast||"",e.type==="shot"?e.xg.toFixed(3):"",isPassLike(e)?xtAdded(e).toFixed(4):"",isPassLike(e)?(isProgressive(e)?1:0):"",isPassLike(e)?(intoBox(e)?1:0):"",e.rev||"",e.src||"manual",e.cand||"",e.tr||"",e.tro||"",e.type==="shot"?(e.foot||""):"",e.gy??"",e.gz??"",e.gkx??"",e.gky??""].map(q).join(","));
   return COLS.join(",")+"\n"+rows.join("\n")+"\n";
 }
 function csvName(){return(S.match&&!S.match.demo?S.match.id:(S.match?.name||"match").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_"))+"_events.csv"}
@@ -1742,7 +1820,7 @@ $("#importIn").addEventListener("change",e=>{
       const lines=parseCSV(String(rd.result));const head=lines.shift().map(h=>h.trim());const ix=n=>head.indexOf(n);
       if(ix("event")<0||ix("x")<0)throw 0;
       const have=new Set(S.events.map(x=>x.id));let n=0;const skip={dup:0,coords:0,team:0,type:0};
-      const outMap={complete:"ok",incomplete:"fail",goal:"goal","on target":"on","off target":"off",blocked:"blocked",won:"won",lost:"lost"};
+      const outMap={complete:"ok",incomplete:"fail",goal:"goal","on target":"on",saved:"on","cleared off the line":"offline",wide:"wide","over the bar":"over","hit the woodwork":"post","own goal":"og","off target":"off",blocked:"blocked",won:"won",lost:"lost"};
       const inPitch=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=PL&&y>=0&&y<=PW;
       const numOrNull=v=>{if(v===""||v==null)return null;const n=+v;return Number.isFinite(n)?n:NaN};
       lines.forEach(r=>{const g=n=>ix(n)<0?"":String(r[ix(n)]??"").trim();
@@ -1759,7 +1837,11 @@ $("#importIn").addEventListener("change",e=>{
         const rawHalf=Number(g("half"));const half=Number.isInteger(rawHalf)&&rawHalf>=1&&rawHalf<=4?rawHalf:1;
         const ev={id,c:0,half,clock:Number.isFinite(ms)&&ms!=null?ms:(parseClock(g("match_clock"))||0),t:Number.isFinite(vt)?vt:null,team,type,p:g("player"),x,y,ex,ey,out};
         if(isPassLike(ev))ev.rcv=g("receiver");
-        if(type==="shot"){ev.body=g("body_part")==="head"?"head":"foot";ev.foot=["right","left"].includes(g("foot_side"))?g("foot_side"):"";ev.sit=["open","fk","pen"].includes(g("situation"))?g("situation"):"open";ev.ast=g("assist_event_id")||null}
+        if(type==="shot"){ev.body=g("body_part")==="head"?"head":"foot";ev.foot=["right","left"].includes(g("foot_side"))?g("foot_side"):"";ev.sit=["open","fk","pen","corner","sp"].includes(g("situation"))?g("situation"):"open";ev.ast=g("assist_event_id")||null;
+          const gy=numOrNull(g("goal_y")),gz=numOrNull(g("goal_z")),kx=numOrNull(g("gk_x")),ky=numOrNull(g("gk_y"));
+          if(Number.isFinite(gy)&&Number.isFinite(gz)&&gy!=null&&gz!=null){ev.gy=gy;ev.gz=gz}
+          if(Number.isFinite(kx)&&Number.isFinite(ky)&&kx!=null&&ky!=null&&inPitch(kx,ky)){ev.gkx=kx;ev.gky=ky}}
+        if(isPassLike(ev)&&["corner","fk","throw","gk"].includes(g("situation")))ev.sp=g("situation");
         const rv=g("review");if(["ok","review","wrong"].includes(rv))ev.rev=rv;
         if(g("source")==="trackb"){ev.src="trackb";ev.cand=g("candidate_id")||null;ev.tr=g("track_id")||null;ev.tro=g("track_to")||null}
         ev.xg=xgOf(ev);ev.c=nextChunk();S.events.push(ev);have.add(id);markDirty(ev.c);n++;});
@@ -1906,7 +1988,8 @@ function taggerMatchEdit(fx){
   // the tagger match may have home/away the other way round from the fixture
   const swap=!!fx&&shortOf(m.home)===shortOf(fx.away)&&shortOf(m.away)===shortOf(fx.home);
   const sideOf=t=>{const s=t===0?"home":"away";return swap?(s==="home"?"away":"home"):s};
-  const goals=S.events.filter(e=>e.type==="shot"&&e.out==="goal").slice().sort((a,b)=>a.clock-b.clock).map(e=>{const as=e.ast?ids[e.ast]:null;
+  const goals=S.events.filter(e=>e.type==="shot"&&isGoalOut(e.out)).slice().sort((a,b)=>a.clock-b.clock).map(e=>{const as=e.ast?ids[e.ast]:null;
+    if(e.out==="og")return{side:sideOf(e.team),min:Math.floor((e.clock||0)/60)+1,kind:"own goal",scorer:"",body:"",assist:""};
     return{side:sideOf(e.team),min:Math.floor((e.clock||0)/60)+1,kind:e.sit==="pen"?"penalty":e.sit==="fk"?"free kick":"normal",
       scorer:String(e.p||""),body:e.body==="head"?"header":(e.foot||""),assist:as&&as.team===e.team?String(as.p||""):""}});
   const lu=k=>{const o=(m.lu&&m.lu[k])||{};const ks=Object.keys(o);return ks.length&&ks.length<=11?ks:[]};

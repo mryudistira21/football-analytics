@@ -83,3 +83,25 @@ def test_build_end_to_end(tmp_path, monkeypatch):
     assert m["teams"]["home"]["goalkeeping"]["saves_est"] == 0          # 1 on target, 1 conceded
     assert m["teams"]["home"]["shape"]["possession"] == 0.55
     assert res["clubs"]["BTL"]["record"]["l"] == 1
+
+
+def test_xg_xa_and_pass_value():
+    acts = [
+        act("home", "pass", 70, 34, 95, 30, t=100.0),             # ends 2 m from the shot, 3 s before: assist
+        act("home", "shot", 96, 31, t=103.0),
+        act("home", "pass", 40, 34, 60, 34, t=200.0),              # too far from the next shot: no assist
+        act("home", "shot", 80, 34, t=230.0),
+    ]
+    b = bma.side_block(acts, acts[:0])
+    at = b["attacking"]
+    assert at["shots"] == 2 and at["xg"] > 0
+    assert b["passing"]["key_passes"] == 1
+    assert abs(at["xa"] - at["shot_list"][0]["xg"]) < 1e-6 and at["shot_list"][0]["ast"] and not at["shot_list"][1]["ast"]
+    assert b["passing"]["xt"] > 0
+
+
+def test_quality_grade():
+    assert bma.quality_grade(200, 0.8, 0.7)[0] == "good"
+    assert bma.quality_grade(80, 0.65, 0.4)[0] == "partial"
+    assert bma.quality_grade(20, 0.9, 0.9)[0] == "weak"
+    assert bma.hms_s("1:04:41") == 3881 and bma.hms_s("17:00") == 1020

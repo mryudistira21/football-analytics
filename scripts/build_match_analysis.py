@@ -44,6 +44,11 @@ from collections import defaultdict
 from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+import sys  # noqa: E402
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from src.xg_model import xg as shot_xg  # noqa: E402
+from src.xt_model import xt_added  # noqa: E402
 PL, PW = 105.0, 68.0
 THIRD_X = (35.0, 70.0)                 # own third | middle third | attacking third
 CHANNEL_Y = (PW / 3, 2 * PW / 3)       # left | centre | right (team frame)
@@ -57,6 +62,8 @@ PPDA_OUR_X = PL - PPDA_OPP_X           # = 42: our actions in the opponent's 60 
 FAST_BREAK_S = 15.0
 DEF_TYPES = ("tackle", "interception", "recovery", "clearance")
 REGAIN_TYPES = ("tackle", "interception", "recovery")
+ASSIST_S = 10.0                        # a completed pass ending near the shot within 10 s = shot assist
+ASSIST_M = 12.0                        # ... and within 12 m of where the shot was taken
 
 ALIAS = {
     "persiba bantul": "BTL", "persiba": "BTL", "persika karanganyar": "PKA", "persipa": "PIP",
@@ -182,8 +189,27 @@ def side_block(acts: list[dict[str, Any]], opp_acts: list[dict[str, Any]]) -> di
     by_channel = [round(sum(zones[t][c] for t in range(3)) / n, 3) for c in range(3)]
 
     shots = [a for a in acts if a["type"] == "shot"]
+    # xG: same model as the Tagger. Track B can't tell headers or set pieces, so every shot is an open-play kick.
+    for a in shots:
+        a["_xg"] = shot_xg(a["x"], a["y"])
+    # shot assist: the last completed pass/cross of this team, same period, <= 10 s before, ending <= 12 m from the shot
+    key_passes = []
+    for sh in shots:
+        best = None
+        for a in ok:
+            if a["period"] == sh["period"] and a["ex"] is not None and 0 <= sh["t"] - a["t"] <= ASSIST_S \
+                    and math.hypot(a["ex"] - sh["x"], a["ey"] - sh["y"]) <= ASSIST_M:
+                if best is None or a["t"] > best["t"]:
+                    best = a
+        if best is not None:
+            sh["_ast"] = True
+            key_passes.append({"x": r1(best["x"]), "y": r1(best["y"]), "ex": r1(best["ex"]), "ey": r1(best["ey"]),
+                               "xa": round(sh["_xg"], 3), "t": r1(best["t"], 1), "p": best["period"],
+                               "cross": best["type"] == "cross"})
+    xt_vals = [xt_added(a["x"], a["y"], a["ex"], a["ey"]) for a in ok if a["ex"] is not None]
     shot_list = [{"x": r1(a["x"]), "y": r1(a["y"]), "on": a["outcome"] == "on", "p": a["period"],
-                  "t": r1(a["t"], 1), "box": in_box(a["x"], a["y"])} for a in shots]
+                  "t": r1(a["t"], 1), "box": in_box(a["x"], a["y"]), "xg": round(a["_xg"], 3),
+                  "ast": bool(a.get("_ast"))} for a in shots]
     sd = [goal_dist(a["x"], a["y"]) for a in shots]
 
     defs = [a for a in acts if a["type"] in DEF_TYPES]
@@ -221,6 +247,8 @@ def side_block(acts: list[dict[str, Any]], opp_acts: list[dict[str, Any]]) -> di
             "progressive": len(prog), "final_third_entries": len(ft_entry),
             "box_entries": len(box_entry), "crosses": len(crosses),
             "crosses_completed": sum(1 for a in crosses if a["outcome"] == "ok"),
+            "xt": round(sum(xt_vals), 3), "xt_per_pass": round(sum(xt_vals) / len(xt_vals), 4) if xt_vals else None,
+            "key_passes": len(key_passes),
         },
         "possession_area": {"zones": zones, "by_third": by_third, "by_channel": by_channel},
         "attacking": {
@@ -229,6 +257,9 @@ def side_block(acts: list[dict[str, Any]], opp_acts: list[dict[str, Any]]) -> di
             "outside_box": sum(1 for a in shots if not in_box(a["x"], a["y"])),
             "avg_shot_dist_m": r1(mean(sd)), "fast_breaks": fast,
             "box_entries": len(box_entry), "final_third_entries": len(ft_entry), "shot_list": shot_list,
+            "xg": round(sum(a["_xg"] for a in shots), 3),
+            "xg_per_shot": round(sum(a["_xg"] for a in shots) / len(shots), 3) if shots else None,
+            "xa": round(sum(k["xa"] for k in key_passes), 3), "key_pass_list": key_passes,
         },
         "defending": {
             "tackles_won": sum(1 for a in acts if a["type"] == "tackle"),
@@ -243,7 +274,7 @@ def side_block(acts: list[dict[str, Any]], opp_acts: list[dict[str, Any]]) -> di
             "def_list": [{"x": r1(a["x"]), "y": r1(a["y"]), "k": a["type"][0]} for a in defs],
         },
         "goalkeeping": {
-            "shots_faced": len(opp_shots),
+            "shots_faced": len(opp_shots), "xg_faced": round(sum(shot_xg(a["x"], a["y"]) for a in opp_shots), 3),
             "on_target_faced": sum(1 for a in opp_shots if a["outcome"] == "on"),
             "shots_faced_in_box": sum(1 for a in opp_shots if in_box(a["x"], a["y"])),
             "distribution": len(gk), "distribution_completed": sum(1 for a in gk if a["outcome"] == "ok"),
@@ -251,6 +282,40 @@ def side_block(acts: list[dict[str, Any]], opp_acts: list[dict[str, Any]]) -> di
             "distribution_avg_m": r1(mean(gk_lens)), "box_actions": len(box_defs),
         },
     }
+
+
+def hms_s(v: Any) -> float | None:
+    """'1:04:41' / '17:00' / 1020 -> seconds."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        parts = [float(x) for x in str(v).strip().split(":")]
+    except ValueError:
+        return None
+    sec = 0.0
+    for x in parts:
+        sec = sec * 60 + x
+    return sec
+
+
+def quality_grade(n_cand: int, wide: float | None, known: float | None) -> tuple[str, str]:
+    """good / partial / weak — how far a match's Track B numbers can be trusted."""
+    bits = [f"{n_cand} events"]
+    if wide is not None:
+        bits.append(f"{round(wide * 100)}% wide camera")
+    if known is not None:
+        bits.append(f"{round(known * 100)}% players with a team")
+    w = 1.0 if wide is None else wide
+    k = 1.0 if known is None else known
+    if n_cand >= 150 and w >= 0.75 and k >= 0.6:
+        g = "good"
+    elif n_cand >= 60 and w >= 0.6:
+        g = "partial"
+    else:
+        g = "weak"
+    return g, ", ".join(bits)
 
 
 def by_period(acts: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
@@ -370,11 +435,21 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
                 gkb["saves_est"] = max(0, gkb["on_target_faced"] - ga) if gkb["on_target_faced"] else None
             teams[s] = blk
         q = mm.get("all", {}).get("match", {})
+        grade, why = quality_grade(len(acts), q.get("quality_wide_share"), q.get("quality_known_team_share"))
+        periods = c.get("periods") or {}
+        if not periods and d.get("periods_json"):
+            try:
+                periods = json.loads(d["periods_json"]) or {}
+            except (TypeError, ValueError):
+                periods = {}
         terr = {k: r1(q.get(f"territory_{k}"), 3) for k in ("def_third", "middle", "att_third")}
         matches[mid] = {
             "match_id": mid, "round": rnd, "group": group, "date": c.get("date") or d.get("date") or "",
             "home": home_n, "away": away_n, "home_short": hs, "away_short": as_, "fx_key": key,
             "score": score, "score_source": src, "n_candidates": len(acts),
+            "grade": grade, "grade_why": why, "video_url": c.get("video_url") or d.get("video_url") or "",
+            "periods_video": {k: [hms_s(v[0]), hms_s(v[1])] for k, v in periods.items()
+                              if isinstance(v, (list, tuple)) and len(v) == 2},
             "quality": {k: r1(q.get(f"quality_{k}"), 3) for k in
                         ("wide_share", "known_team_share", "ball_visible_share", "possession_known_share")},
             "territory_home_view": terr, "zone_control_home_view": zone_control(teams["home"], teams["away"]),
@@ -401,6 +476,8 @@ AVG_KEYS = {
     "opp_box_entries": ("defending", "opp_box_entries"), "shots_faced": ("goalkeeping", "shots_faced"),
     "shots_faced_in_box": ("goalkeeping", "shots_faced_in_box"), "gk_distribution": ("goalkeeping", "distribution"),
     "gk_long_share": ("goalkeeping", "distribution_long_share"), "distance_km": ("physical", "distance_km"),
+    "xg": ("attacking", "xg"), "xa": ("attacking", "xa"), "xt": ("passing", "xt"), "key_passes": ("passing", "key_passes"),
+    "xg_faced": ("goalkeeping", "xg_faced"), "block_in_m": ("shape", "block_in_m"), "block_out_m": ("shape", "block_out_m"),
 }
 
 
@@ -453,7 +530,17 @@ def club_summaries(matches: dict[str, Any]) -> dict[str, Any]:
             opp = m["away_short"] if s == "home" else m["home_short"]
             log.append({"match_id": mid, "round": m["round"], "ha": "H" if s == "home" else "A", "opp": opp,
                         "score": sc, "res": res, "possession": m["teams"][s]["shape"]["possession"],
-                        "passes": m["teams"][s]["passing"]["passes"], "shots": m["teams"][s]["attacking"]["shots"]})
+                        "passes": m["teams"][s]["passing"]["passes"], "shots": m["teams"][s]["attacking"]["shots"],
+                        "grade": m.get("grade"), "xg": m["teams"][s]["attacking"]["xg"],
+                        "xg_against": m["teams"][s]["goalkeeping"]["xg_faced"],
+                        "xa": m["teams"][s]["attacking"]["xa"], "xt": m["teams"][s]["passing"]["xt"],
+                        "accuracy": m["teams"][s]["passing"]["accuracy"],
+                        "long": m["teams"][s]["passing"]["long"], "crosses": m["teams"][s]["passing"]["crosses"],
+                        "ppda": m["teams"][s]["defending"]["ppda_cand"],
+                        "def_height_m": m["teams"][s]["defending"]["avg_height_m"],
+                        "block_height_m": m["teams"][s]["shape"]["block_height_m"],
+                        "def_line_m": m["teams"][s]["shape"]["def_line_m"],
+                        "high_regains": m["teams"][s]["defending"]["high_regains"]})
         out[sh] = {"n": len(rows), "record": rec, "avg": avg,
                    "zones": [[round(v, 3) for v in r] for r in zones], "heatmap": heat_sum, "matches": log}
     return out
@@ -483,6 +570,12 @@ def main() -> int:
             "long_ball_m": LONG_M, "ppda_cand": "opponent passes in their own 60 % / our tackles + interceptions there",
             "gk_distribution": "passes starting inside the own penalty area (goal kicks, keeper and first build-up passes)",
             "saves_est": "on-target shots faced minus goals conceded (Track B rarely sees 'on target', so often empty)",
+            "xg": "src/xg_model.py (same as the Tagger); every Track B shot is treated as an open-play kick",
+            "xa": f"shot assist = last completed pass/cross of the team <= {ASSIST_S:.0f} s before a shot, ending "
+                  f"<= {ASSIST_M:.0f} m from it; xA = that shot's xG",
+            "xt": "pass value = sum of expected threat added by completed passes (src/xt_model.py)",
+            "grade": "good: >= 150 events, >= 75 % wide camera, >= 60 % players with a team; "
+                     "partial: >= 60 events and >= 60 % wide; else weak",
             "caveat": "Broadcast-tracking proxies from wide-camera time only. Counts run low versus the real match; "
                       "compare shares, ratios and trends, not totals.",
         },

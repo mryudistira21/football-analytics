@@ -44,3 +44,12 @@ Status board. `[ ]` open · `[~]` in progress · `[x]` done. Owner in **bold**.
 
 ## Open questions
 - Which competitions should the xG/xT models eventually be refit on? Indonesian league data isn't public; StatsBomb open data is the best free proxy for now.
+
+## Done 2026-12-21 — shot detail, xA, ratings, reports, post cards
+- Tagger: shot outcomes goal / saved / blocked / off the line / wide / over / woodwork / own goal; goal-mouth spot, ball end point and keeper position per shot; Situation on passes (corner, free kick, throw-in, goal kick) and shots (from corner, other set piece). New CSV columns `goal_y, goal_z, gk_x, gk_y` (DATA_CONTRACT §4).
+- Track B (`build_match_analysis.py`): xG per shot, shot-assist xA, key passes, pass value (xT), xG faced, data grade good/partial/weak, video links.
+- Hub: Tagger shot detail + set pieces + player table on match/analysis pages; Track B chances card with video links; player match ratings and player of the match; season trends on club pages; Analysis → League styles; Status pipeline (video / ran on / reviewed); opponent report (EN/ID, download as HTML); post cards (result, stats, shot map, zone control, player of the match, preview, opponent profile; 1080×1350 or 1080×1080; caption).
+
+## Rizki
+- Re-import Tagger CSVs in the Hub (Analysis → Imports) so older matches get players, xA, set pieces and shot detail.
+- Run Rebuild Data.bat so match_analysis.json gets xG / xA / grades.
