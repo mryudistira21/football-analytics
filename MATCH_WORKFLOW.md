@@ -138,3 +138,10 @@ Import the Tagger CSV **and** `report/<id>_team_report.json` (one or both, any o
 | Report skipped ("direction could not be read") | Set `home_dir_1h` (R/L) in step 2, run step 7 |
 | `WARNING: Config says home_dir_1h=… but the tracking says …` | Watch the first seconds of the 1st half: which goal does the home team defend? Fix `home_dir_1h` (or set it to null), run step 7 |
 | 60 fps download | Fine: sampling auto-adjusts to ~10 frames/s (stride 6) |
+
+## New matches → Kaggle (from linus_match.xlsx)
+
+1. Fill in the schedule sheet `data/schedule/linus_match.xlsx`: **Link**, the four half times, **Date**, **Skor**, and **Track B** = `Not Yet` until a match is tracked.
+2. Double-click **`Siapkan Kaggle.bat`** (or `python scripts/sync_schedule.py [--rounds 9,10] [--group B]`). It adds every played match with a link and half times to `matches/persiba_2026-27.json` (existing match_ids are kept; a different link or time is reported, not overwritten — `--update` to take the sheet's), warns about odd half lengths, and prints `MATCHES = [...]` blocks per Kaggle account, newest round and PERSIBA / Group B first, 6 matches per commit. With `D:\Video-Bola-Analis\football.db` present it also skips matches already in the database.
+3. Commit and push the config to `main` — the Kaggle notebook clones `main`.
+4. Kaggle: one block per commit (cell 1 `MATCHES`), *Save Version → Save & Run All (Commit)*. Download `deliverables/*.zip` → **Simpan ke Database.bat** → **Rebuild Data.bat**. Set **Track B** = `Yes` in the sheet and *Ran on* on the hub's Status page.
