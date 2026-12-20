@@ -25,6 +25,10 @@ Status board. `[ ]` open · `[~]` in progress · `[x]` done. Owner in **bold**.
 - [ ] **Claude** — check the first real CSV: tagging speed, missing receivers, any stat that looks off
 - [ ] **Claude** — match report page from a finished CSV (one shareable page per match)
 - [ ] **Claude** — export to SPADL so socceraction (VAEP) and mplsoccer work on our data
+- [x] **Claude** — Hub: Sofascore-style match stats in Edit match (+ paste reader EN/ID), match page "your stats vs Track B / Tagger", sources strip (21 Dec)
+- [x] **Claude** — `scripts/build_match_analysis.py`: possession by area, passing, attacking, defending, GK proxies from football.db (21 Dec)
+- [x] **Claude** — Hub: club season summary, GK-first squads, former players, scouting matchup summary, Analysis/Status filters for all groups; `site/matchday_review.html` (21 Dec)
+- [ ] **Rizki** — enter Sofascore stats for a few Track B matches, then check the "Seen / Share gap" columns to see which Track B counts hold up
 
 ## Track B — Automatic tracking (ChatGPT, review by Claude)
 - [!] **Performance** — local full-match tracking is too slow on the laptop (39 min for 60 s; hung twice). Move heavy CV to Colab; keep local runs to short clips. See DECISIONS.

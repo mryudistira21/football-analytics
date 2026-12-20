@@ -121,6 +121,18 @@ Written when Track B runs with `--read-numbers` (easyocr). One row per track tha
 
 Built by `scripts/save_to_db.py` (called by `run_match.py` at the end of a local run). Tables: `matches, tracking, moments, candidates (+ review_status, event_id, priority, linked), team_physical, player_physical, counter_press (+ views v_team_physical, v_counter_press — older databases get the two new columns automatically), track_map, events, team_metrics, team_heatmaps, ingests`; views `v_review_progress, v_player_events, v_team_half`. Re-saving a match replaces that match's rows. Column names follow sections 4–6c.
 
+## 6i. Match analysis — `data/match_analysis.json` (schema `match_analysis_v1`)
+
+Written by `scripts/build_match_analysis.py` from `football.db` (event candidates priority 1–2, `team_metrics`, `team_heatmaps`, `team_physical`) + the config. Read by the hub (match page, Analysis → Match overview, club summary, scouting) and `site/matchday_review.html`.
+
+- `matches.<match_id>`: `round, group, date, home, away, home_short, away_short, fx_key` (the hub's fixture key `<round#>_<HOME>_<AWAY>`), `score, score_source (manual|config|db|ileague), n_candidates, quality, territory_home_view, zone_control_home_view` (3×3 `[third][channel]`, home team's share of passes started there, home attacking →), `teams.home|away` with `passing, possession_area {zones[third][channel], by_third, by_channel}, attacking {…, shot_list}, defending {…, ppda_cand, ppda_proxy, def_list}, goalkeeping, shape, physical, heatmap, by_period`, and `manual_stats` when the hub has Sofascore stats for that fixture.
+- `clubs.<SHORT>`: `n, record, avg` (per-match means of the keys above), `zones`, `heatmap` (normalised), `matches`.
+- Team frame as §6b: thirds at 35 / 70 m, channels at 22.7 / 45.3 m, `channel 0` = the team's left. Add keys, never rename.
+
+## 6j. Hand-entered match stats (hub → `data/match_events.json`)
+
+`matches.<fx_key>.stats = {level: "full"|"basic"|"", src: "<sofascore link>", home: {…}, away: {…}}`. Keys (numbers only, any may be missing): `possession` (%), `xg`, `big_chances`, `shots`, `saves`, `corners`, `fouls`, `free_kicks`, `yellow`, `red`, `shots_on`, `hit_woodwork`, `shots_off`, `shots_blocked`, `shots_in_box`, `shots_out_box`, `big_chances_scored`, `big_chances_missed`, `through_balls`, `touches_in_box`, `fouled_final_third`, `offsides`, `passes_acc`, `passes`, `throw_ins`, `final_third_entries`, `long_balls_acc`, `long_balls`, `crosses_acc`, `crosses`, `duels_pct`, `dispossessed`, `ground_duels_won`, `ground_duels`, `aerial_won`, `aerial`, `dribbles_won`, `dribbles`, `tackles_won_pct`, `tackles`, `interceptions`, `recoveries`, `clearances`, `errors_shot`, `errors_goal`, `goals_prevented`, `big_saves`, `high_claims`, `punches`, `goal_kicks`. `level: "basic"` = the match has no published stats (events only).
+
 ## 7. Resource rules (both tracks)
 - **Stream, don't hoard:** read video frame by frame, write CSV rows as you go (append mode), never hold the whole match in memory.
 - **Process at 720p / 30 fps** (download that way; no need for 60 fps). Use `frame_stride` (e.g. every 2nd or 3rd frame) for position heatmaps.

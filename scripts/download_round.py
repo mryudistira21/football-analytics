@@ -62,7 +62,8 @@ def main():
     ap.add_argument("--team", help="filter to matches involving this short code, e.g. BTL")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help=f"base output folder (default {DEFAULT_OUT})")
     ap.add_argument("--min-height", type=int, default=480, help="minimum video height (default 480)")
-    ap.add_argument("--height", type=int, default=720, help="maximum video height (default 720)")
+    ap.add_argument("--height", type=int, default=720, help="preferred / maximum video height (default 720)")
+    ap.add_argument("--max-height", type=int, default=0, help="accept up to this height when --height isn't offered (e.g. 1080); 0 = --height")
     ap.add_argument("--fps", type=int, default=0, help="max fps (0 = no cap; an FPS cap can exclude HD-only 60fps formats)")
     ap.add_argument("--halves", action="store_true", help="download BOTH halves as separate files")
     ap.add_argument("--half", choices=["first", "second"], help="download only one half")
@@ -120,7 +121,7 @@ def main():
                 skip += 1; continue
             cmd = [sys.executable, str(DL), m["video_url"], "--out", str(out_dir),
                    "--name", name0 + suffix, "--min-height", str(a.min_height),
-                   "--height", str(a.height), "--fps", str(a.fps)]
+                   "--height", str(a.height), "--max-height", str(a.max_height or a.height), "--fps", str(a.fps)]
             if a.cookies:
                 cmd += ["--cookies", str(a.cookies)]
             if perkey:

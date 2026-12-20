@@ -22,6 +22,7 @@ import csv
 import datetime
 import json
 import pathlib
+import re
 import shutil
 from collections import defaultdict
 from statistics import mean
@@ -63,6 +64,27 @@ ALIAS = {
     "persipani paniai": "PPI",
     "ps ngada": "NGA",
 }
+
+
+def round_num(r: Any) -> int:
+    m = re.search(r"\d+", str(r or ""))
+    return int(m.group()) if m else 999
+
+
+def hub_scores() -> dict[tuple[int, str, str], list[int]]:
+    """Results the hub knows (ileague + hand-entered match details), by (round, home, away)."""
+    out: dict[tuple[int, str, str], list[int]] = {}
+    hub = load_json(ROOT / "hub" / "data.json", {}) or {}
+    for f in hub.get("fixtures") or []:
+        if f.get("hg") is not None and f.get("ag") is not None:
+            out[(round_num(f.get("round")), f.get("home", ""), f.get("away", ""))] = [int(f["hg"]), int(f["ag"])]
+    for src in (DATA / "match_events.json", DATA / "local" / "fixture_edits.json"):
+        doc = load_json(src, {}) or {}
+        for k, ed in (doc.get("matches", doc) if isinstance(doc, dict) else {}).items():
+            parts = str(k).split("_")
+            if len(parts) == 3 and isinstance(ed, dict) and ed.get("hg") not in ("", None) and ed.get("ag") not in ("", None):
+                out[(round_num(parts[0]), parts[1], parts[2])] = [int(ed["hg"]), int(ed["ag"])]
+    return out
 
 
 def fmt_clock(seconds: float) -> str:
@@ -560,6 +582,7 @@ def main() -> int:
     ppda_doc = load_json(DATA / "ppda.json", {})
     ppda_matches = ppda_doc.get("matches", ppda_doc) if isinstance(ppda_doc, dict) else {}
     fm_doc = load_json(DATA / "fmcards.json", {})
+    known_scores = hub_scores()
 
     team_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
     team_clips: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -600,7 +623,7 @@ def main() -> int:
         hs = resolve_short(home_name, name2short)
         as_ = resolve_short(away_name, name2short)
         round_label = str(rep.get("round") or cm.get("round") or "")
-        score = cm.get("score") or rep.get("score")
+        score = cm.get("score") or rep.get("score") or known_scores.get((round_num(round_label), hs, as_))
         dc = rep.get("direction_check") or {}
         dconf = str(dc.get("confidence") or "none").lower()
         dused = dc.get("used")
@@ -677,8 +700,9 @@ def main() -> int:
                 "dir_used": dused,
                 "poss": p_all.get("possession_share") if p_all.get("possession_share") is not None else p_all.get("ball_proximity_share"),
                 "block": p_all.get("block_height_m"),
-                "block_in": p_all.get("block_height_in_poss_m"),
-                "block_out": p_all.get("block_height_out_poss_m"),
+                # team report keys (trackb_team_report_v1); the old *_poss_m names never existed
+                "block_in": p_all.get("block_height_in_possession_m", p_all.get("block_height_in_poss_m")),
+                "block_out": p_all.get("block_height_out_of_possession_m", p_all.get("block_height_out_poss_m")),
                 "def_line": p_all.get("def_line_m"),
                 "width": p_all.get("width_m"),
                 "length": p_all.get("length_m"),
@@ -699,7 +723,7 @@ def main() -> int:
     # Compute per-club aggregates first so we can derive real league averages & percentiles
     aggs: dict[str, dict[str, Any]] = {}
     for sh, rows in team_rows.items():
-        rows.sort(key=lambda r: (str(r["round"]), r["match_id"]))
+        rows.sort(key=lambda r: (round_num(r["round"]), r["match_id"]))   # Pekan 10 after Pekan 9
         known = [r for r in rows if r["res"] is not None]
         aggs[sh] = {
             "n": len(rows),

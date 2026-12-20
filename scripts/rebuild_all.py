@@ -14,6 +14,7 @@ It regenerates (skipping steps whose inputs are missing):
   data/ppda.json             <- runs/*/ tracking
   data/fmcards.json          <- runs/*/ physical
   data/scouting_teams.json   <- trackb_metrics + clubs + config
+  data/match_analysis.json   <- football.db candidates + metrics (+ hub match details)
   site/replay/*.json         <- runs/*/ tracking   (only if bundles present)
   hub/data.json              <- config + clubs + standings snapshot + the above
 
@@ -26,6 +27,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 have_reports = bool(list(RUNS.glob("*/report/*_team_report.json")))
 have_tracking = bool(list(RUNS.glob("*/*_tracking.csv")))
+import os
+have_db = pathlib.Path(os.environ.get("FOOTBALL_DB") or ROOT / "football.db").exists()
 
 # (script, human label, should-run)
 STEPS = [
@@ -37,6 +40,8 @@ STEPS = [
     ("build_scouting.py",       "per-team scouting", have_reports),
     ("sync_tracks.py",          "Track A <-> B sync + players to watch", True),
     ("build_club_recommendations.py", "club recommendations & clips", have_reports),
+    ("enrich_match_meta.py",    "round/group on ppda + fmcards (page filters)", True),
+    ("build_match_analysis.py", "match analysis (possession by area, passing, GK, ...)", have_db),
     ("build_replay_data.py",    "2D replay data", have_tracking),
     ("update_hub_r8.py",        "hub data.json (standings/fixtures/status)", True),
 ]

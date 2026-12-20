@@ -164,12 +164,12 @@ function renderClub() {
   const q = c.quality || {};
   const st = c.standing;
 
-  document.getElementById("btnReel").href = c.exports?.reel_csv || "#";
-  document.getElementById("btnReel").setAttribute("download", `${c.short}_reel.csv`);
-  document.getElementById("btnFfmpeg").href = c.exports?.ffmpeg_bat || "#";
-  document.getElementById("btnFfmpeg").setAttribute("download", `${c.short}_ffmpeg.bat`);
+  // the standalone dossier (Option A) replaces the controls bar, so these buttons may be absent
+  const reel = document.getElementById("btnReel"), bat = document.getElementById("btnFfmpeg");
+  if (reel) { reel.href = c.exports?.reel_csv || "#"; reel.setAttribute("download", `${c.short}_reel.csv`); }
+  if (bat) { bat.href = c.exports?.ffmpeg_bat || "#"; bat.setAttribute("download", `${c.short}_ffmpeg.bat`); }
 
-  const standingTxt = st ? `Rank #${st.rank} · ${st.pts} pts (${st.w}W-${st.d}D-${st.l}L, GD ${st.gd >= 0 ? "+" + st.gd : st.gd})` : "Standings snapshot n/a";
+  const standingTxt = st && st.rank != null ? `Rank #${st.rank} · ${st.pts} pts (${st.w}W-${st.d}D-${st.l}L${st.gd != null ? `, GD ${st.gd >= 0 ? "+" + st.gd : st.gd}` : ""})` : "Standings snapshot n/a";
   const trackedRec = agg.nknown ? `${agg.w}W-${agg.d}D-${agg.l}L (${agg.gf}:${agg.ga} goals)` : "scores pending";
 
   const kpis = [
@@ -240,7 +240,7 @@ function renderClub() {
   };
   const filteredClips = (c.clips || []).filter(cl => clipCat === "all" || cl.category === clipCat);
   const clipsTable = filteredClips.length
-    ? `<table><thead><tr><th>Match</th><th>Clock</th><th>Dur</th><th>Category</th><th>Event</th><th>Conf</th></tr></thead><tbody>` +
+    ? `<table><thead><tr><th>Match</th><th title="Position in the video file, not the match clock">Video time</th><th>Dur</th><th>Category</th><th>Event</th><th>Conf</th></tr></thead><tbody>` +
       filteredClips.map(cl => `<tr>
         <td style="font-family:monospace;font-size:11.5px">${esc(cl.match_id)}</td>
         <td style="font-family:monospace">${esc(cl.start_clock)}</td>
@@ -286,7 +286,7 @@ function renderClub() {
         <div class="klabel">${esc(k.label)}</div>
         <div class="kval">${esc(k.val)}</div>
         <div class="ksub">${esc(k.sub)}</div>
-        <div class="pbar"><span style="width:${k.p ?? 50}%"></span></div>
+        ${k.p != null ? `<div class="pbar" title="${k.p}th percentile among tracked clubs"><span style="width:${k.p}%"></span></div>` : ""}
       </div>`).join("")}
     </div>
 

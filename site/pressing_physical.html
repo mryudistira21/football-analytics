@@ -40,8 +40,12 @@ td.mono{font-variant-numeric:tabular-nums}
 </head>
 <body>
 <div class="wrap">
-<h1>PERSIBA · Pressing &amp; Physical</h1>
-<select id="match"></select>
+<h1>Liga Nusantara · Pressing &amp; Physical</h1>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+<select id="grp" style="width:auto"><option value="">All groups</option></select>
+<select id="wk" style="width:auto"><option value="">All weeks</option></select>
+<select id="match" style="flex:1 1 300px"></select>
+</div>
 <div class="banner" id="banner"></div>
 <div id="out"></div>
 <div class="note">
@@ -88,19 +92,39 @@ function render(mid){
   FM.cur=fm||{};
   const sc=fm?.score?`${fm.score[0]}–${fm.score[1]}`:"";
   const maxD=Math.max(fm?.teams?.home?.totals?.distance_km||0, fm?.teams?.away?.totals?.distance_km||0,1);
-  document.getElementById("banner").innerHTML=`<b>${fm?.home_name||pp?.home_name} ${sc} ${fm?.away_name||pp?.away_name}</b> · ${fm?.round||""} — all figures are Track B tracking proxies, read the notes below.`;
+  document.getElementById("banner").innerHTML=`<b>${fm?.home_name||pp?.home_name} ${sc||"vs"} ${fm?.away_name||pp?.away_name}</b> · ${fm?.round||""} — all figures are Track B tracking proxies, read the notes below.`;
   document.getElementById("out").innerHTML=
     `<h2>Pressing — PPDA index</h2><div class="grid">${teamPPDA("home",pp?.home)}${teamPPDA("away",pp?.away)}</div>
      <h2>Physical output</h2><div class="grid">${teamPhys("home",fm?.teams?.home,fm?.home_name,maxD)}${teamPhys("away",fm?.teams?.away,fm?.away_name,maxD)}</div>`;
 }
+// round + group per match: from the file itself (scripts/enrich_match_meta.py), else the
+// replay index / match analysis, else the "_rN" suffix of the id
+let META={};
+const rnum=r=>{const m=String(r||"").match(/\d+/);return m?+m[0]:999};
+async function tryJson(p){try{const r=await fetch(p,{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}}
+function metaOf(id){const m=FM[id]||PPDA[id]||{},x=META[id]||{},rm=/_r(\d+)$/.exec(id);
+  return{round:m.round||x.round||(rm?`Pekan ${rm[1]}`:""),group:m.group||x.group||"",label:`${m.home_name||x.home||id} ${m.score?m.score.join("–"):"vs"} ${m.away_name||x.away||""}`}}
+function fillMatches(){
+  const g=document.getElementById("grp").value,w=document.getElementById("wk").value,sel=document.getElementById("match"),cur=sel.value;
+  const ids=[...new Set([...Object.keys(FM),...Object.keys(PPDA)])].filter(id=>id!=="cur").map(id=>({id,...metaOf(id)}))
+    .filter(m=>(!g||m.group===g)&&(!w||m.round===w)).sort((a,b)=>rnum(a.round)-rnum(b.round)||a.group.localeCompare(b.group)||a.label.localeCompare(b.label));
+  sel.innerHTML=ids.map(m=>`<option value="${m.id}">${m.round?m.round+" · ":""}${m.group?"Grp "+m.group+" · ":""}${m.label}</option>`).join("")||`<option value="">No tracked match for this filter</option>`;
+  const keep=ids.find(m=>m.id===cur);sel.value=keep?cur:(ids[0]?.id||"");
+  if(sel.value)render(sel.value);else{document.getElementById("out").innerHTML="";document.getElementById("banner").textContent="No tracked match for this group / week."}
+}
 async function init(){
   [PPDA,FM]=await Promise.all([fetch("ppda.json").then(r=>r.json()),fetch("fmcards.json").then(r=>r.json())]);
+  const rp=await tryJson("replay/index.json"),ma=await tryJson("match_analysis.json");
+  (rp?.matches||[]).forEach(m=>{META[m.id]={round:m.round,group:m.group,home:m.home,away:m.away}});
+  Object.values(ma?.matches||{}).forEach(m=>{META[m.match_id]={...META[m.match_id],round:m.round,group:m.group,home:m.home,away:m.away}});
   const ids=[...new Set([...Object.keys(FM),...Object.keys(PPDA)])];
-  const sel=document.getElementById("match");
-  ids.forEach(id=>{const m=FM[id]||PPDA[id];const o=document.createElement("option");o.value=id;
-    o.textContent=`${m.round?m.round+": ":""}${m.home_name} ${m.score?m.score.join("–"):""} ${m.away_name}`;sel.appendChild(o);});
-  sel.onchange=()=>render(sel.value);
-  render(ids[0]);
+  const groups=[...new Set(ids.map(id=>metaOf(id).group).filter(Boolean))].sort();
+  const weeks=[...new Set(ids.map(id=>metaOf(id).round).filter(Boolean))].sort((a,b)=>rnum(a)-rnum(b));
+  document.getElementById("grp").innerHTML=`<option value="">All groups</option>`+groups.map(g=>`<option value="${g}">Group ${g}</option>`).join("");
+  document.getElementById("wk").innerHTML=`<option value="">All weeks</option>`+weeks.map(w=>`<option>${w}</option>`).join("");
+  document.getElementById("grp").onchange=fillMatches;document.getElementById("wk").onchange=fillMatches;
+  document.getElementById("match").onchange=()=>render(document.getElementById("match").value);
+  fillMatches();
 }
 init();
 </script>
