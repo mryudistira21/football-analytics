@@ -652,9 +652,8 @@ const STAT_GROUPS=[
     ["high_claims","High claims","n",["high claims","tangkapan tinggi","tangkapan bola atas"]],
     ["punches","Punches","n",["punches","tinjuan","meninju bola","pukulan"]],
     ["goal_kicks","Goal kicks","n",["goal kicks","tendangan gawang","tendangan dari gawang"]]]]];
-// the eight stats Sofascore publishes for Liga Nusantara matches (Ringkasan pertandingan, Serangan, Umpan, Kiper)
+// Sofascore shows 0–0 for these in leagues it does not track them in (Liga Nusantara); a real match always has some
 const NEVER_ZERO=["throw_ins","goal_kicks"];
-const LIGA_CORE=["possession","corners","free_kicks","yellow","red","offsides","throw_ins","goal_kicks"];
 const STAT_FIELDS=STAT_GROUPS.flatMap(([g,fs])=>fs.map(f=>({key:f[0],label:f[1],type:f[2],aliases:f[3],group:g})));
 const statKeys=()=>STAT_FIELDS.flatMap(f=>f.key.split("|"));
 const hasStats=st=>!!(st&&["home","away"].some(sd=>Object.values(st[sd]||{}).some(v=>v!==""&&v!=null)));
@@ -923,11 +922,8 @@ function statsEditor(f,M){
     <div style="margin:6px 0"><textarea id="stPaste" rows="3" placeholder="Paste the Statistics tab here (select all on the stats tab, copy, paste) — English or Indonesian" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></textarea>
       <button class="btn small" type="button" data-stpaste="read">Read pasted stats</button> <span class="note">You check the numbers before saving.</span></div>
     ${preview}
-    ${(()=>{const row=fd=>`<tr><td class="n" style="white-space:nowrap">${cell("home",fd)}${hint(fd,"home")}</td><td style="text-align:center">${esc(fd.label)}</td><td style="white-space:nowrap">${cell("away",fd)}${hint(fd,"away")}</td></tr>`;
-      const core=LIGA_CORE.map(k=>STAT_FIELDS.find(x=>x.key===k)),rest=STAT_FIELDS.filter(x=>!LIGA_CORE.includes(x.key)),restOn=rest.some(fd=>fd.key.split("|").some(k=>st.home?.[k]!=null&&st.home[k]!==""||st.away?.[k]!=null&&st.away[k]!==""));
-      return`<div class="mh" style="font-size:13px;margin:12px 0 2px">What Sofascore shows for Liga Nusantara</div><table class="tb"><tbody>${core.map(row).join("")}</tbody></table>
-        <details style="margin-top:10px" ${restOn?"open":""}><summary style="cursor:pointer" class="note">More stats (only if Sofascore has them for this match)</summary>
-        ${STAT_GROUPS.map(([g,fs])=>{const rs=fs.map(f=>STAT_FIELDS.find(x=>x.key===f[0])).filter(fd=>!LIGA_CORE.includes(fd.key));return rs.length?`<div class="mh" style="font-size:13px;margin:12px 0 2px">${esc(g)}</div><table class="tb"><tbody>${rs.map(row).join("")}</tbody></table>`:""}).join("")}</details>`})()}
+    ${STAT_GROUPS.map(([g,fs])=>`<div class="mh" style="font-size:13px;margin:12px 0 2px">${esc(g)}</div><table class="tb"><tbody>${fs.map(([k,l,t])=>{const fd=STAT_FIELDS.find(x=>x.key===k);
+      return`<tr><td class="n" style="white-space:nowrap">${cell("home",fd)}${hint(fd,"home")}</td><td style="text-align:center">${esc(l)}</td><td style="white-space:nowrap">${cell("away",fd)}${hint(fd,"away")}</td></tr>`}).join("")}</tbody></table>`).join("")}
     <p class="note" style="margin-top:8px">Leave anything blank that Sofascore doesn't show. Possession: fill one side, the other is worked out on save. Basic-only matches still get Track B's numbers on the match page.</p>
   </details>`;
 }
