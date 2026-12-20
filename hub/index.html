@@ -652,8 +652,6 @@ const STAT_GROUPS=[
     ["high_claims","High claims","n",["high claims","tangkapan tinggi","tangkapan bola atas"]],
     ["punches","Punches","n",["punches","tinjuan","meninju bola","pukulan"]],
     ["goal_kicks","Goal kicks","n",["goal kicks","tendangan gawang","tendangan dari gawang"]]]]];
-// Sofascore shows 0–0 for these in leagues it does not track them in (Liga Nusantara); a real match always has some
-const NEVER_ZERO=["throw_ins","goal_kicks"];
 const STAT_FIELDS=STAT_GROUPS.flatMap(([g,fs])=>fs.map(f=>({key:f[0],label:f[1],type:f[2],aliases:f[3],group:g})));
 const statKeys=()=>STAT_FIELDS.flatMap(f=>f.key.split("|"));
 const hasStats=st=>!!(st&&["home","away"].some(sd=>Object.values(st[sd]||{}).some(v=>v!==""&&v!=null)));
@@ -671,12 +669,9 @@ function parseStatsText(text){
   const lines=String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const aliases=STAT_FIELDS.flatMap(f=>f.aliases.map(a=>({f,a:normTxt(a)}))).sort((x,y)=>y.a.length-x.a.length);
   const match=lbl=>{const l=normTxt(lbl);if(!l||isValTok(lbl))return null;return aliases.find(x=>l===x.a)||aliases.find(x=>l.startsWith(x.a)&&l.length<=x.a.length+6)||null};
-  const out={home:{},away:{}},seen=new Set(),found=[],skipped=[];
+  const out={home:{},away:{}},seen=new Set(),found=[];
   const put=(f,hv,av)=>{if(seen.has(f.key))return;const h=statVal(hv,f.type),a=statVal(av,f.type);if(h==null&&a==null)return;
-    seen.add(f.key);
-    // a match always has throw-ins and goal kicks: 0–0 means Sofascore didn't record them (as in Liga Nusantara)
-    if(NEVER_ZERO.includes(f.key)&&h===0&&a===0){skipped.push(f.label);return}
-    found.push(f.label);
+    seen.add(f.key);found.push(f.label);
     const one=(sd,v)=>{if(v==null)return;if(f.type==="frac"){const [ka,kb]=f.key.split("|");out[sd][ka]=v.a;if(v.b!=null)out[sd][kb]=v.b}else out[sd][f.key]=v};
     one("home",h);one("away",a)};
   const flat=[];
@@ -687,15 +682,12 @@ function parseStatsText(text){
     const m=/^([\d.,%/()\s]+?)\s+([^\d%].*?)\s+([\d.,%/()\s]+)$/.exec(line);
     if(m){const hit=match(m[2]);if(hit){put(hit.f,m[1],m[3]);return}}
     flat.push(line)});
-  // One token per line: walk the rows in order and consume each whole row (value, label, value — or
-  // label, value, value), so section titles such as "Umpan"/"Passes" between rows are never read as a stat.
   const lab=flat.map(t=>match(t)),first=lab.findIndex(Boolean);
-  const valueFirst=first>0&&isValTok(flat[first-1]);   // the copy starts "42%, Penguasaan bola, 58%"
-  for(let i=0;i<flat.length;){
-    if(valueFirst&&isValTok(flat[i])&&!isValTok(flat[i+1]||"1")&&isValTok(flat[i+2])){if(lab[i+1])put(lab[i+1].f,flat[i],flat[i+2]);i+=3;continue}
-    if(!valueFirst&&!isValTok(flat[i])&&isValTok(flat[i+1])&&isValTok(flat[i+2])){if(lab[i])put(lab[i].f,flat[i+1],flat[i+2]);i+=3;continue}
-    i++}
-  return{stats:out,found,skipped}}
+  const valueFirst=first>0&&isValTok(flat[first-1]);   // the copy starts "55%, Ball possession, 45%"
+  flat.forEach((t,i)=>{const hit=lab[i];if(!hit)return;
+    if(valueFirst){if(isValTok(flat[i-1])&&isValTok(flat[i+1]))put(hit.f,flat[i-1],flat[i+1])}
+    else if(isValTok(flat[i+1])&&isValTok(flat[i+2]))put(hit.f,flat[i+1],flat[i+2])});
+  return{stats:out,found}}
 let STATPASTE=null;
 // older saved edits lack the newer fields
 function fillMatch(M){const b=blankMatch({});for(const k of Object.keys(b))if(M[k]==null)M[k]=b[k];
@@ -910,7 +902,6 @@ function statsEditor(f,M){
   const lv=(v,l)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:12px"><input type="radio" name="stlevel" data-stlevel="${v}" ${String(st.level||"")===v?"checked":""}> ${l}</label>`;
   const P=STATPASTE;
   const preview=P?`<div class="card" style="margin:8px 0;border-color:var(--accent)"><b>Read ${P.found.length} stat${P.found.length===1?"":"s"} from the pasted text</b>
-      ${P.skipped&&P.skipped.length?`<div class="note" style="margin:4px 0">Skipped (0–0, not recorded by Sofascore): ${P.skipped.map(esc).join(", ")}</div>`:""}
       ${P.found.length?`<div class="note" style="margin:4px 0 8px">${P.found.map(esc).join(" · ")}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" type="button" data-stpaste="apply">Fill these in</button><button class="btn small" type="button" data-stpaste="cancel">Cancel</button></div>`
       :`<p class="note">Nothing recognised. Copy the whole Statistics (Statistik) tab — values and labels — and paste again, or type the numbers below.</p><button class="btn small" type="button" data-stpaste="cancel">Close</button>`}</div>`:"";
