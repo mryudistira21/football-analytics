@@ -652,6 +652,9 @@ const STAT_GROUPS=[
     ["high_claims","High claims","n",["high claims","tangkapan tinggi","tangkapan bola atas"]],
     ["punches","Punches","n",["punches","tinjuan","meninju bola","pukulan"]],
     ["goal_kicks","Goal kicks","n",["goal kicks","tendangan gawang","tendangan dari gawang"]]]]];
+// the eight stats Sofascore publishes for Liga Nusantara matches (Ringkasan pertandingan, Serangan, Umpan, Kiper)
+const NEVER_ZERO=["throw_ins","goal_kicks"];
+const LIGA_CORE=["possession","corners","free_kicks","yellow","red","offsides","throw_ins","goal_kicks"];
 const STAT_FIELDS=STAT_GROUPS.flatMap(([g,fs])=>fs.map(f=>({key:f[0],label:f[1],type:f[2],aliases:f[3],group:g})));
 const statKeys=()=>STAT_FIELDS.flatMap(f=>f.key.split("|"));
 const hasStats=st=>!!(st&&["home","away"].some(sd=>Object.values(st[sd]||{}).some(v=>v!==""&&v!=null)));
@@ -669,9 +672,12 @@ function parseStatsText(text){
   const lines=String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const aliases=STAT_FIELDS.flatMap(f=>f.aliases.map(a=>({f,a:normTxt(a)}))).sort((x,y)=>y.a.length-x.a.length);
   const match=lbl=>{const l=normTxt(lbl);if(!l||isValTok(lbl))return null;return aliases.find(x=>l===x.a)||aliases.find(x=>l.startsWith(x.a)&&l.length<=x.a.length+6)||null};
-  const out={home:{},away:{}},seen=new Set(),found=[];
+  const out={home:{},away:{}},seen=new Set(),found=[],skipped=[];
   const put=(f,hv,av)=>{if(seen.has(f.key))return;const h=statVal(hv,f.type),a=statVal(av,f.type);if(h==null&&a==null)return;
-    seen.add(f.key);found.push(f.label);
+    seen.add(f.key);
+    // a match always has throw-ins and goal kicks: 0–0 means Sofascore didn't record them (as in Liga Nusantara)
+    if(NEVER_ZERO.includes(f.key)&&h===0&&a===0){skipped.push(f.label);return}
+    found.push(f.label);
     const one=(sd,v)=>{if(v==null)return;if(f.type==="frac"){const [ka,kb]=f.key.split("|");out[sd][ka]=v.a;if(v.b!=null)out[sd][kb]=v.b}else out[sd][f.key]=v};
     one("home",h);one("away",a)};
   const flat=[];
@@ -682,12 +688,15 @@ function parseStatsText(text){
     const m=/^([\d.,%/()\s]+?)\s+([^\d%].*?)\s+([\d.,%/()\s]+)$/.exec(line);
     if(m){const hit=match(m[2]);if(hit){put(hit.f,m[1],m[3]);return}}
     flat.push(line)});
+  // One token per line: walk the rows in order and consume each whole row (value, label, value — or
+  // label, value, value), so section titles such as "Umpan"/"Passes" between rows are never read as a stat.
   const lab=flat.map(t=>match(t)),first=lab.findIndex(Boolean);
-  const valueFirst=first>0&&isValTok(flat[first-1]);   // the copy starts "55%, Ball possession, 45%"
-  flat.forEach((t,i)=>{const hit=lab[i];if(!hit)return;
-    if(valueFirst){if(isValTok(flat[i-1])&&isValTok(flat[i+1]))put(hit.f,flat[i-1],flat[i+1])}
-    else if(isValTok(flat[i+1])&&isValTok(flat[i+2]))put(hit.f,flat[i+1],flat[i+2])});
-  return{stats:out,found}}
+  const valueFirst=first>0&&isValTok(flat[first-1]);   // the copy starts "42%, Penguasaan bola, 58%"
+  for(let i=0;i<flat.length;){
+    if(valueFirst&&isValTok(flat[i])&&!isValTok(flat[i+1]||"1")&&isValTok(flat[i+2])){if(lab[i+1])put(lab[i+1].f,flat[i],flat[i+2]);i+=3;continue}
+    if(!valueFirst&&!isValTok(flat[i])&&isValTok(flat[i+1])&&isValTok(flat[i+2])){if(lab[i])put(lab[i].f,flat[i+1],flat[i+2]);i+=3;continue}
+    i++}
+  return{stats:out,found,skipped}}
 let STATPASTE=null;
 // older saved edits lack the newer fields
 function fillMatch(M){const b=blankMatch({});for(const k of Object.keys(b))if(M[k]==null)M[k]=b[k];
@@ -902,6 +911,7 @@ function statsEditor(f,M){
   const lv=(v,l)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:12px"><input type="radio" name="stlevel" data-stlevel="${v}" ${String(st.level||"")===v?"checked":""}> ${l}</label>`;
   const P=STATPASTE;
   const preview=P?`<div class="card" style="margin:8px 0;border-color:var(--accent)"><b>Read ${P.found.length} stat${P.found.length===1?"":"s"} from the pasted text</b>
+      ${P.skipped&&P.skipped.length?`<div class="note" style="margin:4px 0">Skipped (0–0, not recorded by Sofascore): ${P.skipped.map(esc).join(", ")}</div>`:""}
       ${P.found.length?`<div class="note" style="margin:4px 0 8px">${P.found.map(esc).join(" · ")}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" type="button" data-stpaste="apply">Fill these in</button><button class="btn small" type="button" data-stpaste="cancel">Cancel</button></div>`
       :`<p class="note">Nothing recognised. Copy the whole Statistics (Statistik) tab — values and labels — and paste again, or type the numbers below.</p><button class="btn small" type="button" data-stpaste="cancel">Close</button>`}</div>`:"";
@@ -913,8 +923,11 @@ function statsEditor(f,M){
     <div style="margin:6px 0"><textarea id="stPaste" rows="3" placeholder="Paste the Statistics tab here (select all on the stats tab, copy, paste) — English or Indonesian" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></textarea>
       <button class="btn small" type="button" data-stpaste="read">Read pasted stats</button> <span class="note">You check the numbers before saving.</span></div>
     ${preview}
-    ${STAT_GROUPS.map(([g,fs])=>`<div class="mh" style="font-size:13px;margin:12px 0 2px">${esc(g)}</div><table class="tb"><tbody>${fs.map(([k,l,t])=>{const fd=STAT_FIELDS.find(x=>x.key===k);
-      return`<tr><td class="n" style="white-space:nowrap">${cell("home",fd)}${hint(fd,"home")}</td><td style="text-align:center">${esc(l)}</td><td style="white-space:nowrap">${cell("away",fd)}${hint(fd,"away")}</td></tr>`}).join("")}</tbody></table>`).join("")}
+    ${(()=>{const row=fd=>`<tr><td class="n" style="white-space:nowrap">${cell("home",fd)}${hint(fd,"home")}</td><td style="text-align:center">${esc(fd.label)}</td><td style="white-space:nowrap">${cell("away",fd)}${hint(fd,"away")}</td></tr>`;
+      const core=LIGA_CORE.map(k=>STAT_FIELDS.find(x=>x.key===k)),rest=STAT_FIELDS.filter(x=>!LIGA_CORE.includes(x.key)),restOn=rest.some(fd=>fd.key.split("|").some(k=>st.home?.[k]!=null&&st.home[k]!==""||st.away?.[k]!=null&&st.away[k]!==""));
+      return`<div class="mh" style="font-size:13px;margin:12px 0 2px">What Sofascore shows for Liga Nusantara</div><table class="tb"><tbody>${core.map(row).join("")}</tbody></table>
+        <details style="margin-top:10px" ${restOn?"open":""}><summary style="cursor:pointer" class="note">More stats (only if Sofascore has them for this match)</summary>
+        ${STAT_GROUPS.map(([g,fs])=>{const rs=fs.map(f=>STAT_FIELDS.find(x=>x.key===f[0])).filter(fd=>!LIGA_CORE.includes(fd.key));return rs.length?`<div class="mh" style="font-size:13px;margin:12px 0 2px">${esc(g)}</div><table class="tb"><tbody>${rs.map(row).join("")}</tbody></table>`:""}).join("")}</details>`})()}
     <p class="note" style="margin-top:8px">Leave anything blank that Sofascore doesn't show. Possession: fill one side, the other is worked out on save. Basic-only matches still get Track B's numbers on the match page.</p>
   </details>`;
 }
