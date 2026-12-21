@@ -66,28 +66,45 @@ def scale(height: int) -> str:
     return f"scale=-2:{height}:flags=bicubic,setsar=1,fps={FPS}"
 
 
-def segment(src: pathlib.Path, a: float, b: float, out: pathlib.Path, height: int, crf: int, has_audio: bool) -> None:
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{a:.3f}", "-i", str(src), "-t", f"{max(0.05, b - a):.3f}"]
+def overlay_chain(base: str, ovs: list[int]) -> str:
+    """Scale input 0 to the output height, then lay each overlay input (full-frame PNG) on top."""
+    fc, cur = f"[{base}]scale=-2:{{H}}:flags=bicubic,setsar=1[b0]", "b0"
+    for k, i in enumerate(ovs, 1):
+        fc += f";[{i}:v][{cur}]scale2ref[o{k}][r{k}];[r{k}][o{k}]overlay=format=auto[b{k}]"
+        cur = f"b{k}"
+    return fc + f";[{cur}]fps={FPS},format=yuv420p[v]"
+
+
+def segment(src: pathlib.Path, a: float, b: float, out: pathlib.Path, height: int, crf: int, has_audio: bool,
+            footer: pathlib.Path | None = None) -> None:
+    d = max(0.05, b - a)
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{a:.3f}", "-i", str(src), "-t", f"{d:.3f}"]
+    n = 1
+    if footer:
+        cmd += ["-loop", "1", "-t", f"{d:.3f}", "-i", str(footer)]
+        fi, n = n, n + 1
     if not has_audio:
-        cmd += ["-f", "lavfi", "-t", f"{max(0.05, b - a):.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-    cmd += ["-vf", scale(height), "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0", *enc(height, crf), "-shortest", str(out)]
+        cmd += ["-f", "lavfi", "-t", f"{d:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
+        ai = n
+    if footer:
+        cmd += ["-filter_complex", overlay_chain("0:v", [fi]).replace("{H}", str(height)), "-map", "[v]"]
+    else:
+        cmd += ["-vf", scale(height), "-map", "0:v:0"]
+    cmd += ["-map", "0:a:0" if has_audio else f"{ai}:a:0", *enc(height, crf), "-t", f"{d:.3f}", str(out)]
     run(cmd)
 
 
 def freeze(src: pathlib.Path, t: float, hold: float, overlay: pathlib.Path | None, out: pathlib.Path, height: int, crf: int,
-           tmp: pathlib.Path) -> None:
+           tmp: pathlib.Path, footer: pathlib.Path | None = None) -> None:
     frame = tmp / (out.stem + "_f.png")
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", str(frame)])
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-loop", "1", "-t", f"{hold:.3f}", "-i", str(frame)]
-    if overlay:
-        cmd += ["-loop", "1", "-t", f"{hold:.3f}", "-i", str(overlay)]
+    ovs = [p for p in (overlay, footer) if p]
+    for o in ovs:
+        cmd += ["-loop", "1", "-t", f"{hold:.3f}", "-i", str(o)]
     cmd += ["-f", "lavfi", "-t", f"{hold:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-    if overlay:
-        fc = f"[0:v]scale=-2:{height}:flags=bicubic,setsar=1[b];[1:v][b]scale2ref[o][b2];[b2][o]overlay=format=auto,fps={FPS},format=yuv420p[v]"
-        cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "2:a"]
-    else:
-        cmd += ["-vf", scale(height), "-map", "0:v", "-map", "1:a"]
-    cmd += [*enc(height, crf), "-t", f"{hold:.3f}", str(out)]
+    fc = overlay_chain("0:v", list(range(1, len(ovs) + 1))).replace("{H}", str(height))
+    cmd += ["-filter_complex", fc, "-map", "[v]", "-map", f"{len(ovs) + 1}:a", *enc(height, crf), "-t", f"{hold:.3f}", str(out)]
     run(cmd)
 
 
@@ -124,6 +141,7 @@ def main() -> int:
         tmp = pathlib.Path(td)
         parts: list[pathlib.Path] = []
         tsec = float(job.get("title_seconds") or 0)
+        footer = png_file(job["footer_png"], tmp / "footer.png") if job.get("footer_png") else None
         for ci, c in enumerate(clips, 1):
             src = find_video(c["video"], dirs, a.job.parent)
             au = has_audio_stream(src)
@@ -131,22 +149,22 @@ def main() -> int:
             print(f"[{ci}/{len(clips)}] {c.get('title', '')}  ({src.name} {start:.1f}–{end:.1f}s, {len(c.get('draws') or [])} drawing(s))")
             if tsec > 0 and c.get("title_png"):
                 p = tmp / f"c{ci:03d}_00title.mp4"
-                freeze(src, start, tsec, png_file(c["title_png"], tmp / f"c{ci:03d}_title.png"), p, height, a.crf, tmp)
+                freeze(src, start, tsec, png_file(c["title_png"], tmp / f"c{ci:03d}_title.png"), p, height, a.crf, tmp, footer)
                 parts.append(p)
             cur, k = start, 0
             for d in sorted(c.get("draws") or [], key=lambda d: d["t"]):
                 t = min(max(float(d["t"]), start), end)
                 if t - cur > 0.05:
                     p = tmp / f"c{ci:03d}_{k:02d}a.mp4"
-                    segment(src, cur, t, p, height, a.crf, au)
+                    segment(src, cur, t, p, height, a.crf, au, footer)
                     parts.append(p)
                 p = tmp / f"c{ci:03d}_{k:02d}b.mp4"
-                freeze(src, t, float(d.get("hold") or 3), png_file(d["png"], tmp / f"c{ci:03d}_{k:02d}.png"), p, height, a.crf, tmp)
+                freeze(src, t, float(d.get("hold") or 3), png_file(d["png"], tmp / f"c{ci:03d}_{k:02d}.png"), p, height, a.crf, tmp, footer)
                 parts.append(p)
                 cur, k = t, k + 1
             if end - cur > 0.05:
                 p = tmp / f"c{ci:03d}_{k:02d}z.mp4"
-                segment(src, cur, end, p, height, a.crf, au)
+                segment(src, cur, end, p, height, a.crf, au, footer)
                 parts.append(p)
         lst = tmp / "list.txt"
         lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")

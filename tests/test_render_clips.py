@@ -21,7 +21,7 @@ def test_render_job(tmp_path):
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black@0.0:s=320x180,format=rgba",
                     "-frames:v", "1", str(ov)], check=True)
     url = "data:image/png;base64," + base64.b64encode(ov.read_bytes()).decode()
-    job = {"kind": "pitchside_render_v1", "name": "t", "height": 180, "title_seconds": 1.0,
+    job = {"kind": "pitchside_render_v1", "name": "t", "height": 180, "title_seconds": 1.0, "footer_png": url,
            "clips": [{"title": "a", "video": "m.mp4", "start": 1, "end": 4, "title_png": url,
                       "draws": [{"t": 2.0, "hold": 1.5, "png": url}]}]}
     jp = tmp_path / "t.render.json"

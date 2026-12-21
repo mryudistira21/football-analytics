@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import contextlib
+import gzip
 import gc
 import importlib.metadata
 import json
@@ -171,6 +173,39 @@ def classify_segment_status(
     ):
         return "complete"
     return "partial_eof"
+
+
+SCREEN_HEADER = "t,tid,k,team,cx,by,w,h"
+
+
+def screen_lines(t: float, boxes: Any, tids: Any, kinds: list[str], teams: list[str], offset: int,
+                 width: int, height: int, ball_box: Any = None, matrix: Any = None) -> list[str]:
+    """One sampled frame as compact text rows for the Tagger's video overlay.
+
+    Coordinates are per-mille of the frame (0-1000), so they fit the same broadcast at any
+    resolution. Person rows: cx = box centre x, by = box bottom (feet), w/h = box size.
+    Ball row (tid 0, k=b): cx/by = ball centre. An "H" row carries the homography from
+    per-mille image coordinates to pitch metres (105 x 68), for trails, shape and pitch lines.
+    """
+    sx, sy = 1000.0 / max(1, width), 1000.0 / max(1, height)
+    tt = f"{t:.2f}"
+    out = []
+    for box, tid, k, tm in zip(boxes, tids, kinds, teams):
+        if tid is None:
+            continue
+        x1, y1, x2, y2 = (float(v) for v in box)
+        out.append(f"{tt},{int(tid) + offset},{k},{tm},{round((x1 + x2) / 2 * sx)},{round(y2 * sy)},"
+                   f"{max(1, round((x2 - x1) * sx))},{max(1, round((y2 - y1) * sy))}")
+    if ball_box is not None:
+        x1, y1, x2, y2 = (float(v) for v in ball_box)
+        out.append(f"{tt},0,b,u,{round((x1 + x2) / 2 * sx)},{round((y1 + y2) / 2 * sy)},"
+                   f"{max(1, round((x2 - x1) * sx))},{max(1, round((y2 - y1) * sy))}")
+    if matrix is not None:
+        m = np.asarray(matrix, dtype=np.float64) @ np.diag([width / 1000.0, height / 1000.0, 1.0])
+        if abs(m[2, 2]) > 1e-12:
+            m = m / m[2, 2]
+        out.append(f"{tt},H," + ",".join(f"{v:.6g}" for v in m.flatten()))
+    return out
 
 
 def class_ids_from_names(names: Any) -> dict[str, int]:
@@ -565,6 +600,10 @@ def main() -> int:
     parser.add_argument("--annotated-full", action="store_true",
                         help="render the whole window (ignore --annotated-max-seconds) with the broadcast HUD + mini-map")
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--screen-output", type=Path,
+                        help="also write player/ball boxes in video coordinates (gzip CSV) for the Tagger's tracking overlay")
+    parser.add_argument("--screen-every", type=int, default=2,
+                        help="write screen rows for 1 in N processed frames (default 2 ≈ 5 per second at stride 3)")
     nums = parser.add_argument_group("shirt numbers (optional OCR)")
     nums.add_argument("--read-numbers", action="store_true",
                       help="read shirt numbers with OCR and write <output>.numbers.csv (needs easyocr; adds time)")
@@ -855,6 +894,8 @@ def main() -> int:
                 return ordered[0][0]
             return "unknown"
 
+        screen_state: dict[str, Any] = {"fp": None}
+
         def handle_frame(
             frame: np.ndarray, frame_index: int, timestamp: float,
             result: Any, pitch_result: Any, out: Any,
@@ -989,6 +1030,17 @@ def main() -> int:
 
             out.writerows(rows)
             rows_written += len(rows)
+            sfp = screen_state["fp"]
+            if sfp is not None and (processed - 1) % max(1, args.screen_every) == 0 and tracked.tracker_id is not None:
+                kinds, teams = [], []
+                for tid, cid in zip(tracked.tracker_id, tracked.class_id if tracked.class_id is not None else []):
+                    k = ("g" if int(cid) == class_ids["goalkeeper"] else "r" if int(cid) == class_ids["referee"] else "p")
+                    kinds.append(k)
+                    teams.append("u" if k == "r" or tid is None else {"home": "h", "away": "a"}.get(team_of(int(tid)), "u"))
+                lines = screen_lines(timestamp, tracked.xyxy, tracked.tracker_id, kinds, teams, args.track_id_offset,
+                                     width, height, ball.xyxy[0] if len(ball) else None, matrix)
+                if lines:
+                    sfp.write("\n".join(lines) + "\n")
             if processed % 100 == 0:
                 print(f"frames {processed:,}; video {timestamp:.1f}s; rows {rows_written:,}; camera={camera_state}",
                       flush=True)
@@ -1068,7 +1120,14 @@ def main() -> int:
             if args.gpu_pause > 0:
                 time.sleep(args.gpu_pause)
 
-        with temporary_csv.open("w", newline="", encoding="utf-8") as out_fp:
+        screen_tmp = args.screen_output.with_name(args.screen_output.name + ".partial") if args.screen_output else None
+        if screen_tmp:
+            screen_tmp.parent.mkdir(parents=True, exist_ok=True)
+        with temporary_csv.open("w", newline="", encoding="utf-8") as out_fp, \
+                (gzip.open(screen_tmp, "wt", encoding="utf-8", compresslevel=6) if screen_tmp else contextlib.nullcontext()) as screen_fp:
+            screen_state["fp"] = screen_fp
+            if screen_fp is not None:
+                screen_fp.write(SCREEN_HEADER + "\n")
             out = csv.DictWriter(out_fp, fieldnames=FIELDS)
             out.writeheader()
             decoded_count = max(0, int(round(args.start_seconds * fps)))
@@ -1127,6 +1186,11 @@ def main() -> int:
 
         # Atomic promotion keeps even a normal-EOF partial CSV available for diagnosis.
         temporary_csv.replace(output)
+        screen_state["fp"] = None
+        if screen_tmp and screen_tmp.exists():
+            screen_tmp.replace(args.screen_output)
+            metadata["screen_output"] = str(args.screen_output)
+            metadata["screen_every"] = args.screen_every
         metadata.update({
             "status": completion_status,
             "complete": completion_status == "complete",
