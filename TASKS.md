@@ -53,3 +53,8 @@ Status board. `[ ]` open · `[~]` in progress · `[x]` done. Owner in **bold**.
 ## Rizki
 - Re-import Tagger CSVs in the Hub (Analysis → Imports) so older matches get players, xA, set pieces and shot detail.
 - Run Rebuild Data.bat so match_analysis.json gets xG / xA / grades.
+
+## Next (planned for 2026-12-22) — ideas from Player Trace Lab
+- Clip library with playlists (collect clips per pattern/opponent, ordered playlist for a team talk).
+- Drawing on paused frames (arrows, zones, players) with MP4 export at 720p/1080p.
+- Tactics board (formations, player's-eye view, PNG export).
