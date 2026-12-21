@@ -404,7 +404,9 @@ def tracker_cmd(video: Path, models: Path, cache: Path, mid: str, c: dict[str, A
            "--numbers-max-reads", str(settings.get("numbers_max_reads", 6)),
            "--numbers-interval", str(settings.get("numbers_interval", 1.0)),
            "--numbers-min-box-px", str(settings.get("numbers_min_box_px", 40))] if read_numbers else []),
-        "--output", str(out_csv), "--overwrite", *extra,
+        "--output", str(out_csv), "--overwrite",
+        *([] if settings.get("no_screen") else ["--screen-output", str(out_csv.with_suffix(".screen.csv.gz"))]),
+        *extra,
     ]
 
 
@@ -541,6 +543,7 @@ def combine(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool,
     }
     out_csv.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     combine_numbers(run, mid, chunks, swap, out_csv.with_name(f"{mid}_track_map.csv"))
+    combine_screen(run, mid, chunks, swap, out_csv.with_name(f"{mid}_screen.csv.gz"))
     combine_embeddings(run, mid, chunks, out_csv.with_name(f"{mid}_track_embeddings.npz"))
     return meta
 
@@ -569,6 +572,35 @@ def combine_embeddings(run: Path, mid: str, chunks: list[dict[str, Any]], out_np
     np.savez_compressed(out_npz, track_ids=np.concatenate(ids),
                         embeddings=np.vstack(mats).astype("float32"))
     return int(sum(len(x) for x in ids))
+
+
+def combine_screen(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool, out_gz: Path) -> int:
+    """Join every chunk's screen rows (video-coordinate boxes for the Tagger overlay) into one gzip CSV."""
+    import gzip
+    parts = [run / "chunks" / (chunk_name(mid, c) + ".screen.csv.gz")
+             for c in sorted(chunks, key=lambda x: (x["period"], x["start"]))]
+    parts = [p for p in parts if p.is_file()]
+    if not parts:
+        return 0
+    sw = {"h": "a", "a": "h"}
+    n = 0
+    tmp = out_gz.with_name(out_gz.name + ".partial")
+    with gzip.open(tmp, "wt", encoding="utf-8", compresslevel=6) as fo:
+        fo.write("t,tid,k,team,cx,by,w,h\n")
+        for p in parts:
+            with gzip.open(p, "rt", encoding="utf-8") as fi:
+                for line in fi:
+                    if line.startswith("t,"):
+                        continue
+                    if swap:
+                        f = line.split(",", 4)
+                        if len(f) == 5 and f[1] != "H" and f[3] in sw:
+                            f[3] = sw[f[3]]
+                            line = ",".join(f)
+                    fo.write(line)
+                    n += 1
+    tmp.replace(out_gz)
+    return n
 
 
 def combine_numbers(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool, out_csv: Path) -> int:
@@ -608,6 +640,9 @@ def bundle(run: Path, mid: str) -> Path:
             f = run / name
             if f.exists():   # the tracking CSV compresses ~5x, so the whole match travels in one file
                 zf.write(f, f.name)
+        f = run / f"{mid}_screen.csv.gz"
+        if f.exists():       # already gzip: store as is, so the Tagger can read it straight from the zip
+            zf.write(f, f.name, compress_type=zipfile.ZIP_STORED)
     return z
 
 
@@ -672,6 +707,8 @@ def main() -> int:
     lg.add_argument("--max-ram-gb", type=float, help="stop a chunk whose RAM use passes this")
     ap.add_argument("--read-numbers", action="store_true",
                     help="read shirt numbers with OCR (needs easyocr) -> <match>_track_map.csv; pre-fills the Tagger review")
+    ap.add_argument("--no-screen", action="store_true",
+                    help="don't save player boxes in video coordinates (the Tagger's tracking overlay); saves ~5-8 MB a match")
     ap.add_argument("--no-teams", action="store_true",
                     help="skip home/away classification (faster; team = unknown everywhere)")
     ap.add_argument("--max-chunks", type=int, help="stop after this many new chunks (budget control)")
@@ -691,6 +728,7 @@ def main() -> int:
     if a.batch is None and lim["batch"]:
         settings["batch"] = lim["batch"]
     settings["read_numbers"] = a.read_numbers or bool(settings.get("read_numbers"))
+    settings["no_screen"] = a.no_screen or bool(settings.get("no_screen"))
     no_teams = ["--no-team-classification"] if a.no_teams else []
     no_teams += limit_args(lim)  # passed to every tracker run
     mid = match["match_id"]
@@ -817,6 +855,10 @@ def main() -> int:
             numbers_side = local_csv.with_suffix(".numbers.csv")
             if numbers_side.is_file():
                 copy_if_needed(numbers_side, run / "chunks" / (name + ".numbers.csv"))
+            screen_side = local_csv.with_suffix(".screen.csv.gz")
+            if screen_side.is_file():
+                copy_if_needed(screen_side, run / "chunks" / (name + ".screen.csv.gz"))
+                screen_side.unlink(missing_ok=True)
             for suffix in (".meta.json", ".csv"):  # csv last: its presence marks the copy as finished
                 copy_if_needed(local_csv.with_suffix(suffix) if suffix != ".csv" else local_csv,
                                run / "chunks" / (name + suffix))

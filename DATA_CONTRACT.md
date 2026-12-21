@@ -63,6 +63,18 @@ One row per detected object per processed frame; coordinates in the **camera** f
 - `camera_state`: Track B v1 emits `wide` or `closeup`. `wide` means the frame's pitch-keypoint homography passed calibration validation and its coordinates are usable. `closeup` is the fallback when calibration does not pass; it is **not** a semantic guarantee that the footage is a close-up and may also include replay/graphics frames or weak keypoint detections. Only `wide` rows carry `x`, `y`. Add `replay` or `graphics` only when a future version actually detects and tests those states.
 - Metadata file next to it, `<name>.meta.json`: at minimum `match_id, video_file, fps, width, height, home_dir_1h, home_attacks_right_by_period, frame_stride, model_versions`. It should also record the processed `period`, source-video start/end seconds, completion status, and relevant tracking configuration.
 
+## 5b. Screen positions for the Tagger video overlay (Track B, optional)
+
+`<match_id>_screen.csv.gz` — written per chunk by `track_video.py --screen-output` (on by default in `run_match.py`, off with `--no-screen`), joined by `run_match.py` and stored uncompressed-in-zip inside the bundle so the Tagger can read it straight from `<match_id>_trackb_bundle.zip`. Gzip text, one row per object per sampled frame (1 in `--screen-every`, default 2 ⇒ ≈5 frames/s at stride 3), about 5–8 MB a match:
+
+`t,tid,k,team,cx,by,w,h`
+
+- `t` = `video_seconds` (2 decimals) — same clock as the tracking CSV; `tid` = the tracking `track_id` (ball = 0).
+- `k`: `p` player, `g` goalkeeper, `r` referee, `b` ball. `team`: `h`, `a`, `u` (swapped with the tracking CSV when combine swaps teams).
+- `cx, by, w, h`: integers in per-mille of the frame (0–1000): box centre x, box bottom (feet), width, height. Ball: `cx, by` = ball centre.
+- Homography rows: `t,H,m0..m8` — maps per-mille image coordinates to pitch metres (105 × 68, same frame as the tracking CSV); present only for `wide` frames. Used for trails, team shape, pitch lines and "→ Board".
+- Shirt numbers come from `<match_id>_track_map.csv` (same bundle).
+
 ## 6. Automatic moment cut-list (Track B → Tagger Reel importer)
 
 Track B can export one cut-list CSV per anonymous `track_id`. The Reel importer accepts exactly these seven columns, with no additional columns:
