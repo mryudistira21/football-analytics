@@ -213,6 +213,23 @@ table.grid th.n{text-align:right}
 .telestage{position:relative;max-width:100%;margin:0 auto;align-self:center;aspect-ratio:16/9;background:#000;border-radius:6px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .telestage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #teleDraw{touch-action:none;cursor:crosshair}
+.teleclip{display:flex;align-items:center;gap:6px;color:#e6ece8;font-size:13px;flex-wrap:wrap}.teleclip input{width:60px;padding:4px;border-radius:6px;border:1px solid #3a463f;background:#1b2520;color:#fff}
+.tbtn.primary{background:#ffd23f;color:#15211b;border-color:#ffd23f}
+.vidover{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.recbanner{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;background:#15211b;color:#fff;border-radius:999px;padding:8px 10px 8px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13px;max-width:94vw}
+.recdot{width:10px;height:10px;border-radius:50%;background:#e5484d;animation:recp 1s infinite}@keyframes recp{50%{opacity:.3}}
+.studio .card{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface);margin-bottom:10px}.studio .card.warn{border-color:#d29922;background:rgba(210,153,34,.12)}
+.studiogrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}@media (max-width:860px){.studiogrid{grid-template-columns:1fr}}
+.studio input:not([type]),.studio input[type=text],.studio input[type=number],.studio select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.cliplist2{display:grid;gap:6px;max-height:62vh;overflow:auto}
+.cliprow{border:1px solid var(--line);border-radius:6px;padding:6px 8px}.cliprow.now{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.35)}
+.cliprow .cr1,.cliprow .cr2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.cliprow .cr2{margin-top:4px;font-size:12px}
+.cliprow .ctitle{flex:1;min-width:140px;font-weight:600;border-color:transparent!important;background:transparent!important}.cliprow .ctitle:focus{border-color:var(--line)!important}
+.studio .badge{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line)}
+.dchip{display:inline-flex;align-items:center;gap:2px;background:rgba(255,210,63,.18);border:1px solid rgba(255,210,63,.6);border-radius:999px;padding:0 6px}
+.lnk{background:none;border:0;padding:2px 4px;cursor:pointer;color:inherit;font:inherit}.lnk:hover{text-decoration:underline}
+.plist{margin:0;padding:0;list-style:none;display:grid;gap:4px}.plist li{display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:13px;min-width:0}.plist .lt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}.plist li>span[style]{display:none}
+.tbcv{width:100%;display:block;border-radius:8px;touch-action:none;cursor:crosshair;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 @media (max-width:560px){.clockface{font-size:48px}.brand h1{font-size:22px}.zones{grid-template-columns:minmax(0,1fr)}.moment .macts{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
@@ -295,6 +312,7 @@ table.grid th.n{text-align:right}
       <div id="videoBox">
         <div class="vidwrap" id="vidwrap">
           <video id="video" playsinline hidden></video>
+          <canvas id="vidOver" class="vidover" aria-hidden="true"></canvas>
           <div class="vidempty" id="vidEmpty">
             <span>Open a match recording from your device. It stays on your device and is never uploaded.</span>
             <label class="btn" for="fileIn">Choose video file</label>
@@ -385,6 +403,8 @@ table.grid th.n{text-align:right}
         <button role="tab" data-tab="network" aria-selected="false">Network</button>
         <button role="tab" data-tab="heat" aria-selected="false">Hot areas</button>
         <button role="tab" data-tab="moments" aria-selected="false">Moments</button>
+        <button role="tab" data-tab="clips" aria-selected="false">Clips</button>
+        <button role="tab" data-tab="board" aria-selected="false">Board</button>
         <button role="tab" data-tab="review" aria-selected="false">Review (Track B)</button>
         <button role="tab" data-tab="replay" aria-selected="false">Replay</button>
         <button role="tab" data-tab="log" aria-selected="false">Log</button>
@@ -435,6 +455,9 @@ table.grid th.n{text-align:right}
       <button class="tbtn" id="teleClear">Clear</button>
     </div>
     <div class="spacer" style="flex:1"></div>
+    <div id="teleClipBox" class="teleclip" hidden>Clip <b id="teleClipName"></b> at <span id="teleAt" class="mono"></span> · pause
+      <input type="number" id="teleHold" min="0.5" max="20" step="0.5" value="3" aria-label="Seconds to pause"> s
+      <button class="tbtn primary" id="teleSaveClip">✓ Save to clip</button></div>
     <button class="tbtn" id="teleSave">⤓ Save PNG</button>
     <button class="tbtn" id="teleClose">✕ Close</button>
   </div>
@@ -442,8 +465,15 @@ table.grid th.n{text-align:right}
     <canvas id="teleFrame"></canvas>
     <canvas id="teleDraw"></canvas>
   </div>
-  <p class="note" style="color:#9fb0a7;text-align:center;margin:0">Arrows, circles and a spotlight on the paused frame. Save it as an image for your report or to send.</p>
+  <p class="note" style="color:#9fb0a7;text-align:center;margin:0">Arrows, runs, player rings, zones, a spotlight and labels on the paused frame. Save it as an image, or save it to the clip so playlists and exports freeze here with your drawing.</p>
 </div>
+<div class="teleov" id="eyeOv" hidden>
+  <div class="teletop"><h2 id="eyeTitle">Eye view</h2><div class="teletools"><span style="color:#cfd8d3">Look</span><input type="range" id="eyeYaw" min="-90" max="90" value="0" style="width:180px" aria-label="Look left or right"></div>
+    <div class="spacer" style="flex:1"></div><button class="tbtn" id="eyePng">⤓ Save PNG</button><button class="tbtn" id="eyeClose">✕ Close</button></div>
+  <div class="telestage" style="aspect-ratio:16/9;width:min(100%,calc((100vh - 170px)*16/9))"><canvas id="eyeCv" width="1600" height="900"></canvas></div>
+  <p class="note" style="color:#9fb0a7;text-align:center;margin:0">What the selected player sees at this step, eye height 1.7 m, looking at the ball. Use the slider to look around.</p>
+</div>
+<div class="recbanner" id="recBanner" hidden><span class="recdot"></span><span id="recMsg">Recording…</span><button class="btn small" id="recStop">■ Stop and save</button></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -946,6 +976,7 @@ function drawTagPitch(){
 /* ---------- keyboard ---------- */
 document.addEventListener("keydown",e=>{
   if(!$("#teleOv").hidden){if(e.key==="Escape")Tele.close();return}
+  if(!$("#eyeOv").hidden){if(e.key==="Escape")$("#eyeOv").hidden=true;return}
   const tag=(e.target.tagName||"").toLowerCase();
   const inNum=["pnum","rnum"].includes(e.target.id);
   if(["input","textarea","select"].includes(tag)&&!(inNum&&["Enter","Escape"].includes(e.key)))return;
@@ -1625,6 +1656,8 @@ function renderTab(){
   const t=S.tab,b=$("#tabBody");
   const ps=$("#periodSel");if(ps){ps.value=S.f.period;const pn=$("#periodNote");if(pn)pn.textContent=S.f.period==="all"?"":`${AEV().length} of ${S.events.length} events`;}
   if(t==="replay"){if(!b.querySelector("iframe.replayframe"))b.innerHTML=renderReplayTab();return}
+  if(t==="clips"){b.innerHTML=Studio.render();Studio.bind();return}
+  if(t==="board"){b.innerHTML=TB.render();TB.bind();return}
   b.innerHTML={summary:renderSummary,players:renderPlayers,shots:renderShots,passes:renderPasses,network:renderNetwork,heat:renderHeat,moments:renderMoments,review:renderReview,log:renderLog}[t]();
   if(t==="review")bindReview();
   const bind=pairs=>pairs.forEach(([s,k,reset])=>{const el=$(s);if(!el)return;el.value=S.f[k];el.onchange=()=>{S.f[k]=el.value;if(reset)S.f[reset]="all";renderTab()}});
@@ -1856,64 +1889,538 @@ function parseCSV(t){const out=[];let row=[],cur="",q=false;for(let i=0;i<t.leng
   else if(c==='"')q=true;else if(c===","){row.push(cur);cur=""}else if(c==="\n"){row.push(cur);out.push(row);row=[];cur=""}else if(c!=="\r")cur+=c}
   if(cur||row.length){row.push(cur);out.push(row)}return out.filter(r=>r.length>1)}
 
-/* ---------- telestration ---------- */
+/* ---------- shared drawing (normalised 0–1 coordinates, so a drawing fits any frame size) ---------- */
+const SHAPE_TOOLS=[["arrow","↗ Arrow"],["run","⇢ Run"],["line","／ Line"],["ring","⊙ Player ring"],["circle","◯ Circle"],["zone","▭ Zone"],["spot","◉ Spotlight"],["pen","✎ Pen"],["text","T Text"]];
+function arrowHead(g,x0,y0,x1,y1,h){const a=Math.atan2(y1-y0,x1-x0);g.beginPath();g.moveTo(x1,y1);
+  g.lineTo(x1-h*Math.cos(a-0.42),y1-h*Math.sin(a-0.42));g.lineTo(x1-h*Math.cos(a+0.42),y1-h*Math.sin(a+0.42));g.closePath();g.fill()}
+function hexA(c,a){const m=/^#?([0-9a-f]{6})$/i.exec(c||"");if(!m)return c;const n=parseInt(m[1],16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function drawShapesN(g,shapes,W,H,ox=0,oy=0){
+  if(!shapes||!shapes.length)return;
+  const X=v=>ox+v*W,Y=v=>oy+v*H;
+  const spots=shapes.filter(s=>s.tool==="spot");
+  if(spots.length){g.save();g.beginPath();g.rect(ox,oy,W,H);
+    spots.forEach(s=>{const r=Math.max(10,Math.hypot((s.x1-s.x0)*W,(s.y1-s.y0)*H));g.moveTo(X(s.x0)+r,Y(s.y0));g.arc(X(s.x0),Y(s.y0),r,0,Math.PI*2,true)});
+    g.fillStyle="rgba(0,0,0,.58)";g.fill("evenodd");g.restore()}
+  shapes.forEach(s=>{if(s.tool==="spot")return;const lw=Math.max(1.5,(s.w||0.006)*W);
+    g.save();g.lineCap="round";g.lineJoin="round";g.strokeStyle=s.color;g.fillStyle=s.color;g.lineWidth=lw;
+    const x0=X(s.x0),y0=Y(s.y0),x1=X(s.x1),y1=Y(s.y1);
+    if(s.tool==="pen"){g.beginPath();(s.pts||[]).forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke()}
+    else if(s.tool==="line"){g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
+    else if(s.tool==="arrow"||s.tool==="run"){if(s.tool==="run")g.setLineDash([lw*2.2,lw*1.8]);const h=lw*3.2+6,a=Math.atan2(y1-y0,x1-x0);
+      g.beginPath();g.moveTo(x0,y0);g.lineTo(x1-Math.cos(a)*h*0.6,y1-Math.sin(a)*h*0.6);g.stroke();g.setLineDash([]);arrowHead(g,x0,y0,x1,y1,h)}
+    else if(s.tool==="circle"){const r=Math.max(2,Math.hypot(x1-x0,y1-y0));g.beginPath();g.arc(x0,y0,r,0,7);g.stroke()}
+    else if(s.tool==="ring"){const rx=Math.max(8,Math.abs(x1-x0)),ry=rx*0.38;g.beginPath();g.ellipse(x0,y0,rx,ry,0,0,7);g.fillStyle=hexA(s.color,.22);g.fill();g.stroke()}
+    else if(s.tool==="zone"){const x=Math.min(x0,x1),y=Math.min(y0,y1),w=Math.abs(x1-x0),h=Math.abs(y1-y0);g.fillStyle=hexA(s.color,.25);g.fillRect(x,y,w,h);g.setLineDash([lw*2,lw*1.4]);g.strokeRect(x,y,w,h)}
+    else if(s.tool==="text"&&s.text){const fs=Math.max(14,H*0.045);g.font=`800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`;g.textBaseline="middle";
+      const tw=g.measureText(s.text).width,pad=fs*0.35;g.fillStyle=hexA(s.color,.92);g.beginPath();
+      if(g.roundRect)g.roundRect(x0-pad,y0-fs*0.7,tw+pad*2,fs*1.4,fs*0.3);else g.rect(x0-pad,y0-fs*0.7,tw+pad*2,fs*1.4);g.fill();
+      g.fillStyle=inkOnHex(s.color);g.fillText(s.text,x0,y0+1)}
+    g.restore()});
+}
+function inkOnHex(c){const m=/^#?([0-9a-f]{6})$/i.exec(c||"");if(!m)return"#fff";const n=parseInt(m[1],16),l=(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))/255;return l>0.6?"#111":"#fff"}
+async function saveBlob(name,blob,what){
+  let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:blob});toast((what||"File")+" saved");return true}catch(err){if(err&&err.code==="declined")return false}}
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);toast((what||"File")+" downloaded");return true;
+}
+const safeName=s=>String(s||"clip").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_").slice(0,80)||"clip";
+
+/* ---------- telestration: draw on the paused frame; save a PNG or attach the drawing to a clip ---------- */
 var Tele=(()=>{
   const frame=$("#teleFrame"), draw=$("#teleDraw");
-  let shapes=[], cur=null, tool="arrow", color="#ffd23f", width=5;
-  function drawShape(g,s){
-    g.lineCap="round";g.lineJoin="round";g.strokeStyle=s.color;g.fillStyle=s.color;g.lineWidth=s.w;
-    if(s.tool==="pen"){g.beginPath();s.pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();return}
-    if(s.tool==="line"){g.beginPath();g.moveTo(s.x0,s.y0);g.lineTo(s.x1,s.y1);g.stroke();return}
-    if(s.tool==="circle"){const r=Math.hypot(s.x1-s.x0,s.y1-s.y0);g.beginPath();g.arc(s.x0,s.y0,Math.max(2,r),0,7);g.stroke();return}
-    if(s.tool==="arrow"){g.beginPath();g.moveTo(s.x0,s.y0);g.lineTo(s.x1,s.y1);g.stroke();
-      const a=Math.atan2(s.y1-s.y0,s.x1-s.x0),h=s.w*3.2+6;g.beginPath();g.moveTo(s.x1,s.y1);
-      g.lineTo(s.x1-h*Math.cos(a-0.4),s.y1-h*Math.sin(a-0.4));g.lineTo(s.x1-h*Math.cos(a+0.4),s.y1-h*Math.sin(a+0.4));g.closePath();g.fill()}
-  }
-  function render(){
-    const g=draw.getContext("2d");g.clearRect(0,0,draw.width,draw.height);
-    const spots=shapes.filter(s=>s.tool==="spot").concat(cur&&cur.tool==="spot"?[cur]:[]);
-    if(spots.length){g.save();g.fillStyle="rgba(0,0,0,.58)";g.fillRect(0,0,draw.width,draw.height);
-      g.globalCompositeOperation="destination-out";
-      spots.forEach(s=>{const r=Math.max(10,Math.hypot(s.x1-s.x0,s.y1-s.y0));g.beginPath();g.arc(s.x0,s.y0,r,0,7);g.fill()});g.restore()}
-    shapes.concat(cur&&cur.tool!=="spot"?[cur]:[]).forEach(s=>drawShape(g,s));
-  }
-  function open(){
+  let shapes=[], cur=null, tool="arrow", color="#ffd23f", width=5, ctx=null;
+  function render(){const g=draw.getContext("2d");g.clearRect(0,0,draw.width,draw.height);drawShapesN(g,cur?shapes.concat([cur]):shapes,draw.width,draw.height)}
+  function open(opts={}){
     if(!videoLoaded){toast("Load a video first");return}
-    if(!video.paused)video.pause();
+    if(!video.paused)video.pause();Studio.stopAll();
     const vw=video.videoWidth||1280, vh=video.videoHeight||720, scale=Math.min(1,1280/vw);
     const w=Math.round(vw*scale), h=Math.round(vh*scale);
-    frame.width=draw.width=w;frame.height=draw.height=h;$("#teleStage").style.aspectRatio=w+"/"+h;
+    frame.width=draw.width=w;frame.height=draw.height=h;$("#teleStage").style.aspectRatio=w+"/"+h;fitStage(w/h);
     try{frame.getContext("2d").drawImage(video,0,0,w,h)}catch(e){toast("Could not read the frame");return}
-    shapes=[];cur=null;render();$("#teleOv").hidden=false;
+    ctx=opts;shapes=(opts.shapes||[]).map(s=>JSON.parse(JSON.stringify(s)));cur=null;render();
+    const cb=$("#teleClipBox");cb.hidden=!opts.clip;
+    if(opts.clip){$("#teleClipName").textContent=opts.clip.title;$("#teleHold").value=opts.hold||3;$("#teleAt").textContent=hms(video.currentTime)}
+    $("#teleOv").hidden=false;fitStage(w/h);
   }
-  function close(){$("#teleOv").hidden=true}
-  const cpos=ev=>{const r=draw.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*draw.width,(ev.clientY-r.top)/r.height*draw.height]};
-  draw.addEventListener("pointerdown",ev=>{ev.preventDefault();try{draw.setPointerCapture(ev.pointerId)}catch(e){}const [x,y]=cpos(ev);cur={tool,color,w:width*(draw.width/900),x0:x,y0:y,x1:x,y1:y,pts:[[x,y]]};render()});
-  draw.addEventListener("pointermove",ev=>{if(!cur)return;const [x,y]=cpos(ev);cur.x1=x;cur.y1=y;if(cur.tool==="pen")cur.pts.push([x,y]);render()});
-  const stop=()=>{if(cur){shapes.push(cur);cur=null;render()}};
+  function fitStage(ar){const st=$("#teleStage"),top=$("#teleOv").querySelector(".teletop");const avH=Math.max(200,window.innerHeight-(top?top.offsetHeight:90)-80);
+    st.style.width=Math.max(240,Math.min(window.innerWidth-28,avH*ar))+"px"}
+  window.addEventListener("resize",()=>{if(!$("#teleOv").hidden)fitStage(frame.width/frame.height)});
+  function close(){$("#teleOv").hidden=true;ctx=null}
+  const cpos=ev=>{const r=draw.getBoundingClientRect();return[Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(ev.clientY-r.top)/r.height))]};
+  draw.addEventListener("pointerdown",ev=>{ev.preventDefault();const [x,y]=cpos(ev);
+    if(tool==="text"){const t=$("#teleText").value.trim();if(!t){toast("Type the label text first");$("#teleText").focus();return}shapes.push({tool,color,w:width/900,x0:x,y0:y,x1:x,y1:y,text:t});render();return}
+    try{draw.setPointerCapture(ev.pointerId)}catch(e){}cur={tool,color,w:width/900,x0:x,y0:y,x1:x,y1:y,pts:[[x,y]]};render()});
+  draw.addEventListener("pointermove",ev=>{if(!cur)return;const [x,y]=cpos(ev);cur.x1=x;cur.y1=y;if(cur.tool==="pen")cur.pts.push([Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4]);render()});
+  const stop=()=>{if(cur){if(cur.tool!=="pen")delete cur.pts;["x0","y0","x1","y1"].forEach(k=>cur[k]=Math.round(cur[k]*1e4)/1e4);shapes.push(cur);cur=null;render()}};
   draw.addEventListener("pointerup",stop);draw.addEventListener("pointercancel",stop);
+  $("#teleTools").innerHTML=SHAPE_TOOLS.map(([k,l])=>`<button class="tbtn" data-tool="${k}" aria-pressed="${k===tool}">${l}</button>`).join("")
+    +`<input type="text" id="teleText" placeholder="Label text" maxlength="40" style="width:120px;padding:5px 7px;border-radius:6px;border:1px solid #3a463f;background:#1b2520;color:#fff">
+    <input type="color" id="teleColor" value="#ffd23f" aria-label="Colour"><input type="range" id="teleWidth" min="2" max="14" value="5" aria-label="Line width">
+    <button class="tbtn" id="teleUndo">↶ Undo</button><button class="tbtn" id="teleClear">Clear</button>`;
   $("#teleTools").querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>{tool=b.dataset.tool;$("#teleTools").querySelectorAll("[data-tool]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
   $("#teleColor").oninput=e=>color=e.target.value;
   $("#teleWidth").oninput=e=>width=+e.target.value;
   $("#teleUndo").onclick=()=>{shapes.pop();render()};
   $("#teleClear").onclick=()=>{shapes=[];render()};
   $("#teleClose").onclick=close;
+  $("#teleSaveClip").onclick=()=>{if(!ctx||!ctx.clip)return;if(!shapes.length){toast("Draw something first");return}
+    Studio.addDrawing(ctx.clip.id,{t:Math.round(video.currentTime*100)/100,hold:Math.max(0.5,Math.min(20,+$("#teleHold").value||3)),shapes,replace:ctx.drawIndex});close()};
   function save(){
     const out=document.createElement("canvas");out.width=frame.width;out.height=frame.height;
-    const o=out.getContext("2d");o.drawImage(frame,0,0);o.drawImage(draw,0,0);
+    const o=out.getContext("2d");o.drawImage(frame,0,0);drawShapesN(o,shapes,out.width,out.height);
     const stamp=fmt(matchClockAt(video.currentTime)).replace(":","");
-    const name=(S.match?.name||"frame").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"_")+"_"+stamp+".png";
-    out.toBlob(async b=>{
-      if(!b){toast("Could not render the image");return}
-      let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(e){}
-      if(dl){try{await dl.save({filename:name,data:b});toast("Image saved");return}catch(err){if(err&&err.code==="declined")return}}
-      const url=URL.createObjectURL(b);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast("Image downloaded");
-    },"image/png");
+    out.toBlob(b=>{if(!b){toast("Could not render the image");return}saveBlob(safeName(S.match?.name||"frame")+"_"+stamp+".png",b,"Image")},"image/png");
   }
   $("#teleSave").onclick=save;
   return{open,close};
 })();
-$("#teleBtn").onclick=()=>Tele.open();
+$("#teleBtn").onclick=()=>{const c=Studio.clipAtNow();Tele.open(c?{clip:c}:{})};
+
+/* ---------- Studio: clip library, playlists, playback with freeze-frame drawings, MP4 export ---------- */
+var Studio=(()=>{
+  let lib={clips:[],lists:[]},curVid=null,activeList=null,mark={in:null,out:null},filt={scope:"video",q:""};
+  let opt={titles:true,audio:true,res:"720",footer:""};
+  try{Object.assign(opt,JSON.parse(localStorage.getItem("pt:studio_opt")||"{}"))}catch(e){}
+  const saveOpt=()=>{try{localStorage.setItem("pt:studio_opt",JSON.stringify(opt))}catch(e){}};
+  const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const byId=id=>lib.clips.find(c=>c.id===id);
+  const vidOk=v=>!!(curVid&&v&&curVid.name===v.name);
+  /* storage: one doc per clip / playlist in the artifact database, one key on this device otherwise */
+  async function load(){
+    try{
+      if(Store.mode==="db"){for(const [col,key] of [["studio_clips","clips"],["studio_lists","lists"]]){const s=await Store.db.collection(col).get();lib[key]=s.docs.filter(d=>d.exists).map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean)}}
+      else if(Store.mode==="local"){const r=localStorage.getItem("pt:studio");if(r){const o=JSON.parse(r);lib.clips=o.clips||[];lib.lists=o.lists||[]}}
+    }catch(e){console.warn(e);toast("Could not read the clip library")}
+    lib.clips.sort((a,b)=>String(a.created).localeCompare(String(b.created)));lib.lists.sort((a,b)=>String(a.created).localeCompare(String(b.created)));
+    if(!activeList&&lib.lists.length)activeList=lib.lists[lib.lists.length-1].id;
+  }
+  const pendingDb=new Map();let saveT=0;
+  function touch(kind,obj,del){
+    if(Store.mode==="db"){pendingDb.set(kind+"/"+obj.id,{kind,obj,del});clearTimeout(saveT);saveT=setTimeout(flushDb,400);return}
+    if(Store.mode==="local"){try{localStorage.setItem("pt:studio",JSON.stringify(lib))}catch(e){toast("Device storage is full — export the library (Clips tab) and delete old clips")}}
+  }
+  async function flushDb(){const items=[...pendingDb.values()];pendingDb.clear();
+    for(const {kind,obj,del} of items){const col=kind==="clip"?"studio_clips":"studio_lists";
+      try{if(del)await Store.db.doc(`${col}/${obj.id}`).delete();else await Store.db.doc(`${col}/${obj.id}`).set({json:JSON.stringify(obj),updated:new Date().toISOString()})}catch(e){console.warn(e);toast("Could not save the clip library")}}}
+  /* video identity */
+  $("#fileIn").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)curVid={name:f.name,size:f.size}});
+  video.addEventListener("loadedmetadata",()=>{if(curVid){curVid.dur=video.duration;curVid.w=video.videoWidth;curVid.h=video.videoHeight}
+    if(P.waiting&&vidOk(P.waiting.vid)){const c=P.waiting;P.waiting=null;toast("Video loaded — continuing");P.i--;setTimeout(nextClip,300)}
+    else if(P.waiting)toast(`That's not ${P.waiting.vid.name} — load that file to continue`)});
+  function addClip(c){const clip={id:uid("c"),created:new Date().toISOString(),draws:[],note:"",...c};
+    if(lib.clips.some(x=>x.vid.name===clip.vid.name&&Math.abs(x.start-clip.start)<0.5&&Math.abs(x.end-clip.end)<0.5))return null;
+    lib.clips.push(clip);touch("clip",clip);return clip}
+  function clipTitleAt(t){return `${S.match&&!S.match.demo?S.match.name:curVid.name.replace(/\.[^.]+$/,"")} · ${fmt(matchClockAt(t))}`}
+  function setIn(){if(!videoLoaded||!curVid){toast("Load a video first");return}mark.in=video.currentTime;if(mark.out!=null&&mark.out<=mark.in)mark.out=null;toast(`In ${hms(mark.in)} — press ] at the end`);refresh()}
+  function setOut(){if(!videoLoaded||!curVid){toast("Load a video first");return}if(mark.in==null){mark.in=Math.max(0,video.currentTime-8);}
+    mark.out=video.currentTime;if(mark.out-mark.in<0.5){toast("The clip is too short");return}
+    const title=($("#clTitle")&&$("#clTitle").value.trim())||clipTitleAt(mark.in);
+    const c=addClip({title,vid:{name:curVid.name,size:curVid.size},start:Math.round(mark.in*100)/100,end:Math.round(mark.out*100)/100,src:"manual",match:S.match?{id:S.match.id,name:S.match.name}:null});
+    if(c){if(activeList){const L=lib.lists.find(l=>l.id===activeList);if(L&&$("#clToList")&&$("#clToList").checked){L.clipIds.push(c.id);touch("list",L)}}toast(`Clip added: ${title}`)}
+    mark={in:null,out:null};refresh()}
+  function addMoments(){
+    if(!curVid){toast("Load this match's video first — clips remember which file they come from");return}
+    const list=currentMomentList().filter(m=>!S.reelOff.has(m.key));if(!list.length){toast("No moments switched on in the Moments tab");return}
+    let n=0;list.forEach(m=>{const auto=S.f.momSrc==="auto";
+      const title=auto?`Track B ${m.track?"#"+m.track+" ":""}· ${m.desc||"moment"} · ${fmt(matchClockAt(m.start))}`:`${teamName(m.events[0].team)} · ${fmt(matchClockAt(m.start))} · ${momentLabel(m)}`;
+      if(addClip({title,vid:{name:curVid.name,size:curVid.size},start:Math.round(m.start*100)/100,end:Math.round(m.end*100)/100,src:auto?"trackb":"tag",match:S.match?{id:S.match.id,name:S.match.name}:null,kind:auto?(m.desc||""):momentLabel(m)}))n++});
+    toast(n?`${n} clip${n>1?"s":""} added to the library`:"Those moments are already in the library");refresh()}
+  function addDrawing(cid,d){const c=byId(cid);if(!c)return;const draw={t:d.t,hold:d.hold,shapes:d.shapes};
+    if(d.t<c.start-0.05||d.t>c.end+0.05)toast("Note: this frame is outside the clip — it will show when the clip reaches it only if you widen the clip");
+    if(d.replace!=null&&c.draws[d.replace])c.draws[d.replace]=draw;else c.draws.push(draw);c.draws.sort((a,b)=>a.t-b.t);touch("clip",c);toast(`Drawing saved to “${c.title}” (pauses ${d.hold}s)`);refresh()}
+  function clipAtNow(){if(!videoLoaded||!curVid)return null;const t=video.currentTime;
+    if(P.cur&&vidOk(P.cur.vid))return P.cur;return lib.clips.find(c=>vidOk(c.vid)&&t>=c.start-0.1&&t<=c.end+0.1)||null}
+  /* ---- playback ---- */
+  const P={active:false,items:[],i:-1,cur:null,di:0,hold:null,title:null,waiting:null,raf:0,rec:null,shapes:null};
+  const ov=$("#vidOver");
+  function ovDraw(){const r=ov.getBoundingClientRect(),dpr=window.devicePixelRatio||1;const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+    if(ov.width!==W||ov.height!==H){ov.width=W;ov.height=H}const g=ov.getContext("2d");g.clearRect(0,0,W,H);
+    if(!P.shapes&&!P.title)return;const vw=video.videoWidth||16,vh=video.videoHeight||9,s=Math.min(W/vw,H/vh),cw=vw*s,ch=vh*s,ox=(W-cw)/2,oy=(H-ch)/2;
+    if(P.shapes)drawShapesN(g,P.shapes,cw,ch,ox,oy);if(P.title)titleCard(g,P.title,cw,ch,ox,oy)}
+  function titleCard(g,t,W,H,ox=0,oy=0){const fs=Math.max(16,H*0.055);g.save();g.fillStyle="rgba(5,12,8,.72)";g.fillRect(ox,oy+H*0.72,W,H*0.2);
+    g.fillStyle="#ffd23f";g.fillRect(ox,oy+H*0.72,W*0.012,H*0.2);g.font=`800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`;g.fillStyle="#fff";g.textBaseline="middle";
+    let s=t;while(s.length>4&&g.measureText(s).width>W*0.9)s=s.slice(0,-2)+"…";g.fillText(s,ox+W*0.04,oy+H*0.82);g.restore()}
+  const seekTo=t=>new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;video.removeEventListener("seeked",fin);res()}};video.addEventListener("seeked",fin);video.currentTime=t;setTimeout(fin,4000)});
+  function stopAll(){if(!P.active)return;P.active=false;cancelAnimationFrame(P.raf);P.shapes=null;P.title=null;P.hold=null;P.cur=null;ovDraw();if(!video.paused)video.pause();
+    if(P.rec){const r=P.rec;P.rec=null;try{r.mr.state!=="inactive"&&r.mr.stop()}catch(e){}}$("#recBanner").hidden=true;refresh()}
+  async function playSeq(items,{record=false}={}){
+    items=items.filter(Boolean);if(!items.length){toast("No clips to play");return}
+    if(!videoLoaded){toast("Load a video first");return}
+    Reel.active=false;stopAll();setSrc("video");
+    P.items=items;P.i=-1;P.active=true;P.waiting=null;
+    if(record){if(!startRec())return}
+    video.playbackRate=1;$("#vidwrap").scrollIntoView({behavior:"smooth",block:"center"});
+    P.raf=requestAnimationFrame(loop);nextClip();
+  }
+  async function nextClip(){
+    if(!P.active)return;P.i++;P.shapes=null;P.hold=null;P.title=null;const c=P.items[P.i];
+    if(!c){finish();return}
+    if(!vidOk(c.vid)){P.waiting=c;video.pause();if(P.rec)try{P.rec.mr.pause()}catch(e){}
+      toast(`Next clip is from ${c.vid.name} — choose that file (Footage panel) to continue`);refresh();return}
+    if(P.rec&&P.rec.mr.state==="paused")try{P.rec.mr.resume()}catch(e){}
+    P.cur=c;P.di=0;while(P.di<c.draws.length&&c.draws[P.di].t<c.start-0.05)P.di++;
+    await seekTo(c.start);if(!P.active)return;
+    if(opt.titles){P.title=c.title;P.hold={until:performance.now()+1600,kind:"title"};ovDraw()}
+    else video.play().catch(()=>{});refresh();
+  }
+  function finish(){const rec=P.rec;P.rec=null;P.active=false;cancelAnimationFrame(P.raf);P.shapes=null;P.title=null;P.cur=null;ovDraw();video.pause();
+    if(rec)rec.mr.stop();else toast("Playlist finished");refresh()}
+  function loop(now){
+    if(!P.active)return;P.raf=requestAnimationFrame(loop);
+    const c=P.cur;if(P.waiting||!c){comp();return}
+    if(P.hold){if(now>=P.hold.until){const k=P.hold.kind;P.hold=null;P.shapes=null;P.title=null;ovDraw();if(k!=="end")video.play().catch(()=>{})}}
+    else{const t=video.currentTime,d=c.draws[P.di];
+      if(d&&t>=d.t-0.04&&d.t<=c.end+0.05){video.pause();P.shapes=d.shapes;P.hold={until:now+d.hold*1000,kind:"draw"};P.di++;ovDraw()}
+      else if(t>=c.end-0.03||video.ended){video.pause();nextClip()}}
+    comp();
+  }
+  /* ---- browser recording: video frame + drawings composited on a canvas, recorded as MP4 (or WebM) ---- */
+  let audioGraph=null;
+  function startRec(){
+    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast("This browser can't record video — use the laptop render instead");return false}
+    const vw=video.videoWidth||1280,vh=video.videoHeight||720,H=Math.min(vh,+opt.res||720),W=Math.round(vw*H/vh/2)*2;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const g=cv.getContext("2d");
+    const stream=cv.captureStream(30);
+    if(opt.audio){try{if(!audioGraph){const ac=new (window.AudioContext||window.webkitAudioContext)();const src=ac.createMediaElementSource(video);const dest=ac.createMediaStreamDestination();src.connect(dest);src.connect(ac.destination);audioGraph={ac,dest}}
+      audioGraph.ac.resume&&audioGraph.ac.resume();audioGraph.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){console.warn(e)}}
+    const types=['video/mp4;codecs="avc1.42E01E,mp4a.40.2"',"video/mp4;codecs=avc1","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    const mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||"";
+    let mr;try{mr=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:H>=1080?10e6:6e6}:{})}catch(e){toast("Could not start recording: "+e.message);return false}
+    const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    const ext=/mp4/.test(mr.mimeType||mime)?"mp4":"webm",name=safeName(recName)+"."+ext;
+    mr.onstop=()=>{stream.getVideoTracks().forEach(t=>t.stop());$("#recBanner").hidden=true;const b=new Blob(chunks,{type:mr.mimeType||mime||"video/webm"});
+      if(b.size<1000){toast("Recording was empty");return}saveBlob(name,b,ext==="mp4"?"MP4":"Video (WebM — your browser can't record MP4)")};
+    P.rec={mr,cv,g,W,H};mr.start(1000);$("#recBanner").hidden=false;$("#recMsg").textContent=`Recording ${P.items.length} clip${P.items.length>1?"s":""} · ${W}×${H} · ${ext.toUpperCase()} — keep this tab visible until it finishes`;
+    return true;
+  }
+  let recName="playlist";
+  function comp(){const r=P.rec;if(!r||P.waiting)return;const {g,W,H}=r;try{g.drawImage(video,0,0,W,H)}catch(e){}
+    if(P.shapes)drawShapesN(g,P.shapes,W,H);if(P.title)titleCard(g,P.title,W,H);
+    if(opt.footer){const fs=Math.max(12,H*0.028);g.save();g.font=`700 ${fs}px Inter, Arial, sans-serif`;g.textAlign="right";g.fillStyle="rgba(0,0,0,.45)";const tw=g.measureText(opt.footer).width;g.fillRect(W-tw-fs*1.4,H-fs*2.1,tw+fs,fs*1.6);g.fillStyle="#fff";g.fillText(opt.footer,W-fs*0.9,H-fs*0.85);g.restore()}}
+  /* ---- laptop render job: clips + drawings as PNGs, for scripts/render_clips.py ---- */
+  function shapesPng(shapes,W=1920,H=1080){const cv=document.createElement("canvas");cv.width=W;cv.height=H;drawShapesN(cv.getContext("2d"),shapes,W,H);return cv.toDataURL("image/png")}
+  function titlePng(t,W=1920,H=1080){const cv=document.createElement("canvas");cv.width=W;cv.height=H;titleCard(cv.getContext("2d"),t,W,H);return cv.toDataURL("image/png")}
+  async function exportJob(items,name){items=items.filter(Boolean);if(!items.length){toast("No clips");return}
+    const job={kind:"pitchside_render_v1",name,created:new Date().toISOString(),height:+opt.res||720,title_seconds:opt.titles?1.6:0,footer:opt.footer||"",
+      clips:items.map(c=>({title:c.title,video:c.vid.name,start:c.start,end:c.end,title_png:opt.titles?titlePng(c.title):null,
+        draws:c.draws.filter(d=>d.t>=c.start-0.05&&d.t<=c.end+0.05).map(d=>({t:d.t,hold:d.hold,png:shapesPng(d.shapes)}))}))};
+    await saveBlob(safeName(name)+".render.json",new Blob([JSON.stringify(job)],{type:"application/json"}),"Render job");
+    toast("Render job saved — drop it on “Render Klip.bat” in the project folder")}
+  function exportLib(){saveBlob(`clip_library_${new Date().toISOString().slice(0,10)}.json`,new Blob([JSON.stringify({kind:"pitchside_clips_v1",...lib})],{type:"application/json"}),"Library")}
+  function importLib(file){const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);let n=0;(o.clips||[]).forEach(c=>{if(!byId(c.id)){lib.clips.push(c);touch("clip",c);n++}});
+    (o.lists||[]).forEach(l=>{if(!lib.lists.some(x=>x.id===l.id)){lib.lists.push(l);touch("list",l)}});toast(`Imported ${n} clips`);refresh()}catch(e){toast("That isn't a clip library file")}};rd.readAsText(file)}
+  /* ---- Clips tab ---- */
+  const dur=c=>Math.max(0,c.end-c.start)+c.draws.filter(d=>d.t>=c.start-0.05&&d.t<=c.end+0.05).reduce((a,d)=>a+d.hold,0)+(opt.titles?1.6:0);
+  const fmtD=s=>s>=60?`${Math.floor(s/60)}m ${String(Math.round(s%60)).padStart(2,"0")}s`:`${Math.round(s)}s`;
+  const SRC={tag:"Tagged",trackb:"Track B",manual:"Manual"};
+  function render(){
+    const L=lib.lists.find(l=>l.id===activeList)||null;
+    const q=filt.q.toLowerCase();
+    let cl=lib.clips.filter(c=>filt.scope==="all"||(filt.scope==="video"?vidOk(c.vid):filt.scope==="match"?(c.match&&S.match&&c.match.id===S.match.id):c.src===filt.scope));
+    if(q)cl=cl.filter(c=>(c.title+" "+(c.note||"")+" "+(c.kind||"")).toLowerCase().includes(q));
+    const nOn=currentMomentList().filter(m=>!S.reelOff.has(m.key)).length;
+    const row=c=>{const here=vidOk(c.vid),inL=L&&L.clipIds.includes(c.id),now=P.cur&&P.cur.id===c.id;
+      return`<div class="cliprow${now?" now":""}" data-cid="${esc(c.id)}"><div class="cr1"><span class="badge">${esc(SRC[c.src]||c.src)}</span>
+        <input class="ctitle" data-ctitle="${esc(c.id)}" value="${esc(c.title)}" aria-label="Clip title">
+        <span class="mono muted">${hms(c.start)}–${hms(c.end)} · ${fmtD(c.end-c.start)}</span></div>
+        <div class="cr2"><span class="muted" title="${esc(c.vid.name)}">${here?"▶ this video":"📁 "+esc(c.vid.name)}</span>
+        ${c.draws.map((d,i)=>`<span class="dchip"><button class="lnk" data-dview="${esc(c.id)}|${i}" title="Show / edit">✎ ${hms(d.t)} · ${d.hold}s</button><button class="lnk" data-ddel="${esc(c.id)}|${i}" aria-label="Delete drawing">✕</button></span>`).join("")}
+        <span style="flex:1"></span>
+        <button class="btn small" data-cplay="${esc(c.id)}" ${here?"":"disabled title=\"Load "+esc(c.vid.name)+" first\""}>▶</button>
+        <button class="btn small" data-cdraw="${esc(c.id)}" ${here?"":"disabled"} title="Pause at a frame in this clip and draw">✎ Draw</button>
+        ${L?`<button class="btn small" data-cadd="${esc(c.id)}">${inL?"✓ in list":"+ list"}</button>`:""}
+        <button class="btn small ghost" data-cdel="${esc(c.id)}" aria-label="Delete clip">🗑</button></div></div>`};
+    const lrow=(c,i)=>{if(!c)return"";const here=vidOk(c.vid);return`<li><span class="mono muted">${i+1}</span> <span class="lt">${esc(c.title)}</span> <span class="muted">${fmtD(dur(c))}${here?"":" · 📁"}</span>
+      <span style="flex:1"></span><button class="lnk" data-lup="${i}" aria-label="Move up">↑</button><button class="lnk" data-ldn="${i}" aria-label="Move down">↓</button><button class="lnk" data-lrm="${i}" aria-label="Remove">✕</button></li>`};
+    const lc=L?L.clipIds.map(byId).filter(Boolean):[];
+    const vids=[...new Set(lc.map(c=>c.vid.name))];
+    return`<div class="studio">
+      ${P.waiting?`<div class="card warn">Playlist paused: the next clip is from <b>${esc(P.waiting.vid.name)}</b>. Choose that file in the Footage panel — it continues by itself. <button class="btn small" id="clStop">Stop</button></div>`:""}
+      <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b>New clip</b>
+        <button class="btn small" id="clIn" ${videoLoaded?"":"disabled"}>In <kbd>[</kbd></button><button class="btn small primary" id="clOut" ${videoLoaded?"":"disabled"}>Out + save <kbd>]</kbd></button>
+        <span class="mono muted">${mark.in!=null?"in "+hms(mark.in):"no in point"}</span>
+        <input id="clTitle" placeholder="Title (optional)" style="flex:1;min-width:160px">
+        ${L?`<label class="chip"><input type="checkbox" id="clToList" checked> add to “${esc(L.name)}”</label>`:""}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small" id="clMoments" ${videoLoaded?"":"disabled"}>+ Add the ${nOn} moment${nOn===1?"":"s"} switched on in Moments (${S.f.momSrc==="auto"?"Track B":"tagged"})</button>
+        <span class="note">Clips remember their video file, so one playlist can mix matches. ${videoLoaded?"":"Load a video to add clips."}</span></div></div>
+      <div class="studiogrid"><div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b>Library</b> <span class="muted">${lib.clips.length} clips</span><span style="flex:1"></span>
+          <select id="clScope"><option value="video" ${filt.scope==="video"?"selected":""}>This video</option><option value="match" ${filt.scope==="match"?"selected":""}>This match</option><option value="all" ${filt.scope==="all"?"selected":""}>All</option><option value="tag" ${filt.scope==="tag"?"selected":""}>Tagged</option><option value="trackb" ${filt.scope==="trackb"?"selected":""}>Track B</option><option value="manual" ${filt.scope==="manual"?"selected":""}>Manual</option></select>
+          <input id="clQ" placeholder="Search" value="${esc(filt.q)}" style="width:120px"></div>
+        <div class="cliplist2">${cl.length?cl.slice().reverse().map(row).join(""):`<p class="note">${lib.clips.length?"No clips for this filter.":"No clips yet. Mark In and Out while watching, or add moments."}</p>`}</div>
+        <div class="row" style="gap:6px;margin-top:8px"><button class="btn small ghost" id="clExport">⤓ Export library</button><label class="btn small ghost" for="clImport">⤒ Import</label><input type="file" id="clImport" accept=".json" hidden></div></div>
+      <div class="card"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><b>Playlists</b><span style="flex:1"></span>
+          <select id="plSel">${lib.lists.map(l=>`<option value="${esc(l.id)}" ${l.id===activeList?"selected":""}>${esc(l.name)} (${l.clipIds.length})</option>`).join("")||"<option value=''>— none —</option>"}</select>
+          <button class="btn small" id="plNew">+ New</button></div>
+        ${L?`<div class="row" style="gap:6px;margin-bottom:6px"><input id="plName" value="${esc(L.name)}" style="flex:1"><button class="btn small ghost" id="plDel">Delete</button></div>
+          <ol class="plist">${lc.map(lrow).join("")||`<p class="note">Add clips with “+ list” in the library.</p>`}</ol>
+          <div class="note">${lc.length} clips · about ${fmtD(lc.reduce((a,c)=>a+dur(c),0))}${vids.length>1?` · ${vids.length} video files (you'll be asked to load each)`:""}</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn primary" id="plPlay" ${lc.length?"":"disabled"}>▶ Play</button>
+            <button class="btn" id="plRec" ${lc.length?"":"disabled"}>⏺ Record MP4</button><button class="btn" id="plJob" ${lc.length?"":"disabled"}>⤓ Laptop render</button>${P.active?`<button class="btn" id="clStop">■ Stop</button>`:""}</div>
+          <details style="margin-top:8px"><summary class="note">Export settings</summary><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+            <label class="chip"><input type="checkbox" id="opTitles" ${opt.titles?"checked":""}> Title card before each clip</label>
+            <label class="chip"><input type="checkbox" id="opAudio" ${opt.audio?"checked":""}> Sound</label>
+            <select id="opRes"><option value="720" ${opt.res==="720"?"selected":""}>720p</option><option value="1080" ${opt.res==="1080"?"selected":""}>1080p (if the video has it)</option></select>
+            <input id="opFooter" placeholder="Corner text, e.g. @yourhandle" value="${esc(opt.footer)}" style="flex:1;min-width:150px"></div>
+            <p class="note">⏺ Record plays the playlist once in real time and saves an MP4 (WebM on browsers that can't record MP4). ⤓ Laptop render saves a small job file — drop it on <b>Render Klip.bat</b>; ffmpeg cuts the clips from your video folder at full quality, faster, with the same drawings.</p></details>`
+        :`<p class="note">Make a playlist for a team talk or a post, then add clips to it.</p>`}</div></div>
+      <p class="note">Draw on a clip: play it, pause on the frame, press <b>✎ Draw</b> (or ✎ Telestrate), draw, choose how long it pauses, <b>Save to clip</b>. In playback and exports the video freezes there with your drawing.</p></div>`;
+  }
+  function bind(){
+    const b=$("#tabBody"),on=(s,f)=>{const el=$(s);if(el)el.onclick=f};
+    on("#clIn",setIn);on("#clOut",setOut);on("#clMoments",addMoments);on("#clStop",stopAll);
+    on("#plNew",()=>{const l={id:uid("l"),name:`Playlist ${lib.lists.length+1}`,clipIds:[],created:new Date().toISOString()};lib.lists.push(l);activeList=l.id;touch("list",l);refresh()});
+    const ps=$("#plSel");if(ps)ps.onchange=()=>{activeList=ps.value;refresh()};
+    const pn=$("#plName");if(pn)pn.onchange=()=>{const L=lib.lists.find(l=>l.id===activeList);if(L){L.name=pn.value.trim()||L.name;touch("list",L);refresh()}};
+    on("#plDel",async()=>{const L=lib.lists.find(l=>l.id===activeList);if(!L||!await ask(`Delete the playlist “${L.name}”? The clips stay in the library.`,{ok:"Delete"}))return;lib.lists=lib.lists.filter(l=>l!==L);touch("list",L,true);activeList=lib.lists.length?lib.lists[lib.lists.length-1].id:null;refresh()});
+    const Lc=()=>{const L=lib.lists.find(l=>l.id===activeList);return L?L.clipIds.map(byId).filter(Boolean):[]};
+    on("#plPlay",()=>playSeq(Lc()));
+    on("#plRec",()=>{const L=lib.lists.find(l=>l.id===activeList);recName=L?L.name:"playlist";playSeq(Lc(),{record:true})});
+    on("#plJob",()=>{const L=lib.lists.find(l=>l.id===activeList);exportJob(Lc(),L?L.name:"playlist")});
+    on("#clExport",exportLib);const ci=$("#clImport");if(ci)ci.onchange=e=>{if(e.target.files[0])importLib(e.target.files[0]);e.target.value=""};
+    const sc=$("#clScope");if(sc)sc.onchange=()=>{filt.scope=sc.value;refresh()};
+    const cq=$("#clQ");if(cq)cq.oninput=()=>{filt.q=cq.value;clearTimeout(cq._t);cq._t=setTimeout(()=>{refresh();const n=$("#clQ");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
+    [["#opTitles","titles"],["#opAudio","audio"]].forEach(([s,k])=>{const el=$(s);if(el)el.onchange=()=>{opt[k]=el.checked;saveOpt()}});
+    const orr=$("#opRes");if(orr)orr.onchange=()=>{opt.res=orr.value;saveOpt()};const of=$("#opFooter");if(of)of.onchange=()=>{opt.footer=of.value.trim();saveOpt()};
+    b.querySelectorAll("[data-ctitle]").forEach(el=>el.onchange=()=>{const c=byId(el.dataset.ctitle);if(c){c.title=el.value.trim()||c.title;touch("clip",c)}});
+    b.querySelectorAll("[data-cplay]").forEach(el=>el.onclick=()=>playSeq([byId(el.dataset.cplay)]));
+    b.querySelectorAll("[data-cdraw]").forEach(el=>el.onclick=async()=>{const c=byId(el.dataset.cdraw);if(!c)return;stopAll();setSrc("video");
+      const t=video.currentTime>=c.start&&video.currentTime<=c.end?video.currentTime:c.start+Math.min(2,(c.end-c.start)/2);await seekTo(t);
+      toast("Find the frame (← → or play/pause), then press ✎ Telestrate — the drawing goes to this clip");P.cur=null;Tele.open({clip:c})});
+    b.querySelectorAll("[data-cadd]").forEach(el=>el.onclick=()=>{const L=lib.lists.find(l=>l.id===activeList);if(!L)return;const id=el.dataset.cadd;
+      if(L.clipIds.includes(id))L.clipIds=L.clipIds.filter(x=>x!==id);else L.clipIds.push(id);touch("list",L);refresh()});
+    b.querySelectorAll("[data-cdel]").forEach(el=>el.onclick=async()=>{const c=byId(el.dataset.cdel);if(!c||!await ask(`Delete the clip “${c.title}”${c.draws.length?" and its drawings":""}?`,{ok:"Delete"}))return;
+      lib.clips=lib.clips.filter(x=>x!==c);touch("clip",c,true);lib.lists.forEach(L=>{if(L.clipIds.includes(c.id)){L.clipIds=L.clipIds.filter(x=>x!==c.id);touch("list",L)}});refresh()});
+    b.querySelectorAll("[data-dview]").forEach(el=>el.onclick=async()=>{const [cid,i]=el.dataset.dview.split("|");const c=byId(cid),d=c&&c.draws[+i];if(!d)return;
+      if(!vidOk(c.vid)){toast(`Load ${c.vid.name} to edit this drawing`);return}stopAll();setSrc("video");await seekTo(d.t);Tele.open({clip:c,shapes:d.shapes,hold:d.hold,drawIndex:+i})});
+    b.querySelectorAll("[data-ddel]").forEach(el=>el.onclick=()=>{const [cid,i]=el.dataset.ddel.split("|");const c=byId(cid);if(!c)return;c.draws.splice(+i,1);touch("clip",c);refresh()});
+    const L=lib.lists.find(l=>l.id===activeList);
+    const mv=(i,d)=>{if(!L)return;const j=i+d;if(j<0||j>=L.clipIds.length)return;[L.clipIds[i],L.clipIds[j]]=[L.clipIds[j],L.clipIds[i]];touch("list",L);refresh()};
+    b.querySelectorAll("[data-lup]").forEach(el=>el.onclick=()=>mv(+el.dataset.lup,-1));b.querySelectorAll("[data-ldn]").forEach(el=>el.onclick=()=>mv(+el.dataset.ldn,1));
+    b.querySelectorAll("[data-lrm]").forEach(el=>el.onclick=()=>{if(!L)return;L.clipIds.splice(+el.dataset.lrm,1);touch("list",L);refresh()});
+  }
+  function refresh(){if(S.tab==="clips")renderTab()}
+  document.addEventListener("keydown",e=>{if(!$("#teleOv").hidden||!$("#eyeOv").hidden)return;const tg=(e.target.tagName||"").toLowerCase();if(["input","textarea","select"].includes(tg)||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==="["){e.preventDefault();setIn()}else if(e.key==="]"){e.preventDefault();setOut()}else if(e.key==="Escape"&&P.active){stopAll()}});
+  window.addEventListener("resize",()=>{if(P.shapes||P.title)ovDraw()});
+  $("#recStop").onclick=()=>{if(P.rec)finish();else stopAll()};
+  return{load,render,bind,addDrawing,clipAtNow,stopAll,curVideo:()=>curVid};
+})();
+
+/* ---------- tactics board: tokens on a pitch, steps you can animate, PNG / video export, player's-eye view ---------- */
+var TB=(()=>{
+  const PL_=105,PW_=68,M=4;            // pitch metres + margin
+  const r1=v=>Math.round(v*10)/10;
+  const FORMS={"4-4-2":[[4,34],[20,10],[17,26],[17,42],[20,58],[36,10],[33,27],[33,41],[36,58],[47,28],[47,40]],
+    "4-3-3":[[4,34],[20,10],[17,26],[17,42],[20,58],[30,34],[36,22],[36,46],[48,12],[50,34],[48,56]],
+    "4-2-3-1":[[4,34],[20,10],[17,26],[17,42],[20,58],[29,27],[29,41],[40,14],[40,34],[40,54],[50,34]],
+    "3-5-2":[[4,34],[17,20],[16,34],[17,48],[33,6],[29,26],[27,34],[29,42],[33,62],[47,28],[47,40]],
+    "5-3-2":[[4,34],[22,6],[16,20],[15,34],[16,48],[22,62],[32,22],[30,34],[32,46],[46,28],[46,40]],
+    "3-4-3":[[4,34],[17,20],[16,34],[17,48],[32,10],[29,28],[29,40],[32,58],[46,14],[48,34],[46,54]]};
+  let selChanged=false,boards=[],B=null,si=0,tool="move",color="#ffd23f",sel=null,drag=null,curShape=null,anim=null,trk=null,trkName="",offset=0;
+  const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  function persist(){try{if(Store.mode==="db"){if(B)Store.db.doc("studio_boards/"+B.id).set({json:JSON.stringify(B),updated:new Date().toISOString()}).catch(e=>console.warn(e))}
+    else if(Store.mode==="local")localStorage.setItem("pt:boards",JSON.stringify(boards))}catch(e){toast("Could not save the board")}}
+  let saveT=0;const save=()=>{clearTimeout(saveT);saveT=setTimeout(persist,500)};
+  async function load(){try{if(Store.mode==="db"){const s=await Store.db.collection("studio_boards").get();boards=s.docs.filter(d=>d.exists).map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean)}
+    else if(Store.mode==="local")boards=JSON.parse(localStorage.getItem("pt:boards")||"[]")}catch(e){boards=[]}
+    boards.sort((a,b)=>String(a.created).localeCompare(String(b.created)));B=boards[boards.length-1]||null;si=0}
+  const luNums=t=>{const lu=S.match?.lu?.[t===0?"h":"a"]||{};const ks=Object.keys(lu);return ks.length>=11?ks.slice(0,11):null};
+  function newBoard(){
+    const b={id:uid("b"),name:`Board ${boards.length+1}`,created:new Date().toISOString(),
+      teams:[{name:S.match?.home||"Home",color:S.match?.hc||"#d7263d",form:"4-3-3"},{name:S.match?.away||"Away",color:S.match?.ac||"#2b6cb0",form:"4-4-2"}],tokens:[],steps:[{pos:{},shapes:[]}]};
+    boards.push(b);B=b;si=0;setForm(0,"4-3-3",true);setForm(1,"4-4-2",true);B.tokens.push({id:"ball",team:2,no:"",x:52.5,y:34});B.steps[0].pos.ball=[52.5,34];save();
+  }
+  function setForm(t,f,fresh){const pts=FORMS[f];if(!pts||!B)return;B.teams[t].form=f;const nums=luNums(t)||["1","2","3","4","5","6","7","8","9","10","11"];
+    B.tokens=B.tokens.filter(k=>k.team!==t);pts.forEach(([x,y],i)=>{const id=`t${t}_${i}`;const [X,Y]=t===0?[x,y]:[PL_-x,PW_-y];
+      B.tokens.push({id,team:t,no:String(nums[i]||i+1),x:X,y:Y});B.steps.forEach((s,k)=>{if(k===si||fresh)s.pos[id]=[X,Y]})});save()}
+  const posAt=(k,id)=>{for(let j=k;j>=0;j--){const p=B.steps[j].pos[id];if(p)return p}const t=B.tokens.find(x=>x.id===id);return t?[t.x,t.y]:[0,0]};
+  /* geometry */
+  let cv=null,g=null,sc=1;
+  const toPx=(x,y)=>[(x+M)*sc,(y+M)*sc],toM=(px,py)=>[px/sc-M,py/sc-M];
+  function drawPitch(G,s){G.fillStyle="#2f7a46";G.fillRect(0,0,(PL_+2*M)*s,(PW_+2*M)*s);
+    for(let i=0;i<10;i++){if(i%2)continue;G.fillStyle="rgba(255,255,255,.035)";G.fillRect((M+i*PL_/10)*s,M*s,PL_/10*s,PW_*s)}
+    G.strokeStyle="rgba(255,255,255,.85)";G.lineWidth=Math.max(1.5,0.18*s);const R=(x,y,w,h)=>G.strokeRect((M+x)*s,(M+y)*s,w*s,h*s);
+    R(0,0,PL_,PW_);G.beginPath();G.moveTo((M+PL_/2)*s,M*s);G.lineTo((M+PL_/2)*s,(M+PW_)*s);G.stroke();
+    G.beginPath();G.arc((M+PL_/2)*s,(M+PW_/2)*s,9.15*s,0,7);G.stroke();
+    R(0,13.84,16.5,40.32);R(PL_-16.5,13.84,16.5,40.32);R(0,24.84,5.5,18.32);R(PL_-5.5,24.84,5.5,18.32);
+    G.beginPath();G.arc((M+11)*s,(M+34)*s,9.15*s,-0.93,0.93);G.stroke();G.beginPath();G.arc((M+PL_-11)*s,(M+34)*s,9.15*s,Math.PI-0.93,Math.PI+0.93);G.stroke();
+    G.fillStyle="rgba(255,255,255,.85)";[[11,34],[PL_-11,34],[PL_/2,34]].forEach(([x,y])=>{G.beginPath();G.arc((M+x)*s,(M+y)*s,0.35*s,0,7);G.fill()});
+    G.lineWidth=Math.max(2,0.3*s);R(-1.5,30.34,1.5,7.32);R(PL_,30.34,1.5,7.32)}
+  function drawShape(G,s,sh,alpha=1){G.save();G.globalAlpha=alpha;G.strokeStyle=sh.color;G.fillStyle=sh.color;G.lineWidth=Math.max(2,0.32*s);G.lineCap="round";G.lineJoin="round";
+    const P=sh.pts.map(([x,y])=>[(x+M)*s,(y+M)*s]);
+    if(sh.tool==="zone"&&P.length>=2){const [a,b]=[P[0],P[P.length-1]];G.fillStyle=hexA(sh.color,.25);G.fillRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]));G.setLineDash([6,5]);G.strokeRect(Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))}
+    else if(sh.tool==="text"&&sh.text){const fs=Math.max(12,2.2*s);G.font=`800 ${fs}px Inter, Arial, sans-serif`;G.textBaseline="middle";const tw=G.measureText(sh.text).width;
+      G.fillStyle=hexA(sh.color,.92);G.fillRect(P[0][0]-4,P[0][1]-fs*0.7,tw+8,fs*1.4);G.fillStyle=inkOnHex(sh.color);G.fillText(sh.text,P[0][0],P[0][1]+1)}
+    else if(P.length>=2){
+      if(sh.tool==="run")G.setLineDash([0.9*s,0.7*s]);
+      G.beginPath();
+      if(sh.tool==="dribble"){const [a,b]=[P[0],P[P.length-1]],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(4,Math.round(L/(1.6*s))),ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L;
+        for(let i=0;i<=n;i++){const f=i/n,w=(i%2?1:-1)*0.55*s*(i&&i<n?1:0);const x=a[0]+ux*L*f*0.93-uy*w,y=a[1]+uy*L*f*0.93+ux*w;i?G.lineTo(x,y):G.moveTo(x,y)}}
+      else P.forEach((p,i)=>i?G.lineTo(p[0],p[1]):G.moveTo(p[0],p[1]));
+      G.stroke();G.setLineDash([]);
+      if(["pass","run","dribble"].includes(sh.tool)){const a=P[P.length-2],b=P[P.length-1];arrowHead(G,a[0],a[1],b[0],b[1],Math.max(8,1.3*s))}}
+    G.restore()}
+  function drawTokens(G,s,pos,selId){
+    const order=B.tokens.slice().sort((a,b)=>(a.team===2)-(b.team===2));
+    order.forEach(k=>{const [x,y]=pos(k.id);if(x<-20)return;const [px,py]=[(x+M)*s,(y+M)*s];
+      if(k.team===2){G.beginPath();G.arc(px,py,0.75*s,0,7);G.fillStyle="#fff";G.fill();G.lineWidth=Math.max(1,0.12*s);G.strokeStyle="#111";G.stroke();return}
+      const col=k.team===3?"#9aa39e":B.teams[k.team].color,r=1.65*s;
+      G.beginPath();G.arc(px,py,r,0,7);G.fillStyle=col;G.fill();G.lineWidth=Math.max(1.5,0.22*s);G.strokeStyle=k.id===selId?"#ffd23f":"rgba(0,0,0,.55)";G.stroke();
+      if(k.id===selId){G.beginPath();G.arc(px,py,r+0.6*s,0,7);G.strokeStyle="#ffd23f";G.lineWidth=Math.max(1.5,0.25*s);G.stroke()}
+      if(k.no){G.fillStyle=inkOnHex(col);G.font=`800 ${Math.max(9,1.5*s)}px Inter, Arial, sans-serif`;G.textAlign="center";G.textBaseline="middle";G.fillText(k.no,px,py+0.5)}
+      G.textAlign="left"});}
+  function paint(G,s,k,tween){drawPitch(G,s);const step=B.steps[k];
+    (tween?tween.shapes:step.shapes).forEach(sh=>drawShape(G,s,sh,tween?tween.alpha:1));
+    if(curShape)drawShape(G,s,curShape);
+    drawTokens(G,s,id=>tween?tween.pos(id):posAt(k,id),tween?null:sel)}
+  function redraw(){if(!cv||!B)return;const w=cv.clientWidth||900,dpr=window.devicePixelRatio||1;const W=Math.round(w*dpr),H=Math.round(W*(PW_+2*M)/(PL_+2*M));
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}sc=W/(PL_+2*M);paint(g,sc,si,anim&&anim.tw)}
+  /* interaction */
+  const evM=ev=>{const r=cv.getBoundingClientRect(),dpr=cv.width/r.width;return toM((ev.clientX-r.left)*dpr,(ev.clientY-r.top)*dpr)};
+  function hitToken(x,y){let best=null,bd=2.4;B.tokens.forEach(k=>{const [px,py]=posAt(si,k.id),d=Math.hypot(px-x,py-y);if(d<bd){bd=d;best=k}});return best}
+  function hitShape(x,y){const sh=B.steps[si].shapes;for(let i=sh.length-1;i>=0;i--){const p=sh[i].pts;for(let j=0;j<p.length;j++){const a=p[j],b=p[j+1]||p[j];
+      const L2=(b[0]-a[0])**2+(b[1]-a[1])**2,t=L2?Math.max(0,Math.min(1,((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))/L2)):0;
+      if(Math.hypot(x-(a[0]+t*(b[0]-a[0])),y-(a[1]+t*(b[1]-a[1])))<1.6)return i}}return -1}
+  function onDown(ev){if(anim)return;ev.preventDefault();const [x,y]=evM(ev);try{cv.setPointerCapture(ev.pointerId)}catch(e){}
+    if(tool==="move"){const k=hitToken(x,y),was=sel;sel=k?k.id:null;selChanged=was!==sel;if(k){const [px,py]=posAt(si,k.id);drag={id:k.id,dx:px-x,dy:py-y}}redraw();if(!k&&selChanged){selChanged=false;refreshSide()}return}
+    if(tool==="erase"){const i=hitShape(x,y);if(i>=0){B.steps[si].shapes.splice(i,1);save();redraw()}return}
+    if(tool==="text"){const t=($("#tbText")&&$("#tbText").value.trim())||"";if(!t){toast("Type the label text first");return}B.steps[si].shapes.push({tool,color,pts:[[r1(x),r1(y)]],text:t});save();redraw();return}
+    curShape={tool,color,pts:[[r1(x),r1(y)],[r1(x),r1(y)]]};redraw()}
+  function onMove(ev){if(!drag&&!curShape)return;const [x,y]=evM(ev);
+    if(drag){B.steps[si].pos[drag.id]=[r1(Math.max(-M,Math.min(PL_+M,x+drag.dx))),r1(Math.max(-M,Math.min(PW_+M,y+drag.dy)))];redraw();return}
+    if(curShape.tool==="pen"){curShape.pts.push([r1(x),r1(y)])}else curShape.pts[curShape.pts.length-1]=[r1(x),r1(y)];redraw()}
+  function onUp(){if(drag){drag=null;save()}if(selChanged){selChanged=false;refreshSide();return}if(curShape){const p=curShape.pts;if(p.length>=2&&Math.hypot(p[0][0]-p[p.length-1][0],p[0][1]-p[p.length-1][1])>0.8){B.steps[si].shapes.push(curShape);save()}curShape=null;redraw()}}
+  /* animation */
+  const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+  function animate({record=false}={}){if(!B||B.steps.length<2){toast("Add a second step (+ Step) to animate");return}
+    let rec=null;if(record){if(!window.MediaRecorder||!cv.captureStream){toast("This browser can't record video");return}
+      const types=['video/mp4;codecs="avc1.42E01E"',"video/mp4","video/webm;codecs=vp9","video/webm"],mime=types.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}})||"";
+      const st=cv.captureStream(30),chunks=[];rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:5e6}:{});rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+      const ext=/mp4/.test(rec.mimeType||mime)?"mp4":"webm";rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());saveBlob(safeName(B.name)+"."+ext,new Blob(chunks,{type:rec.mimeType||"video/webm"}),ext.toUpperCase())};rec.start(500)}
+    const MOVE=1500,HOLD=1100,seq=[];seq.push({k:0,hold:HOLD});for(let k=1;k<B.steps.length;k++){seq.push({from:k-1,k,move:MOVE});seq.push({k,hold:HOLD})}
+    let i=0,t0=performance.now();sel=null;anim={tw:{pos:id=>posAt(0,id),shapes:B.steps[0].shapes,alpha:1}};
+    const tick=now=>{if(!anim)return;const s=seq[i],dt=now-t0;
+      if(s.hold!=null){anim.tw={pos:id=>posAt(s.k,id),shapes:B.steps[s.k].shapes,alpha:1};if(dt>=s.hold){i++;t0=now}}
+      else{const f=ease(Math.min(1,dt/s.move));anim.tw={pos:id=>{const a=posAt(s.from,id),b=posAt(s.k,id);if(a[0]<-20||b[0]<-20)return f<0.5?a:b;return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]},shapes:B.steps[s.k].shapes,alpha:f};if(dt>=s.move){i++;t0=now}}
+      redraw();if(i>=seq.length){anim=null;redraw();if(rec)setTimeout(()=>rec.stop(),300);return}requestAnimationFrame(tick)};
+    requestAnimationFrame(tick)}
+  /* tracking frame → board */
+  function loadTracking(file){trkName=file.name;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!Array.isArray(o.frames))throw 0;trk=o.frames;
+      const mid=file.name.replace(/\.json$/i,""),fx=FIXT.find(f=>f.match_id===mid);trk.fx=fx||null;toast(`Tracking loaded: ${trk.length} frames${fx?" · "+fx.home+" vs "+fx.away:""}`);refreshSide()}catch(e){trk=null;toast("That isn't a replay file (site/replay/<match>.json)")}};rd.readAsText(file)}
+  const hmsS=v=>{if(v==null)return null;let s=0;String(v).split(":").forEach(p=>s=s*60+(+p||0));return s};
+  function fromFrame(){if(!trk){toast("Load a replay file first");return}if(!videoLoaded){toast("Load the video and pause on the moment first");return}
+    const tt=(video.currentTime+offset)*1000;let best=null,bd=1e12;for(const f of trk){const d=Math.abs(f[0]-tt);if(d<bd){bd=d;best=f}}
+    if(!best||bd>2500){toast(`No tracking within 2.5 s of ${hms(tt/1000)} — check the video offset`);return}
+    if(!B)newBoard();const flat=best[2]||[],toks=[],cnt=[0,0,0];
+    for(let i=0;i<flat.length;i+=4){const tm=flat[i],x=flat[i+2]/10,y=flat[i+3]/10;if(cnt[Math.min(2,tm)]>=(tm>1?3:11))continue;cnt[Math.min(2,tm)]++;
+      toks.push({id:`k${tm}_${flat[i+1]}`,team:tm>1?3:tm,no:"",x,y})}
+    if(best[3]&&best[3].length)toks.push({id:"ball",team:2,no:"",x:best[3][0]/10,y:best[3][1]/10});
+    const k={pos:{},shapes:[]};toks.forEach(t=>k.pos[t.id]=[t.x,t.y]);
+    const fresh=B.steps.length===1&&!B.steps[0].shapes.length&&B.tokens.every(t=>/^t[01]_|^ball$/.test(t.id));
+    if(fresh){B.tokens=toks;B.steps=[k];si=0}
+    else{const OFF=[-50,-50];
+      toks.forEach(n=>{if(!B.tokens.some(t=>t.id===n.id)){B.tokens.push(n);B.steps.forEach(st=>{if(!st.pos[n.id])st.pos[n.id]=OFF})}});
+      B.tokens.forEach(t=>{if(!k.pos[t.id])k.pos[t.id]=OFF});B.steps.splice(si+1,0,k);si++}
+    toast(`Board set from the video at ${hms(video.currentTime)} (tracking ${hms(best[0]/1000)}): ${cnt[0]} + ${cnt[1]} players. Shirt numbers aren't tracked — select a player to type one.`);save();refresh()}
+  /* player's-eye view */
+  const eye={yaw:0,tilt:7,fov:80,from:null};
+  function eyeOpen(){if(!B)return;const k=B.tokens.find(t=>t.id===sel);if(!k||k.team===2){toast("Select a player first (Move tool, tap a player)");return}
+    eye.from=k.id;const [x,y]=posAt(si,k.id),ball=B.tokens.find(t=>t.team===2);let tx,ty;if(ball){[tx,ty]=posAt(si,ball.id)}else{tx=k.team===1?0:PL_;ty=34}
+    eye.yaw=Math.atan2(ty-y,tx-x);if(Math.hypot(tx-x,ty-y)<0.5)eye.yaw=k.team===1?Math.PI:0;$("#eyeYaw").value=0;$("#eyeOv").hidden=false;eyeDraw()}
+  function eyeDraw(){const c=$("#eyeCv"),G=c.getContext("2d"),W=c.width,H=c.height;if(!B||!eye.from)return;
+    const [cx0,cy0]=posAt(si,eye.from),yaw=eye.yaw+(+$("#eyeYaw").value)*Math.PI/180,th=eye.tilt*Math.PI/180,F=(W/2)/Math.tan(eye.fov*Math.PI/360),EH=1.7;
+    const fx=Math.cos(yaw),fy=Math.sin(yaw),rx=-fy,ry=fx,ct=Math.cos(th),st=Math.sin(th);
+    const cam=(x,y,z)=>{const dx=x-cx0,dy=y-cy0,dz=z-EH;const cz=dx*fx+dy*fy,cxx=dx*rx+dy*ry;return[cxx,dz*ct+cz*st,cz*ct-dz*st]};
+    const scr=([a,b,c3])=>[W/2+a/c3*F,H/2-b/c3*F];
+    const hy=H/2-F*Math.tan(th);const sky=G.createLinearGradient(0,0,0,hy);sky.addColorStop(0,"#7fb3e6");sky.addColorStop(1,"#cfe3f2");G.fillStyle=sky;G.fillRect(0,0,W,Math.max(0,hy));
+    G.fillStyle="#3a8a52";G.fillRect(0,hy,W,H-hy);
+    // stands
+    G.fillStyle="#58606a";const stand=[[-12,-12],[PL_+12,-12],[PL_+12,PW_+12],[-12,PW_+12],[-12,-12]];
+    const seg=(p,q,z=0,col="rgba(255,255,255,.9)",lw=2)=>{let A=cam(p[0],p[1],p[2]??z),Bq=cam(q[0],q[1],q[2]??z);const N=0.15;if(A[2]<N&&Bq[2]<N)return;
+      if(A[2]<N){const f=(N-A[2])/(Bq[2]-A[2]);A=[A[0]+(Bq[0]-A[0])*f,A[1]+(Bq[1]-A[1])*f,N]}if(Bq[2]<N){const f=(N-Bq[2])/(A[2]-Bq[2]);Bq=[Bq[0]+(A[0]-Bq[0])*f,Bq[1]+(A[1]-Bq[1])*f,N]}
+      const a=scr(A),b=scr(Bq);G.strokeStyle=col;G.lineWidth=lw;G.beginPath();G.moveTo(a[0],a[1]);G.lineTo(b[0],b[1]);G.stroke()};
+    const poly=(pts,z,col,lw)=>{for(let i=0;i+1<pts.length;i++)seg(pts[i],pts[i+1],z,col,lw)};
+    const dense=(pts,step=1.5)=>{const o=[];for(let i=0;i+1<pts.length;i++){const [a,b]=[pts[i],pts[i+1]],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step));for(let j=0;j<n;j++)o.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}o.push(pts[pts.length-1]);return o};
+    for(let i=0;i<10;i+=2){const x0=i*PL_/10,x1=(i+1)*PL_/10;for(let yy=0;yy<PW_;yy+=2)seg([x0,yy+1],[x1,yy+1],0,"rgba(255,255,255,.035)",1)}
+    poly(dense(stand,3),0,"rgba(80,88,96,.9)",3);
+    const rect=(x,y,w,h)=>poly(dense([[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]),0);
+    rect(0,0,PL_,PW_);poly(dense([[PL_/2,0],[PL_/2,PW_]]),0);rect(0,13.84,16.5,40.32);rect(PL_-16.5,13.84,16.5,40.32);rect(0,24.84,5.5,18.32);rect(PL_-5.5,24.84,5.5,18.32);
+    const arc=(cx,cy,r,a0,a1)=>{const p=[];for(let a=a0;a<=a1+1e-6;a+=(a1-a0)/40)p.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);poly(p,0)};
+    arc(PL_/2,34,9.15,0,Math.PI*2);arc(11,34,9.15,-0.93,0.93);arc(PL_-11,34,9.15,Math.PI-0.93,Math.PI+0.93);
+    [[0,-1],[PL_,1]].forEach(([gx])=>{const y0=34-3.66,y1=34+3.66;seg([gx,y0,0],[gx,y0,2.44],0,"#fff",3);seg([gx,y1,0],[gx,y1,2.44],0,"#fff",3);seg([gx,y0,2.44],[gx,y1,2.44],0,"#fff",3)});
+    B.steps[si].shapes.forEach(sh=>{if(sh.tool==="text"||sh.tool==="zone")return;poly(dense(sh.pts,1),0.05,sh.color,4)});
+    const objs=B.tokens.filter(t=>t.id!==eye.from).map(t=>{const [x,y]=posAt(si,t.id);return{t,x,y,c:cam(x,y,0)}}).filter(o=>o.x>-20&&o.c[2]>0.3).sort((a,b)=>b.c[2]-a.c[2]);
+    objs.forEach(({t,x,y,c})=>{if(t.team===2){const p=scr(cam(x,y,0.11)),r=Math.max(2,0.11/c[2]*F);G.fillStyle="#fff";G.beginPath();G.arc(p[0],p[1],r,0,7);G.fill();G.strokeStyle="#222";G.lineWidth=1;G.stroke();return}
+      const base=scr(c),top=scr(cam(x,y,1.8)),h=base[1]-top[1],w=h*0.34,col=t.team===3?"#9aa39e":B.teams[t.team].color;
+      G.fillStyle="rgba(0,0,0,.25)";G.beginPath();G.ellipse(base[0],base[1],w*0.6,w*0.15,0,0,7);G.fill();
+      G.fillStyle="#1d2420";G.fillRect(base[0]-w*0.32,base[1]-h*0.45,w*0.26,h*0.45);G.fillRect(base[0]+w*0.06,base[1]-h*0.45,w*0.26,h*0.45);
+      G.fillStyle=col;G.beginPath();if(G.roundRect)G.roundRect(base[0]-w/2,top[1]+h*0.18,w,h*0.42,w*0.18);else G.rect(base[0]-w/2,top[1]+h*0.18,w,h*0.42);G.fill();
+      G.fillStyle="#c99a76";G.beginPath();G.arc(base[0],top[1]+h*0.1,h*0.085,0,7);G.fill();
+      if(t.no&&h>18){G.fillStyle=inkOnHex(col);G.font=`800 ${Math.max(8,h*0.16)}px Inter, Arial, sans-serif`;G.textAlign="center";G.textBaseline="middle";G.fillText(t.no,base[0],top[1]+h*0.39);G.textAlign="left"}});
+    const me=B.tokens.find(t=>t.id===eye.from);$("#eyeTitle").textContent=`Eye view — ${B.teams[me.team]?.name||""} ${me.no?"#"+me.no:"player"} · step ${si+1}`}
+  $("#eyeYaw").oninput=eyeDraw;$("#eyeClose").onclick=()=>{$("#eyeOv").hidden=true};
+  $("#eyePng").onclick=()=>$("#eyeCv").toBlob(b=>b&&saveBlob(safeName(B?.name||"board")+"_eye.png",b,"Image"),"image/png");
+  /* tab */
+  function render(){
+    if(!B)return`<div class="studio"><div class="card"><p>Draw tactics on a pitch: drag players, add arrows and zones, build it up in steps and play it as an animation.</p>
+      <button class="btn primary" id="tbNew">+ New board</button> ${boards.length?"":""}</div></div>`;
+    const tk=B.tokens.find(t=>t.id===sel);
+    const tools=[["move","✋ Move"],["pass","→ Pass"],["run","⇢ Run"],["dribble","〰 Dribble"],["zone","▭ Zone"],["pen","✎ Pen"],["text","T Text"],["erase","⌫ Erase"]];
+    return`<div class="studio"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <select id="tbSel">${boards.map(b=>`<option value="${esc(b.id)}" ${b===B?"selected":""}>${esc(b.name)}</option>`).join("")}</select>
+      <input id="tbName" value="${esc(B.name)}" style="width:160px"><button class="btn small" id="tbNew">+ New</button><button class="btn small ghost" id="tbDel">Delete</button>
+      <span style="flex:1"></span><button class="btn small" id="tbPng">⤓ PNG</button><button class="btn small" id="tbPlay">▶ Animate</button><button class="btn small" id="tbRec">⏺ Video</button><button class="btn small" id="tbEye">👁 Eye view</button></div>
+    <div class="row tbtools" style="gap:4px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${tools.map(([k,l])=>`<button class="btn small${tool===k?" primary":""}" data-tbtool="${k}">${l}</button>`).join("")}
+      <input type="color" id="tbColor" value="${esc(color)}" aria-label="Colour"><input id="tbText" placeholder="Label text" style="width:110px"></div>
+    <canvas id="tbCv" class="tbcv"></canvas>
+    <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><b>Step</b>
+      ${B.steps.map((s,k)=>`<button class="btn small${k===si?" primary":""}" data-tbstep="${k}">${k+1}</button>`).join("")}
+      <button class="btn small" id="tbAdd">+ Step</button><button class="btn small ghost" id="tbRm" ${B.steps.length>1?"":"disabled"}>− Step</button>
+      <span class="note">A new step copies the positions — move players to show what happens next.</span></div>
+    <div class="studiogrid" style="margin-top:8px"><div class="card"><b>Teams</b>
+      ${[0,1].map(t=>`<div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap"><input type="color" data-tbcol="${t}" value="${esc(B.teams[t].color)}"><input data-tbtn="${t}" value="${esc(B.teams[t].name)}" style="width:130px">
+        <select data-tbform="${t}">${Object.keys(FORMS).map(f=>`<option ${f===B.teams[t].form?"selected":""}>${f}</option>`).join("")}</select><span class="note">${luNums(t)?"numbers from the line-up":""}</span></div>`).join("")}
+      ${tk&&tk.team!==2?`<div class="row" style="gap:6px;align-items:center;margin-top:10px"><span>Selected:</span><input id="tbNo" value="${esc(tk.no)}" placeholder="No." style="width:60px"><button class="btn small" id="tbEye2">👁 Eye view</button></div>`:`<p class="note" style="margin-top:8px">Tap a player with ✋ Move to select (number, eye view).</p>`}</div>
+      <div class="card"><b>From a video frame</b> <span class="note">(Track B tracking)</span>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><label class="btn small" for="tbTrk">⤒ Replay file</label><input type="file" id="tbTrk" accept=".json" hidden><span class="note">${trk?esc(trkName)+" · "+trk.length+" frames":"site/replay/&lt;match&gt;.json (made by Rebuild Data)"}</span></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center"><span class="note">This video is</span>
+          <select id="tbOffSel"><option value="0">the full match video</option>${trk&&trk.fx&&trk.fx.periods?Object.entries(trk.fx.periods).filter(([,v])=>v&&v[0]).map(([k,v])=>`<option value="${hmsS(v[0])}" ${Math.abs(offset-hmsS(v[0]))<0.5?"selected":""}>the ${k==="1"?"1st":k==="2"?"2nd":k}-half file (starts ${esc(v[0])})</option>`).join(""):""}<option value="custom" ${![0].includes(offset)&&!(trk&&trk.fx)?"selected":""}>custom offset…</option></select>
+          <input id="tbOff" type="number" step="0.5" value="${offset}" style="width:90px" title="seconds to add to the video time"></div>
+        <button class="btn small primary" id="tbFrame" style="margin-top:6px" ${trk&&videoLoaded?"":"disabled"}>Take positions at ${videoLoaded?hms(video.currentTime):"the paused video"}</button>
+        <p class="note">Pause the video on the moment, then take positions — they land on a new step in the camera's orientation.</p></div></div></div>`;
+  }
+  function bind(){
+    const on=(s,f)=>{const el=$(s);if(el)el.onclick=f};
+    on("#tbNew",()=>{newBoard();refresh()});
+    cv=$("#tbCv");if(cv){g=cv.getContext("2d");cv.onpointerdown=onDown;cv.onpointermove=onMove;cv.onpointerup=onUp;cv.onpointercancel=onUp;requestAnimationFrame(redraw)}
+    if(!B)return;
+    const sl=$("#tbSel");if(sl)sl.onchange=()=>{B=boards.find(b=>b.id===sl.value)||B;si=0;sel=null;refresh()};
+    const nm=$("#tbName");if(nm)nm.onchange=()=>{B.name=nm.value.trim()||B.name;save();refresh()};
+    on("#tbDel",async()=>{if(!await ask(`Delete the board “${B.name}”?`,{ok:"Delete"}))return;const id=B.id;boards=boards.filter(b=>b!==B);
+      if(Store.mode==="db")Store.db.doc("studio_boards/"+id).delete().catch(()=>{});B=boards[boards.length-1]||null;si=0;persist();refresh()});
+    on("#tbPng",()=>{const c=document.createElement("canvas"),s=1920/(PL_+2*M);c.width=1920;c.height=Math.round(s*(PW_+2*M));const G=c.getContext("2d");const keep=sel;sel=null;paint(G,s,si);sel=keep;
+      c.toBlob(b=>b&&saveBlob(safeName(B.name)+`_step${si+1}.png`,b,"Image"),"image/png")});
+    on("#tbPlay",()=>animate());on("#tbRec",()=>animate({record:true}));on("#tbEye",eyeOpen);on("#tbEye2",eyeOpen);
+    document.querySelectorAll("[data-tbtool]").forEach(b=>b.onclick=()=>{tool=b.dataset.tbtool;refresh()});
+    const tc=$("#tbColor");if(tc)tc.oninput=()=>color=tc.value;
+    document.querySelectorAll("[data-tbstep]").forEach(b=>b.onclick=()=>{si=+b.dataset.tbstep;refresh()});
+    on("#tbAdd",()=>{const pos={};B.tokens.forEach(t=>pos[t.id]=posAt(si,t.id).slice());B.steps.splice(si+1,0,{pos,shapes:[]});si++;save();refresh()});
+    on("#tbRm",()=>{if(B.steps.length<2)return;B.steps.splice(si,1);si=Math.max(0,si-1);save();refresh()});
+    document.querySelectorAll("[data-tbcol]").forEach(el=>el.oninput=()=>{B.teams[+el.dataset.tbcol].color=el.value;save();redraw()});
+    document.querySelectorAll("[data-tbtn]").forEach(el=>el.onchange=()=>{B.teams[+el.dataset.tbtn].name=el.value;save()});
+    document.querySelectorAll("[data-tbform]").forEach(el=>el.onchange=()=>{setForm(+el.dataset.tbform,el.value,false);refresh()});
+    const no=$("#tbNo");if(no)no.onchange=()=>{const k=B.tokens.find(t=>t.id===sel);if(k){k.no=no.value.trim().slice(0,3);save();redraw()}};
+    const tf=$("#tbTrk");if(tf)tf.onchange=e=>{if(e.target.files[0])loadTracking(e.target.files[0]);e.target.value=""};
+    const os=$("#tbOffSel");if(os)os.onchange=()=>{if(os.value!=="custom"){offset=+os.value;refresh()}else{const oi=$("#tbOff");oi&&oi.focus()}};
+    const oi=$("#tbOff");if(oi)oi.onchange=()=>{offset=+oi.value||0;refresh()};
+    on("#tbFrame",fromFrame);
+  }
+  function refreshSide(){if(S.tab==="board")renderTab()}
+  function refresh(){if(S.tab==="board")renderTab()}
+  window.addEventListener("resize",()=>{if(S.tab==="board")redraw()});
+  return{load,render,bind};
+})();
+
 
 /* ---------- league data: one-tap match setup from clubs.json + fixtures ---------- */
 let FIXT=[],HUBEV=null;
@@ -2081,6 +2588,7 @@ $("#anCopy").onclick=()=>{const t=$("#anCmd");t.select();try{navigator.clipboard
 Squads.load();loadDemo();numFocus();loadLeagueData();
 (async()=>{
   await Store.init();
+  try{await Studio.load();await TB.load()}catch(e){console.warn(e)}
   try{S.matches=(await Store.listMatches()).sort((a,b)=>String(a.created).localeCompare(String(b.created)))}catch(e){S.matches=[]}
   if(S.matches.length)await openMatch(S.matches[S.matches.length-1]);
   else{fillMatchSel();storeBadge()}
