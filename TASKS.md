@@ -54,7 +54,8 @@ Status board. `[ ]` open · `[~]` in progress · `[x]` done. Owner in **bold**.
 - Re-import Tagger CSVs in the Hub (Analysis → Imports) so older matches get players, xA, set pieces and shot detail.
 - Run Rebuild Data.bat so match_analysis.json gets xG / xA / grades.
 
-## Next (planned for 2026-12-22) — ideas from Player Trace Lab
-- Clip library with playlists (collect clips per pattern/opponent, ordered playlist for a team talk).
-- Drawing on paused frames (arrows, zones, players) with MP4 export at 720p/1080p.
-- Tactics board (formations, player's-eye view, PNG export).
+## Done 2026-12-22 — Player Trace Lab ideas, in the Tagger
+- **Clips tab**: clip library (manual In `[` / Out `]`, moments switched on in Moments, tagged or Track B); clips remember their video file, so playlists can mix matches (the Tagger asks for the next file and carries on). Playlists with order, play, export settings (title cards, sound, 720p/1080p, corner text). Library export/import (JSON).
+- **Drawing on paused frames**: telestrate now has arrow, run, line, player ring, circle, zone, spotlight, pen and text; *Save to clip* attaches the drawing with a pause time, and playback freezes there with the drawing. Fixed the telestrate stage being 0 px wide.
+- **MP4 export**: ⏺ Record in the browser (real time, MP4 where the browser supports it, else WebM) and ⤓ Laptop render — a `.render.json` job for `scripts/render_clips.py` / **Render Klip.bat** (ffmpeg, full quality, AAC sound).
+- **Board tab**: tactics board with formations (numbers from the line-up), drag players, pass / run / dribble arrows, zones, pen, text, steps + animation, PNG and video export, positions from a paused video frame (Track B replay file `site/replay/<match>.json`, with half-file offset from the match config), player's-eye view (3D from the selected player, looking at the ball).
