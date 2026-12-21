@@ -226,6 +226,7 @@ def main() -> int:
         print("Note: no JavaScript runtime found, so some YouTube formats may be missing.\n"
               "      Fix once with:  winget install DenoLand.Deno   (then open a new window)\n")
     base_opts: dict = {"js_runtimes": runtimes} if runtimes else {}
+    base_opts["concurrent_fragment_downloads"] = 4   # fetch DASH fragments in parallel (much faster on Colab/Kaggle)
     if a.cookies:
         ck = a.cookies
         if ck.is_dir():   # a Kaggle dataset folder was passed: find the cookie file inside it
