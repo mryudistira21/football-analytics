@@ -11,7 +11,11 @@ so you can drop each "Pekan N" folder straight into your Drive
 
 MODES
   (default)    one file per match = the FULL video.
-  --halves     TWO files per match, babak 1 and babak 2, cut at the config's
+  --halves     TWO files per match, babak 1 and babak 2: downloads the full video once
+               (fast, parallel fragments), then cuts both halves with ffmpeg stream copy
+               (seconds, no re-encode) and deletes the full file (--keep-full to keep it).
+               --sections = old behaviour (yt-dlp section download: slow, no progress bar).
+               Cut at the config's
                period times (keyframe cut, no re-encode — fast, no GPU).
   --half first|second   just one half.
 
@@ -68,6 +72,8 @@ def main():
     ap.add_argument("--halves", action="store_true", help="download BOTH halves as separate files")
     ap.add_argument("--half", choices=["first", "second"], help="download only one half")
     ap.add_argument("--redownload", action="store_true", help="re-download even if the file exists")
+    ap.add_argument("--sections", action="store_true", help="with --halves/--half: let yt-dlp download only each section (slow; old behaviour)")
+    ap.add_argument("--keep-full", action="store_true", help="with --halves: keep the full video next to the halves")
     ap.add_argument("--cookies", type=Path, help="optional cookies.txt if a video is age/region gated")
     ap.add_argument("--dry-run", action="store_true", help="list what would download, do nothing")
     a = ap.parse_args()
@@ -108,8 +114,75 @@ def main():
     kind = "both halves" if a.halves else (a.half + " half" if a.half else "full video")
     print(f"{len(jobs)} match(es) x {len(parts)} part = {total} file(s) to download ({kind}) into {a.out}\n")
 
+    def secs(t):
+        x = 0.0
+        for q in str(t).strip().split(":"):
+            x = x * 60 + float(q)
+        return x
+
+    def cut(src, start, end, dst):
+        """Stream-copy one half out of the full video (starts at the keyframe just before `start`)."""
+        tmp = dst.with_suffix(".part.mp4")
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{secs(start):.2f}", "-i", str(src),
+               "-t", f"{secs(end) - secs(start):.2f}", "-c", "copy", "-avoid_negative_ts", "make_zero",
+               "-movflags", "+faststart", str(tmp)]
+        rc = subprocess.run(cmd).returncode
+        if rc == 0 and tmp.exists() and tmp.stat().st_size > 0:
+            tmp.replace(dst)
+            return True
+        tmp.unlink(missing_ok=True)
+        return False
+
     ok = skip = fail = 0
     for rn, m, h, aw in jobs:
+        if parts[0][2] and not a.sections:
+            # fast path: one full download, then cut the half/halves locally
+            out_dir = a.out / f"Pekan {rn}"
+            name0 = f"{m.get('group','?')}_{h}_vs_{aw}"
+            label0 = f"Pekan {rn} · {m.get('group','?')} · {m['home']} vs {m['away']}"
+            todo = [(half, suffix, k) for half, suffix, k in parts
+                    if a.redownload or not (out_dir / f"{name0}{suffix}.mp4").exists()]
+            for half, suffix, k in parts:
+                if (half, suffix, k) not in todo:
+                    print(f"  ✓ already in {out_dir.name}/: {name0}{suffix}.mp4  (use --redownload to force)"); skip += 1
+            if not todo:
+                continue
+            missing = [k for _, _, k in todo if not (m.get("periods") or {}).get(k)]
+            for k in missing:
+                print(f"  ! no period times for {label0} [babak{k}], skipping this half"); fail += 1
+            todo = [t for t in todo if t[2] not in missing]
+            if not todo:
+                continue
+            if a.dry_run:
+                for _, suffix, _ in todo:
+                    print(f"  would download + cut: {label0} -> {out_dir / (name0 + suffix + '.mp4')}")
+                continue
+            full_dir = out_dir / "_full"
+            full = full_dir / f"{name0}.mp4"
+            print(f"\n▶ {label0} [full video, then cut {len(todo)} half/halves]")
+            if not full.exists() or a.redownload:
+                cmd = [sys.executable, str(DL), m["video_url"], "--out", str(full_dir), "--name", name0,
+                       "--min-height", str(a.min_height), "--height", str(a.height),
+                       "--max-height", str(a.max_height or a.height), "--fps", str(a.fps)]
+                if a.cookies:
+                    cmd += ["--cookies", str(a.cookies)]
+                rc = subprocess.run(cmd).returncode
+                if rc != 0 or not full.exists():
+                    fail += len(todo); print(f"  ! FAILED (exit {rc}): {label0}"); continue
+            for half, suffix, k in todo:
+                per = m["periods"][k]
+                dst = out_dir / f"{name0}{suffix}.mp4"
+                if cut(full, per[0], per[1], dst):
+                    ok += 1; print(f"  ✓ cut babak {k} ({per[0]}–{per[1]}) -> {dst.name}")
+                else:
+                    fail += 1; print(f"  ! could not cut babak {k} of {label0} (is ffmpeg installed?)")
+            if not a.keep_full:
+                full.unlink(missing_ok=True)
+                try:
+                    full_dir.rmdir()
+                except OSError:
+                    pass
+            continue
         out_dir = a.out / f"Pekan {rn}"
         name0 = f"{m.get('group','?')}_{h}_vs_{aw}"
         label0 = f"Pekan {rn} · {m.get('group','?')} · {m['home']} vs {m['away']}"
