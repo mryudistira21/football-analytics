@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Liga Nusantara Hub</title>
+<meta name="claude:search" content="Liga Nusantara 2026-27 hub: standings, fixtures, club squads, player profiles and hand-entered match details, with automatic-tracking analysis per match (possession by area, passing, attacking, defending, goalkeeping). Scouting compares any two clubs with heatmaps and players to watch; a status board shows which matches are analysed.">
 <meta name="description" content="Clubs, squads, fixtures, standings, scorers and your own match analysis for Liga Nusantara 2026-27.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -124,6 +125,15 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:var(--surface-2)}
 .askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
 .askbox{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:480px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .askbox p{margin:0 0 14px;white-space:pre-wrap;line-height:1.5}.askrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.rating{display:inline-block;min-width:30px;text-align:center;border-radius:5px;padding:1px 5px;color:#fff;font-weight:800;font-size:12px;font-family:var(--fm,monospace)}
+.cliplist{display:grid;gap:4px}.clip{display:flex;gap:6px;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:6px;text-decoration:none;color:inherit;font-size:13px}.clip:hover{background:var(--surface-2,#f2f4f3)}
+.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.stylegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.stylerow{display:grid;grid-template-columns:22px 1fr 90px 58px;gap:6px;align-items:center;font-size:12.5px;padding:2px 0;cursor:pointer}.stylerow .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;display:block}.stylerow .bar span{display:block;height:100%}
+.stylerow.me{font-weight:800;background:#fff3c4;border-radius:4px}.stylerow .rk{color:var(--muted)}.stylerow .v{text-align:right}.stylerow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbands{display:flex;gap:6px;align-items:flex-end;height:110px;margin:6px 0}.tbands div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px}.tbands span{display:block;width:70%;border-radius:3px 3px 0 0;min-height:2px}.tbands i{font-style:normal;color:var(--muted)}
+.pipesel{font:inherit;font-size:12px;padding:2px}
+@media print{.noprint,.back,#tabs,header{display:none!important}}
 </style>
 </head>
 <body>
@@ -157,18 +167,22 @@ const PL=105,PW=68,MYCLUB="BTL",TAGGER="https://claude.ai/artifact/9d6kEj3CJLuLT
 // Running from serve_local.py (or another machine on your network): link to the local
 // tagger, so both pages share this browser's storage and "Send to Hub" works directly.
 const IS_LOCAL=location.protocol==="file:"||/^(localhost|127\.|0\.0\.0\.0|\[::1\]|::1|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+// pages in site/: next to the hub when published as an artifact, ../site/ in the repo
+const sitePage=n=>IS_LOCAL?"../site/"+n:n;
 let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)};
 let DATA=null, byShort={}, byName={}, view={tab:"standings"}, analyses=[], anPeriod="all";
 let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis tab state
 let SCT={}, scoutH=null, scoutA=null;                // scouting: per-team data + picked matchup
+let MA={matches:{},clubs:{}}, MAX={};                // Track B match analysis (match_analysis.json), MAX by fixture key
+let anRound="", anGroup="", stGroup="", stRound="";  // filters: Analysis overview + Status
 
 /* ---------- storage for imported analyses ---------- */
 // Running from scripts/serve_local.py: edits are files in data/local/ (git-ignored),
 // so they don't depend on one browser. Older edits kept in this browser move there once.
-const LocalApi={on:false,data:{clubs:{},fixtures:{}},moved:0,
+const LocalApi={on:false,data:{clubs:{},fixtures:{},pipeline:{}},moved:0,
   async init(){if(!IS_LOCAL||location.protocol==="file:")return;
     try{const r=await fetch("/api/edits",{cache:"no-store"});if(!r.ok)return;const j=await r.json();if(!j||!j.ok)return;
-      this.on=true;this.data={clubs:j.clubs||{},fixtures:j.fixtures||{}}}catch(e){return}
+      this.on=true;this.data={clubs:j.clubs||{},fixtures:j.fixtures||{},pipeline:j.pipeline||{}}}catch(e){return}
     let done=false;try{done=localStorage.getItem("hub:moved_to_files")==="1"}catch(e){}
     if(done)return;
     for(const [kind,ls] of [["clubs","hub:club_edits"],["fixtures","hub:fixture_edits"]]){
@@ -226,7 +240,9 @@ const PLAYER_FIELDS=[["number","Shirt number","number"],["name","Name (as on the
   ["joined","Joined this club on (if he arrived mid-season)","date"],
   ["position","Position","select:|GK|LB|CB|RB|LM|RM|DM|CM|AM|LWF|CF|RWF"],["dob","Date of birth","date"],["foot","Strong foot","select:|Right|Left|Both"],
   ["height_cm","Height (cm)","number"],["weight_kg","Weight (kg)","number"],["nationality","Nationality","text"],["birthplace","Birthplace","text"],
+  ["left_date","Left the club on (leave empty if he's still here)","date"],["left_to","Left to","club"],
   ["history","Club history — one per line: club | from | to","history"],["source","Source (link or site name)","text"],["notes","Notes","textarea"]];
+const GLOVES=`<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px"><path d="M7 21v-4.5L4.2 12.6a1.6 1.6 0 0 1 2.4-2.1L8 12V5.2a1.4 1.4 0 0 1 2.8 0V10V3.6a1.4 1.4 0 0 1 2.8 0V10V4.4a1.4 1.4 0 0 1 2.8 0V11V6.6a1.4 1.4 0 0 1 2.8 0V15c0 2.6-1.4 4.4-3.2 5.2V21Z" fill="#f2c230" stroke="#1d1d1d" stroke-width="1.2" stroke-linejoin="round"/><rect x="6.6" y="18.4" width="10.2" height="3.2" rx=".8" fill="#1d5fc4" stroke="#1d1d1d" stroke-width="1"/></svg>`;
 let BASE={};          // original clubs from data.json, for "Reset to original"
 const Edits={
   async load(){
@@ -265,6 +281,9 @@ function fieldInput(id,label,type,val){
     const ph=type==="history"?(id==="cf_coach_history"?"Coach A | 2026-10-01 | 2026-11-30&#10;Coach B | 2026-12-01 | now":"Persiba Bantul | 2024 | now&#10;PSIM Yogyakarta | 2022 | 2024"):"";
     return`<label class="ef-f ef-wide"><span>${esc(label)}</span><textarea id="${id}" rows="${type==="history"?4:2}" placeholder="${ph}">${esc(type==="history"?histToText(val):v)}</textarea></label>`;
   }
+  if(type==="club"){const others=DATA.clubs.slice().sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
+    return`<label class="ef-f"><span>${esc(label)}</span><select id="${id}"><option value="">— outside Liga Nusantara / released / unknown —</option>
+      ${["A","B","C"].map(g=>`<optgroup label="Group ${g}">${others.filter(x=>x.group===g).map(x=>`<option value="${esc(x.short)}" ${x.short===v?"selected":""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>`}
   if(type.startsWith("select:")){const opts=type.slice(7).split("|");if(v&&!opts.includes(v))opts.push(v);
     return`<label class="ef-f"><span>${esc(label)}</span><select id="${id}">${opts.map(o=>`<option value="${esc(o)}" ${o===v?"selected":""}>${esc(o?(id==="pf_position"&&POS_ID[o]?`${o} — ${POS_ID[o]}`:o):"—")}</option>`).join("")}</select></label>`}
   if(type==="color")
@@ -294,13 +313,15 @@ function renderEditClub(short){
       ${c._edited?`<button class="btn" data-resetclub="${esc(short)}">Reset club to original</button>`:""}</div>
     <p class="note" style="margin-top:10px">${saveWhere()} Squad players are edited one by one from the club page.</p></div>`;
 }
-function renderEditPlayer(short,idx){
+function renderEditPlayer(short,idx,former){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
   const p=idx>=0?c.players[idx]:{};if(idx>=0&&!p)return`<div class="empty">Player not found.</div>`;
+  const val=k=>k==="left_date"?(p.left?.date||""):k==="left_to"?(p.left?.to||""):p[k];
   return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
-  <div class="card"><h2 style="margin:0 0 10px">${idx>=0?`Edit player — #${esc(p.number)} ${esc(p.name)}`:`Add player — ${esc(c.name)}`}</h2>
-    <div class="ef">${PLAYER_FIELDS.map(([k,l,t])=>fieldInput("pf_"+k,l,t,p[k])).join("")}</div>
-    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-saveplayer="${esc(short)}|${idx}">Save player</button>
+  <div class="card"><h2 style="margin:0 0 10px">${idx>=0?`Edit player — #${esc(p.number)} ${esc(p.name)}`:former?`Add former player — ${esc(c.name)}`:`Add player — ${esc(c.name)}`}</h2>
+    ${former?`<p class="note" style="margin:0 0 10px;color:var(--warn)">For a player who played for ${esc(c.name)} earlier and has left: fill in his shirt number, name and the date he left. He goes under <b>Former players</b>, and older matches still show his name.</p>`:""}
+    <div class="ef">${PLAYER_FIELDS.map(([k,l,t])=>fieldInput("pf_"+k,l,t,val(k))).join("")}</div>
+    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-saveplayer="${esc(short)}|${idx}" data-former="${former?1:0}">Save player</button>
       <button class="btn" data-goclub="${esc(short)}">Cancel</button>
       ${idx>=0&&!p.left?`<button class="btn" data-transfer="${esc(short)}|${idx}">Transfer to another club…</button>`:""}
       ${idx>=0?`<button class="btn" data-delplayer="${esc(short)}|${idx}">Delete player</button>`:""}</div>
@@ -583,9 +604,103 @@ const FxEdits={
 const fxByKey=k=>DATA.fixtures.find(x=>fxKey(x)===k);
 const FORMATIONS=["4-4-2","4-3-3","4-2-3-1","4-1-4-1","4-4-1-1","4-3-1-2","4-5-1","3-5-2","3-4-3","3-4-2-1","5-3-2","5-4-1"];
 const blankMatch=f=>({hg:f.hg??"",ag:f.ag??"",goals:[],xi:{home:[],away:[]},bench:{home:[],away:[]},cap:{home:"",away:""},form:{home:"",away:""},subs:[],cards:[],
-  att:"",weather:"",ko:"",ref:"",kit:{home:{shirt:""},away:{shirt:""}},notes:""});
+  att:"",weather:"",ko:"",ref:"",kit:{home:{shirt:""},away:{shirt:""}},notes:"",stats:{level:"",src:"",home:{},away:{}}});
+/* ---------- manual match statistics (Sofascore layout) ---------- */
+// [key, label, type, aliases EN/ID]. type: n = count, pct = %, dec = decimal, frac = "acc|total" (two inputs).
+// Aliases are matched against pasted Sofascore text (English or Indonesian site), longest match wins.
+const STAT_GROUPS=[
+  ["Match overview",[
+    ["possession","Ball possession","pct",["ball possession","possession","penguasaan bola","penguasaan"]],
+    ["xg","Expected goals (xG)","dec",["expected goals","xg","gol harapan","ekspektasi gol","gol yang diharapkan"]],
+    ["big_chances","Big chances","n",["big chances","peluang besar","peluang emas"]],
+    ["shots","Total shots","n",["total shots","total tembakan","jumlah tembakan"]],
+    ["saves","Goalkeeper saves","n",["goalkeeper saves","total saves","saves","penyelamatan kiper","penyelamatan penjaga gawang","total penyelamatan","penyelamatan"]],
+    ["corners","Corner kicks","n",["corner kicks","corners","tendangan sudut","sepak pojok"]],
+    ["fouls","Fouls","n",["fouls","pelanggaran"]],
+    ["free_kicks","Free kicks","n",["free kicks","tendangan bebas"]],
+    ["yellow","Yellow cards","n",["yellow cards","kartu kuning"]],
+    ["red","Red cards","n",["red cards","kartu merah"]]]],
+  ["Shots",[
+    ["shots_on","Shots on target","n",["shots on target","on target","tembakan tepat sasaran","tembakan ke gawang","tepat sasaran"]],
+    ["hit_woodwork","Hit woodwork","n",["hit woodwork","woodwork","mengenai tiang","kena tiang","membentur tiang"]],
+    ["shots_off","Shots off target","n",["shots off target","off target","tembakan melenceng","tembakan tidak tepat sasaran","melenceng"]],
+    ["shots_blocked","Blocked shots","n",["blocked shots","tembakan diblok","tembakan terblok","tembakan diblokir"]],
+    ["shots_in_box","Shots inside box","n",["shots inside box","inside box","tembakan di dalam kotak","di dalam kotak penalti"]],
+    ["shots_out_box","Shots outside box","n",["shots outside box","outside box","tembakan di luar kotak","di luar kotak penalti"]]]],
+  ["Attack",[
+    ["big_chances_scored","Big chances scored","n",["big chances scored","peluang besar dicetak","peluang besar berbuah gol","peluang besar menjadi gol"]],
+    ["big_chances_missed","Big chances missed","n",["big chances missed","peluang besar terbuang","peluang besar gagal","peluang besar disia-siakan"]],
+    ["through_balls","Through balls","n",["through balls","accurate through balls","umpan terobosan"]],
+    ["touches_in_box","Touches in penalty area","n",["touches in penalty area","touches in opposition box","sentuhan di kotak penalti","sentuhan di kotak penalti lawan"]],
+    ["fouled_final_third","Fouled in final third","n",["fouled in final third","dilanggar di sepertiga akhir"]],
+    ["offsides","Offsides","n",["offsides","offside","ofsaid","posisi offside"]]]],
+  ["Passes",[
+    ["passes_acc|passes","Accurate passes","frac",["accurate passes","umpan akurat","operan akurat","umpan tepat"]],
+    ["passes","Passes (total)","n",["passes","umpan","operan"]],
+    ["throw_ins","Throw-ins","n",["throw-ins","throw ins","lemparan ke dalam","lemparan"]],
+    ["final_third_entries","Final third entries","n",["final third entries","entries into final third","masuk sepertiga akhir","entri sepertiga akhir","masuk ke sepertiga akhir"]],
+    ["long_balls_acc|long_balls","Long balls","frac",["long balls","accurate long balls","bola panjang","umpan panjang"]],
+    ["crosses_acc|crosses","Crosses","frac",["crosses","accurate crosses","umpan silang"]]]],
+  ["Duels",[
+    ["duels_pct","Duels won","pct",["duels won","duels","duel"]],
+    ["dispossessed","Dispossessed","n",["dispossessed","kehilangan bola","direbut"]],
+    ["ground_duels_won|ground_duels","Ground duels","frac",["ground duels","duel darat","duel di darat"]],
+    ["aerial_won|aerial","Aerial duels","frac",["aerial duels","aerials won","duel udara","duel di udara"]],
+    ["dribbles_won|dribbles","Dribbles","frac",["dribbles","successful dribbles","dribel","giringan"]]]],
+  ["Defending",[
+    ["tackles_won_pct","Tackles won","pct",["tackles won","tekel berhasil","tekel sukses","tekel dimenangkan"]],
+    ["tackles","Total tackles","n",["total tackles","tackles","total tekel","tekel"]],
+    ["interceptions","Interceptions","n",["interceptions","intersepsi"]],
+    ["recoveries","Recoveries","n",["recoveries","ball recovery","pemulihan bola","perebutan kembali","merebut bola"]],
+    ["clearances","Clearances","n",["clearances","sapuan","halauan","menghalau"]],
+    ["errors_shot","Errors lead to a shot","n",["errors lead to a shot","error lead to a shot","kesalahan berujung tembakan","kesalahan menghasilkan tembakan"]],
+    ["errors_goal","Errors lead to a goal","n",["errors lead to a goal","error lead to a goal","kesalahan berujung gol","kesalahan menghasilkan gol"]]]],
+  ["Goalkeeping",[
+    ["goals_prevented","Goals prevented","dec",["goals prevented","gol dicegah","gol yang dicegah","gol tercegah"]],
+    ["big_saves","Big saves","n",["big saves","penyelamatan besar","penyelamatan penting"]],
+    ["high_claims","High claims","n",["high claims","tangkapan tinggi","tangkapan bola atas"]],
+    ["punches","Punches","n",["punches","tinjuan","meninju bola","pukulan"]],
+    ["goal_kicks","Goal kicks","n",["goal kicks","tendangan gawang","tendangan dari gawang"]]]]];
+const STAT_FIELDS=STAT_GROUPS.flatMap(([g,fs])=>fs.map(f=>({key:f[0],label:f[1],type:f[2],aliases:f[3],group:g})));
+const statKeys=()=>STAT_FIELDS.flatMap(f=>f.key.split("|"));
+const hasStats=st=>!!(st&&["home","away"].some(sd=>Object.values(st[sd]||{}).some(v=>v!==""&&v!=null)));
+const normTxt=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[()\[\]:]/g," ").replace(/\s+/g," ").trim();
+// one value token: "55%", "1.23", "1,23", "320/400 (80%)", "80% (320/400)", "8"
+function statVal(tok,type){const t=String(tok||"").trim();if(!t)return null;
+  const fr=/(\d+)\s*\/\s*(\d+)/.exec(t),pc=/(\d+(?:[.,]\d+)?)\s*%/.exec(t),nm=/-?\d+(?:[.,]\d+)?/.exec(t);
+  if(type==="frac")return fr?{a:+fr[1],b:+fr[2]}:(nm?{a:+nm[0].replace(",","."),b:null}:null);
+  if(type==="pct")return pc?+pc[1].replace(",","."):(nm?+nm[0].replace(",","."):null);
+  return nm?+nm[0].replace(",","."):null}
+const isValTok=t=>/^[\s\d.,%/()\-]+$/.test(String(t||""))&&/\d/.test(String(t||""));
+// Reads text copied from Sofascore's statistics tab. Handles one row per line ("55%<tab>Ball possession<tab>45%",
+// "55% Ball possession 45%") and one token per line, in either order (value-label-value or label-value-value).
+function parseStatsText(text){
+  const lines=String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const aliases=STAT_FIELDS.flatMap(f=>f.aliases.map(a=>({f,a:normTxt(a)}))).sort((x,y)=>y.a.length-x.a.length);
+  const match=lbl=>{const l=normTxt(lbl);if(!l||isValTok(lbl))return null;return aliases.find(x=>l===x.a)||aliases.find(x=>l.startsWith(x.a)&&l.length<=x.a.length+6)||null};
+  const out={home:{},away:{}},seen=new Set(),found=[];
+  const put=(f,hv,av)=>{if(seen.has(f.key))return;const h=statVal(hv,f.type),a=statVal(av,f.type);if(h==null&&a==null)return;
+    seen.add(f.key);found.push(f.label);
+    const one=(sd,v)=>{if(v==null)return;if(f.type==="frac"){const [ka,kb]=f.key.split("|");out[sd][ka]=v.a;if(v.b!=null)out[sd][kb]=v.b}else out[sd][f.key]=v};
+    one("home",h);one("away",a)};
+  const flat=[];
+  lines.forEach(line=>{
+    const cells=line.split(/\t+/).map(x=>x.trim()).filter(Boolean);
+    if(cells.length>=3){const lab=cells.find(c=>!isValTok(c)),vals=cells.filter(isValTok),hit=lab&&match(lab);
+      if(hit&&vals.length>=2){put(hit.f,vals[0],vals[1]);return}}
+    const m=/^([\d.,%/()\s]+?)\s+([^\d%].*?)\s+([\d.,%/()\s]+)$/.exec(line);
+    if(m){const hit=match(m[2]);if(hit){put(hit.f,m[1],m[3]);return}}
+    flat.push(line)});
+  const lab=flat.map(t=>match(t)),first=lab.findIndex(Boolean);
+  const valueFirst=first>0&&isValTok(flat[first-1]);   // the copy starts "55%, Ball possession, 45%"
+  flat.forEach((t,i)=>{const hit=lab[i];if(!hit)return;
+    if(valueFirst){if(isValTok(flat[i-1])&&isValTok(flat[i+1]))put(hit.f,flat[i-1],flat[i+1])}
+    else if(isValTok(flat[i+1])&&isValTok(flat[i+2]))put(hit.f,flat[i+1],flat[i+2])});
+  return{stats:out,found}}
+let STATPASTE=null;
 // older saved edits lack the newer fields
 function fillMatch(M){const b=blankMatch({});for(const k of Object.keys(b))if(M[k]==null)M[k]=b[k];
+  M.stats={level:"",src:"",...M.stats,home:{...(M.stats.home||{})},away:{...(M.stats.away||{})}};
   ["xi","bench","cap","form"].forEach(k=>{M[k]={...b[k],...M[k]}});M.kit={home:{...b.kit.home,...(M.kit.home||{})},away:{...b.kit.away,...(M.kit.away||{})}};
   ["home","away"].forEach(s=>{M.xi[s]=(M.xi[s]||[]).map(String);M.bench[s]=(M.bench[s]||[]).map(String);M.cap[s]=String(M.cap[s]??"")});return M}
 const sideTeam=(f,side)=>side==="home"?f.home:f.away;
@@ -665,9 +780,15 @@ function renderMatch(key){
     ${(()=>{const ref=(ed&&ed.ref)||(f.officials&&f.officials.referee)||"",att=ed&&ed.att!==""&&ed.att!=null;
       return att||(ed&&ed.weather)||ref?`<div class="minfo">${att?`<span>👥 ${(+ed.att).toLocaleString("id-ID")} spectators</span>`:""}${ed&&ed.weather?`<span>${esc(wxLabel(ed.weather))}</span>`:""}${ref?`<span>🧑‍⚖️ Referee: ${esc(ref)}</span>`:""}</div>`:""})()}
     <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn small primary" data-editmatch="${esc(key)}">Edit match</button>
-      <button class="btn small" data-mcard="${esc(key)}">📸 Match card</button>
-      ${/^https:\/\//.test(f.video||"")?`<a class="btn small" href="${esc(f.video)}" target="_blank" rel="noopener">▶ Full match video</a>`:""}</div></div>`;
-  if(!ed)return back+head+`<p class="note" style="margin-top:10px">No match details yet. Use <b>Edit match</b> to add the scorers (and how they scored), assists, both starting XIs, substitutions and cards.</p>`;
+      <button class="btn small" data-mcard="${esc(key)}">📸 Post cards</button>
+      ${!played?`<button class="btn small" data-report="${esc(f.home===MYCLUB?f.away:f.away===MYCLUB?f.home:f.away)}">🔎 Opponent report</button>`:""}
+      ${/^https:\/\//.test(f.video||"")?`<a class="btn small" href="${esc(f.video)}" target="_blank" rel="noopener">▶ Full match video</a>`:""}</div>
+    ${sourcesStrip(f)}</div>`;
+  const ma=MAX[key],[hc,ac]=pairCols(f.home,f.away),anA=analysisForFixture(f.home,f.away);
+  const tbBlock=ma?maSection(ma,hc,ac):"";
+  const taBlock=anA&&(anA.shotList||[]).length?taShotsBlock(anA)+taSetPiecesBlock(anA)+taPlayersBlock(anA,f):"";
+  if(!ed)return back+head+`<p class="note" style="margin-top:10px">No match details yet. Use <b>Edit match</b> to add the scorers (and how they scored), assists, both starting XIs, substitutions, cards and the Sofascore stats.</p>`
+    +compareCard(f,null,ma,anA,hc,ac)+taBlock+tbBlock;
   const icon={right:"right foot",left:"left foot",header:"header",other:"other"};
   const goals=(ed.goals||[]).slice().sort(byMin).map(g=>{const team=sideTeam(f,g.side);
     const ass=g.assist!==""&&g.assist!=null&&g.kind!=="own goal"?` · assist ${esc(playerName(team,g.assist,f.date))}`:"";
@@ -691,22 +812,28 @@ function renderMatch(key){
     return E};
   const lineup=side=>{const team=sideTeam(f,side),mp=minutesPlayed(ed,side),kit=kitOf(f,side,ed),E=evs(side),cap=String(ed.cap&&ed.cap[side]||"");
     if(!mp.length)return`<div class="note">No line-up entered.</div>`;
-    const row=x=>`<tr><td class="n" style="width:34px">${numBadge(x.no,kit)}</td><td>${esc(playerName(team,x.no,f.date))}${String(x.no)===cap?`<span class="capt" title="Captain">C</span>`:""}${(E[x.no]||[]).join("")}</td><td class="n">${x.mins}'</td></tr>`;
-    const st=mp.filter(x=>x.starter),sb=mp.filter(x=>!x.starter),used=new Set(mp.map(x=>String(x.no)));
+    const gk=no=>playerAt(team,no,f.date)?.position==="GK";
+    const row=x=>`<tr><td class="n" style="width:34px">${numBadge(x.no,kit)}</td><td>${esc(playerName(team,x.no,f.date))}${gk(x.no)?` <span title="Goalkeeper">${GLOVES}</span>`:""}${String(x.no)===cap?`<span class="capt" title="Captain">C</span>`:""}${(E[x.no]||[]).join("")}</td><td class="n">${x.mins}'</td><td class="n" style="width:40px">${played?ratingChip(ratingFor(f,side,x.no,x.mins)):""}</td></tr>`;
+    const st=mp.filter(x=>x.starter).sort((a,b)=>gk(b.no)-gk(a.no)),sb=mp.filter(x=>!x.starter),used=new Set(mp.map(x=>String(x.no)));
     const un=((ed.bench&&ed.bench[side])||[]).filter(n=>!used.has(String(n)));
-    const hd=t=>`<tr><td colspan="3" class="muted" style="font-size:11px;text-transform:uppercase;padding-top:8px">${t}</td></tr>`;
+    const hd=t=>`<tr><td colspan="4" class="muted" style="font-size:11px;text-transform:uppercase;padding-top:8px">${t}</td></tr>`;
     return`<table class="tb"><tbody>${st.map(row).join("")}${sb.length?hd("Subs used")+sb.map(row).join(""):""}
-      ${un.length?hd("Unused bench")+un.map(n=>`<tr><td class="n">${numBadge(n,kit)}</td><td class="muted">${esc(playerName(team,n,f.date))}${(E[n]||[]).join("")}</td><td class="n muted">–</td></tr>`).join(""):""}</tbody></table>`};
+      ${un.length?hd("Unused bench")+un.map(n=>`<tr><td class="n">${numBadge(n,kit)}</td><td class="muted">${esc(playerName(team,n,f.date))}${(E[n]||[]).join("")}</td><td class="n muted">–</td><td></td></tr>`).join(""):""}</tbody></table>`};
   return back+head+`
     ${goals?`<h3 class="mh">Goals</h3><div class="card">${goals}</div>`:""}
     ${sc?`<h3 class="mh">Substitutions & cards</h3><div class="card">${sc}</div>`:""}
+    ${manualStatsCard(f,ed,hc,ac)}
+    ${compareCard(f,ed,ma,anA,hc,ac)}
+    ${taBlock}
+    ${(()=>{const b=played?potm(f):null;if(!b)return"";const p=playerAt(sideTeam(f,b.side),b.no,f.date);return`<div class="card" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="note" style="text-transform:uppercase;letter-spacing:.05em">Player of the match</span> ${ratingChip(b.x)} <b>#${esc(b.no)} ${esc(p?p.name:"")}</b> <span class="muted">${esc(byShort[sideTeam(f,b.side)]?.name||"")}</span> <button class="btn small" data-mcard="${esc(key)}" style="margin-left:auto">📸 Card</button></div>`})()}
     <h3 class="mh">Line-ups <span class="muted" style="font-size:12px;text-transform:none">— minutes played (90' basis)</span></h3>
     <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"home",ed),22,"Kit worn")} ${esc(H?H.name:f.home)}${ed.form&&ed.form.home?` <span class="badge">${esc(ed.form.home)}</span>`:""}</div>${lineup("home")}</div>
       <div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"away",ed),22,"Kit worn")} ${esc(A?A.name:f.away)}${ed.form&&ed.form.away?` <span class="badge">${esc(ed.form.away)}</span>`:""}</div>${lineup("away")}</div></div>
-    <p class="note">⚽ goal (P penalty, OG own goal) · 👟 assist · <span class="cd y"></span> yellow · <span class="cd yr"></span> 2nd yellow · <span class="cd r"></span> red · <span class="arr-on">↑</span><span class="arr-off">↓</span> subbed on/off · <span class="capt" style="margin:0">C</span> captain</p>
+    <p class="note">⚽ goal (P penalty, OG own goal) · 👟 assist · <span class="cd y"></span> yellow · <span class="cd yr"></span> 2nd yellow · <span class="cd r"></span> red · <span class="arr-on">↑</span><span class="arr-off">↓</span> subbed on/off · <span class="capt" style="margin:0">C</span> captain · <span class="rating" style="background:#2ea043">7.0</span> Hub rating (hover for why)</p>
     ${f.officials&&Object.keys(f.officials).length>1?`<p class="note" style="margin-top:8px">Officials — ${[["referee","Referee"],["ar1","Assistant 1"],["ar2","Assistant 2"],["fourth","4th official"],["commissioner","Match commissioner"]].filter(([k])=>f.officials[k]).map(([k,l])=>`${l}: ${esc(f.officials[k])}`).join(" · ")}</p>`:""}
     ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
-    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>, and the score counts in <b>Standings</b>.</p>`;
+    <p class="note" style="margin-top:10px">${FX_DB[key]?"Your edit (saved in the hub).":"From data/match_events.json."} These goals count in <b>Analysis → Scorers → From match details</b>, and the score counts in <b>Standings</b>.</p>
+    ${tbBlock}`;
 }
 /* --- match card: one PNG for social media (1080×1350) --- */
 let MCARD={footer:""};try{MCARD.footer=localStorage.getItem("hub:card_footer")||""}catch(e){}
@@ -779,6 +906,31 @@ function squadOptions(f,side,sel,{blank="— player —",onPitchFirst=true}={}){
 }
 const sel=(path,opts,val,rr)=>`<select data-mp="${path}"${rr?" data-rr":""}>${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(val??"")?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
 const minIn=(path,val)=>`<input class="w-min" type="number" min="0" max="130" placeholder="min" data-mp="${path}" value="${esc(val??"")}">`;
+function statsEditor(f,M){
+  const st=M.stats||{home:{},away:{}},H=byShort[f.home],A=byShort[f.away];
+  const inp=(sd,k,w=62)=>`<input type="number" step="any" min="0" data-st="${sd}.${k}" value="${esc(st[sd]?.[k]??"")}" style="width:${w}px">`;
+  const cell=(sd,fd)=>fd.type==="frac"?(()=>{const [a,b]=fd.key.split("|");return`${inp(sd,a,54)} / ${inp(sd,b,54)}`})():inp(sd,fd.key)+(fd.type==="pct"?" %":"");
+  const cards=sd=>(M.cards||[]).filter(c=>c.side===sd);
+  const hint=(fd,sd)=>fd.key==="yellow"?`<span class="note"> events: ${cards(sd).filter(c=>c.card==="yellow").length}</span>`:fd.key==="red"?`<span class="note"> events: ${cards(sd).filter(c=>c.card!=="yellow").length}</span>`:"";
+  const lv=(v,l)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin-right:12px"><input type="radio" name="stlevel" data-stlevel="${v}" ${String(st.level||"")===v?"checked":""}> ${l}</label>`;
+  const P=STATPASTE;
+  const preview=P?`<div class="card" style="margin:8px 0;border-color:var(--accent)"><b>Read ${P.found.length} stat${P.found.length===1?"":"s"} from the pasted text</b>
+      ${P.found.length?`<div class="note" style="margin:4px 0 8px">${P.found.map(esc).join(" · ")}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" type="button" data-stpaste="apply">Fill these in</button><button class="btn small" type="button" data-stpaste="cancel">Cancel</button></div>`
+      :`<p class="note">Nothing recognised. Copy the whole Statistics (Statistik) tab — values and labels — and paste again, or type the numbers below.</p><button class="btn small" type="button" data-stpaste="cancel">Close</button>`}</div>`:"";
+  const open=hasStats(st)||!!st.level||!!st.src||!!STATPASTE;
+  return`<h3 class="mh">Match stats <span class="muted" style="font-size:12px;text-transform:none">— as on Sofascore; compared with Track B on the match page</span></h3>
+  <details class="card" ${open?"open":""}><summary style="cursor:pointer;font-weight:600">${hasStats(st)?"Stats entered — edit":"Add stats"} <span class="note">(${esc(H?H.name:f.home)} left, ${esc(A?A.name:f.away)} right)</span></summary>
+    <div class="mrow" style="border:0;margin-top:6px">${lv("full","Full stats (Sofascore has a Statistics tab)")}${lv("basic","Basic only — no stats published")}${lv("","Not checked")}</div>
+    <div class="mrow" style="border:0"><label style="flex:1 1 320px">Source link <input data-st="src" value="${esc(st.src||"")}" placeholder="https://www.sofascore.com/…" style="width:100%"></label></div>
+    <div style="margin:6px 0"><textarea id="stPaste" rows="3" placeholder="Paste the Statistics tab here (select all on the stats tab, copy, paste) — English or Indonesian" style="width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></textarea>
+      <button class="btn small" type="button" data-stpaste="read">Read pasted stats</button> <span class="note">You check the numbers before saving.</span></div>
+    ${preview}
+    ${STAT_GROUPS.map(([g,fs])=>`<div class="mh" style="font-size:13px;margin:12px 0 2px">${esc(g)}</div><table class="tb"><tbody>${fs.map(([k,l,t])=>{const fd=STAT_FIELDS.find(x=>x.key===k);
+      return`<tr><td class="n" style="white-space:nowrap">${cell("home",fd)}${hint(fd,"home")}</td><td style="text-align:center">${esc(l)}</td><td style="white-space:nowrap">${cell("away",fd)}${hint(fd,"away")}</td></tr>`}).join("")}</tbody></table>`).join("")}
+    <p class="note" style="margin-top:8px">Leave anything blank that Sofascore doesn't show. Possession: fill one side, the other is worked out on save. Basic-only matches still get Track B's numbers on the match page.</p>
+  </details>`;
+}
 function renderEditMatch(key){
   const f=fxByKey(key);if(!f||!MDRAFT)return`<div class="empty">Match not found.</div>`;
   const M=MDRAFT,H=byShort[f.home],A=byShort[f.away];
@@ -787,8 +939,8 @@ function renderEditMatch(key){
     const kit=kitOf(f,side,M),opts=[["Home kit",c.color],["Away kit",c.away_color],["Third kit",c.third_color]].filter(x=>x[1]);
     return`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><b>${shirtSvg(kit,24)} ${esc(c.name||sideTeam(f,side))}</b>
       <span><span class="badge" style="${set.size>11?"color:var(--warn)":""}">XI ${set.size}/11</span> <span class="badge">Bench ${bn.size}</span></span></div>
-      <div class="xigrid">${(c.players||[]).filter(p=>inSquadOn(p,f.date)||set.has(String(p.number))||bn.has(String(p.number))).map(p=>{const n=String(p.number),st=set.has(n)?"on":bn.has(n)?"bench":"";
-        return`<button type="button" class="xichip ${st}" data-xi="${side}|${esc(n)}" title="Tap: starting XI → bench → not in squad">${esc(n)} ${esc(p.name)}${p.position==="GK"?" · GK":""}${st==="bench"?" · B":""}</button>`}).join("")}</div>
+      <div class="xigrid">${(c.players||[]).filter(p=>inSquadOn(p,f.date)||set.has(String(p.number))||bn.has(String(p.number))).sort((a,b)=>(b.position==="GK")-(a.position==="GK")).map(p=>{const n=String(p.number),st=set.has(n)?"on":bn.has(n)?"bench":"";
+        return`<button type="button" class="xichip ${st}" data-xi="${side}|${esc(n)}" title="Tap: starting XI → bench → not in squad">${p.position==="GK"?GLOVES+" ":""}${esc(n)} ${esc(p.name)}${st==="bench"?" · B":""}</button>`}).join("")}</div>
       <div class="mrow" style="border:0;margin-top:6px"><span class="muted">Formation</span><input list="formList" data-mp="form.${side}" value="${esc(M.form[side]||"")}" placeholder="e.g. 4-3-3" style="width:92px">
         <span class="muted" style="margin-left:8px">Captain</span><select data-mp="cap.${side}">
         <option value="">—</option>${[...set].map(n=>`<option value="${esc(n)}" ${n===M.cap[side]?"selected":""}>#${esc(n)} ${esc(playerName(sideTeam(f,side),n,f.date))}</option>`).join("")}</select>
@@ -825,6 +977,7 @@ function renderEditMatch(key){
     <label>Spectators <input type="number" min="0" step="1" data-mp="att" value="${esc(M.att??"")}" placeholder="e.g. 3500" style="width:110px"></label>
     ${sel("weather",WEATHER,M.weather)}
     <label>Referee <input data-mp="ref" value="${esc(M.ref||"")}" placeholder="name" style="width:170px"></label></div></div>
+  ${statsEditor(f,M)}
   <h3 class="mh">Squads <span class="muted" style="font-size:12px;text-transform:none">— tap once for the starting XI, again for the bench, again to remove</span></h3>
   <div class="heat2">${xi("home")}${xi("away")}</div>
   <h3 class="mh">Goals</h3><div class="card">${M.goals.map(goalRow).join("")||`<p class="note">No goals added.</p>`}
@@ -885,6 +1038,11 @@ function cleanMatch(M){
     subs:M.subs.filter(s=>s.off!==""||s.on!=="").map(s=>({side:s.side,min:num(s.min),off:s.off??"",on:s.on??""})),
     cards:M.cards.filter(c=>c.player!=="").map(c=>({side:c.side,min:num(c.min),player:c.player??"",card:c.card||"yellow"})),
     notes:(M.notes||"").trim()};
+  const st=M.stats||{},clean=sd=>{const o={};statKeys().forEach(k=>{const v=(st[sd]||{})[k];if(v!==""&&v!=null&&isFinite(+v))o[k]=+v});return o};
+  const sh=clean("home"),sa=clean("away");
+  if(sh.possession!=null&&sa.possession==null)sa.possession=Math.round((100-sh.possession)*10)/10;
+  if(sa.possession!=null&&sh.possession==null)sh.possession=Math.round((100-sa.possession)*10)/10;
+  if(Object.keys(sh).length||Object.keys(sa).length||st.level||st.src)out.stats={level:st.level||(Object.keys(sh).length?"full":""),src:(st.src||"").trim(),home:sh,away:sa};
   if(M.fx)out.fx=M.fx;
   return out;
 }
@@ -912,12 +1070,14 @@ async function exportMatches(){
   try{PPDA=await (await fetch("ppda.json")).json()}catch(e){PPDA={}}
   try{FM=await (await fetch("fmcards.json")).json()}catch(e){FM={}}
   try{SCT=(await (await fetch("scouting_teams.json")).json()).teams||{}}catch(e){SCT={}}
+  try{const j=await (await fetch("match_analysis.json")).json();if(j&&j.matches){MA=j;Object.values(MA.matches).forEach(m=>{if(m.fx_key)MAX[m.fx_key]=m})}}catch(e){}
   DATA.clubs.forEach(c=>{BASE[c.short]=JSON.parse(JSON.stringify(c));byShort[c.short]=c;byName[c.name.toUpperCase()]=c});
   try{const ed=await Edits.load();
     for(const [short,club] of Object.entries(ed)){const base=BASE[short];if(!base||!club)continue;
       applyClub({...club,short,group:base.group,players:Array.isArray(club.players)?club.players:base.players,_edited:true})}}catch(e){console.warn(e)}
   DATA.fixtures.forEach(f=>{FXBASE[fxKey(f)]=JSON.parse(JSON.stringify(f));if(f.events)applyFixtureEdit(f,f.events)});
   try{FX_DB=await FxEdits.load();Object.entries(FX_DB).forEach(([k,ed])=>{if(ed&&ed.fx)addUserFixture(k,ed.fx)});Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
+  try{await PipeStore.load()}catch(e){console.warn(e)}
   $("#sub").textContent=`${DATA.competition} · updated ${DATA.updated} · source ${DATA.source}`;
   analyses=await Store.list();
   render();
@@ -935,9 +1095,10 @@ function render(){
   if(view.addMatch){b.innerHTML=renderAddMatch();wire();return}
   if(view.editMatch){b.innerHTML=renderEditMatch(view.editMatch);wire();return}
   if(view.match){b.innerHTML=renderMatch(view.match);wire();return}
-  if(view.edit){const e=view.edit;b.innerHTML=e.type==="club"?renderEditClub(e.short):renderEditPlayer(e.short,e.idx);wire();return}
+  if(view.edit){const e=view.edit;b.innerHTML=e.type==="club"?renderEditClub(e.short):renderEditPlayer(e.short,e.idx,e.former);wire();return}
   if(view.transfer){b.innerHTML=renderTransfer(view.transfer.short,view.transfer.idx);wire();return}
   if(view.player){b.innerHTML=renderPlayerProfile(view.player.short,view.player.idx);wire();return}
+  if(view.report){b.innerHTML=renderReport(view.report);wire();return}
   if(view.club){b.innerHTML=renderClub(view.club);wire();return}
   if(view.analysis){b.innerHTML=renderAnalysisDetail(view.analysis);wire();return}
   b.innerHTML=({standings:renderStandings,fixtures:renderFixtures,clubs:renderClubs,players:renderPlayers,analysis:renderAnalysis,replay:renderReplay,status:renderStatus,scouting:renderScouting}[view.tab]||renderStandings)();
@@ -951,7 +1112,7 @@ function wire(){
     const r=$("#pfReset");if(r)r.onclick=()=>{PF={club:"",pos:"",foot:"",age:"",page:1,pageSize:PF.pageSize||50};ps.value="";rerender()}}
   const pSz=$("#pfPageSize");if(pSz)pSz.onchange=()=>{PF.pageSize=+pSz.value||50;PF.page=1;renderPlayerRows($("#playerSearch")?.value||"")};
   const imp=$("#csvIn");if(imp)imp.onchange=onImport;
-  document.querySelectorAll("[data-an]").forEach(el=>el.onclick=()=>{view={tab:"analysis",analysis:el.dataset.an};render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-an]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();view={tab:"analysis",analysis:el.dataset.an};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-del]").forEach(el=>el.onclick=async ev=>{ev.stopPropagation();if(!await ask("Remove this analysis?"))return;await Store.del(el.dataset.del);analyses=await Store.list();render()});
   document.querySelectorAll("[data-anper]").forEach(el=>el.onclick=()=>{anPeriod=el.dataset.anper;render()});
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
@@ -963,12 +1124,23 @@ function wire(){
   document.querySelectorAll("[data-pview]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();const [s,i]=sp(el.dataset.pview);go({player:{short:s,idx:i}})});
   document.querySelectorAll("[data-editclub]").forEach(el=>el.onclick=()=>go({edit:{type:"club",short:el.dataset.editclub}}));
   document.querySelectorAll("[data-addplayer]").forEach(el=>el.onclick=()=>go({edit:{type:"player",short:el.dataset.addplayer,idx:-1}}));
+  document.querySelectorAll("[data-addformer]").forEach(el=>el.onclick=()=>go({edit:{type:"player",short:el.dataset.addformer,idx:-1,former:true}}));
   document.querySelectorAll("[data-editplayer]").forEach(el=>el.onclick=()=>{const [s,i]=sp(el.dataset.editplayer);go({edit:{type:"player",short:s,idx:i}})});
   document.querySelectorAll("[data-exportclubs]").forEach(el=>el.onclick=exportClubs);
   document.querySelectorAll("[data-tabgo]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.tabgo};document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===view.tab));render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-keepclub]").forEach(el=>el.onclick=async()=>{const s=el.dataset.keepclub;
     if(await saveClubEdit(s,JSON.parse(JSON.stringify(byShort[s]))))render()});
-  document.querySelectorAll("[data-mcard]").forEach(el=>el.onclick=()=>openMatchCard(el.dataset.mcard));
+  document.querySelectorAll("[data-mcard]").forEach(el=>el.onclick=()=>openPostCards("match",el.dataset.mcard));
+  document.querySelectorAll("[data-postcard]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();const [k,a]=el.dataset.postcard.split("|");openPostCards(k==="report"?"report":"match",a)});
+  document.querySelectorAll("[data-report]").forEach(el=>el.onclick=ev=>{ev.stopPropagation();view={tab:"scouting",report:el.dataset.report};render();window.scrollTo(0,0)});
+  const rpc=$("#rpClub");if(rpc)rpc.onchange=()=>{view={tab:"scouting",report:rpc.value};render()};
+  document.querySelectorAll("[data-rplang]").forEach(el=>el.onclick=()=>{RPLANG=el.dataset.rplang;try{localStorage.setItem("hub:rplang",RPLANG)}catch(e){}render()});
+  const rdl=$("#rpDl");if(rdl)rdl.onclick=()=>downloadReport(view.report);
+  const sgp=$("#styleGroup");if(sgp)sgp.onchange=()=>{styleGroup=sgp.value;render()};
+  const smt=$("#styleMetric");if(smt)smt.onchange=()=>{styleMetric=smt.value;render()};
+  document.querySelectorAll("[data-pipe]").forEach(el=>{el.onclick=ev=>ev.stopPropagation();el.onchange=async()=>{const [k,f]=el.dataset.pipe.split("|");
+    const v={...(PipeStore.data[k]||{})};v[f]=el.type==="checkbox"?el.checked:el.value;v.at=new Date().toISOString();
+    if(await PipeStore.save(k,v))toastHub("Saved");else toastHub("Could not save");render()}});
   document.querySelectorAll("[data-dledits]").forEach(el=>el.onclick=downloadAllEdits);
   const ef=$("#edFile");if(ef)ef.onchange=async()=>{const file=ef.files[0];ef.value="";if(!file)return;
     try{IMPORT=planImport(JSON.parse(await file.text()));rerender();const pn=document.querySelector("[data-impgo]");if(pn)pn.scrollIntoView({block:"center",behavior:"smooth"})}
@@ -988,6 +1160,9 @@ function wire(){
     const [short,idx]=sp(el.dataset.saveplayer),c=byShort[short],old=idx>=0?c.players[idx]:{};
     const p=readForm("pf_",PLAYER_FIELDS,old);
     if(p.number===undefined||p.number===""||isNaN(p.number)||!p.name){tell("Shirt number and name are required.");return}
+    if(p.left_date){p.left={...(old.left||{}),date:p.left_date,to:p.left_to||""}}else if(el.dataset.former==="1"){tell("Enter the date he left the club.");return}else delete p.left;
+    delete p.left_date;delete p.left_to;
+    if(p.left&&!p.pid)p.pid="p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     p.number=Math.round(p.number);
     const clash=c.players.findIndex((x,i)=>i!==idx&&!x.left&&+x.number===p.number);
     if(clash>=0&&!p.left&&!await ask(`#${p.number} is already ${c.players[clash].name}. Save anyway?`))return;
@@ -1044,7 +1219,7 @@ function wire(){
   document.querySelectorAll("[data-mkey]").forEach(el=>el.onclick=ev=>{if(ev.target.closest("[data-an]"))return;view={tab:"fixtures",match:el.dataset.mkey};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-match]").forEach(el=>el.onclick=()=>{view={tab:"fixtures",match:el.dataset.match};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-editmatch]").forEach(el=>el.onclick=()=>{const k=el.dataset.editmatch,f=fxByKey(k);
-    MDRAFT=fillMatch(JSON.parse(JSON.stringify(f.ed||blankMatch(f))));["goals","subs","cards"].forEach(x=>MDRAFT[x]=MDRAFT[x]||[]);
+    MDRAFT=fillMatch(JSON.parse(JSON.stringify(f.ed||blankMatch(f))));["goals","subs","cards"].forEach(x=>MDRAFT[x]=MDRAFT[x]||[]);STATPASTE=null;
     MDRAFT.xi.home=(MDRAFT.xi.home||[]).map(String);MDRAFT.xi.away=(MDRAFT.xi.away||[]).map(String);
     view={tab:"fixtures",editMatch:k};render();window.scrollTo(0,0)});
   if(MDRAFT){
@@ -1061,6 +1236,13 @@ function wire(){
       else X.push(no);                                                                     // out -> XI
       rerender()});
     document.querySelectorAll("[data-kit]").forEach(el=>el.onclick=()=>{const [side,col]=el.dataset.kit.split("|");MDRAFT.kit[side].shirt=col;rerender()});
+    document.querySelectorAll("[data-st]").forEach(el=>el.oninput=()=>{const p=el.dataset.st;MDRAFT.stats=MDRAFT.stats||{home:{},away:{}};
+      if(p==="src"){MDRAFT.stats.src=el.value;return}const [sd,k]=p.split(".");(MDRAFT.stats[sd]=MDRAFT.stats[sd]||{})[k]=el.value});
+    document.querySelectorAll("[data-stlevel]").forEach(el=>el.onchange=()=>{MDRAFT.stats.level=el.dataset.stlevel});
+    document.querySelectorAll("[data-stpaste]").forEach(el=>el.onclick=()=>{const a=el.dataset.stpaste;
+      if(a==="read"){STATPASTE=parseStatsText($("#stPaste")?.value||"");rerender();return}
+      if(a==="apply"&&STATPASTE){["home","away"].forEach(sd=>Object.assign(MDRAFT.stats[sd],STATPASTE.stats[sd]));if(!MDRAFT.stats.level)MDRAFT.stats.level="full";toastHub(`${STATPASTE.found.length} stats filled in — check, then Save match`)}
+      STATPASTE=null;rerender()});
     document.querySelectorAll("[data-kitc]").forEach(el=>el.onchange=()=>{MDRAFT.kit[el.dataset.kitc].shirt=el.value;rerender()});
     document.querySelectorAll("[data-mscore]").forEach(el=>el.onclick=()=>{MDRAFT.hg=MDRAFT.goals.filter(g=>g.side==="home").length;MDRAFT.ag=MDRAFT.goals.filter(g=>g.side==="away").length;rerender()});
     document.querySelectorAll("[data-msave]").forEach(el=>el.onclick=async()=>{const k=el.dataset.msave;
@@ -1105,8 +1287,13 @@ function wire(){
       toastHub(info.length?`Filled from ${r.src}${r.swap?" (home/away swapped to match)":""}: ${info.join(", ")} — check, then Save`:"Nothing to fill from that file")}
     catch(e){tell(e.message||String(e))}});
   const am=$("#anMatch");if(am)am.onchange=()=>{anMatch=am.value;render()};
+  const ar=$("#anRound");if(ar)ar.onchange=()=>{anRound=ar.value;anMatch=null;render()};
+  const ag=$("#anGroup");if(ag)ag.onchange=()=>{anGroup=ag.value;anMatch=null;render()};
+  const sgr=$("#stGroup");if(sgr)sgr.onchange=()=>{stGroup=sgr.value;render()};
+  const srd=$("#stRound");if(srd)srd.onchange=()=>{stRound=srd.value;render()};
   const sh=$("#scoutH");if(sh)sh.onchange=()=>{scoutH=sh.value;render()};
   const sa=$("#scoutA");if(sa)sa.onchange=()=>{scoutA=sa.value;render()};
+  document.querySelectorAll("[data-scswap]").forEach(el=>el.onclick=()=>{[scoutH,scoutA]=[scoutA,scoutH];render()});
 }
 const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${cls}"><span class="swatch" style="background:${c?esc(c.color):"#888"}"></span><span>${c?esc(c.name):esc(short)}</span></span>`};
 
@@ -1200,31 +1387,50 @@ function renderFixtures(){
   return s;
 }
 
-/* ---------- analysis status ---------- */
+/* ---------- analysis status (all groups) ---------- */
 const STAGE_ORDER=["reviewed","analysed","queued","ready","needs_times","needs_video","not_set_up","upcoming"];
 let statusFilter="persiba";
+function statusRows(){
+  const byKey={};(DATA.status||[]).forEach(r=>{byKey[`${rnumOf(r.round)||"x"}_${r.home}_${r.away}`]=r});
+  const nm=DATA.next_match||{},nextOpp=[nm.home,nm.away].find(x=>x&&x!==MYCLUB);
+  const today=todayLocal();
+  return DATA.fixtures.map(f=>{const k=fxKey(f),st=byKey[k],ma=MAX[k],an=analysisForFixture(f.home,f.away),ed=f.ed;
+    const played=f.hg!=null||!!f.score_unknown||(!!f.date&&f.date<today);
+    let stage=st?.stage||(played?"not_set_up":"upcoming"),label=st?.label||(played?"Not in config":"Upcoming");
+    if(ma&&!["analysed","reviewed"].includes(stage)){stage="analysed";label="Analysed ✓"}
+    if(!played&&stage==="not_set_up"){stage="upcoming";label="Upcoming"}
+    return{f,k,stage,label,notes:st?.notes||"",ma,an,ed,played,focus:[f.home,f.away].includes(MYCLUB)||(!!nextOpp&&[f.home,f.away].includes(nextOpp))}});
+}
 function renderStatus(){
-  const rows=(DATA.status||[]).map(r=>{const an=analysisForFixture(r.home,r.away);return{...r,inHub:!!an,anId:an?.id}});
-  const pick=statusFilter==="persiba"?rows.filter(r=>r.why.length):rows;
-  const cnt=k=>rows.filter(r=>r.stage===k).length;
-  const sum=[["analysed","Analysed",cnt("analysed")+cnt("reviewed")],["queued","Queued",cnt("queued")],["ready","Ready to run",cnt("ready")],
-    ["needs_times","Needs info",cnt("needs_times")+cnt("needs_video")],["not_set_up","Not set up",cnt("not_set_up")]];
-  const dfmt=d=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
-  const sorted=pick.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.home.localeCompare(b.home));
-  return `${nextMatchCard()}<h2 style="font-size:18px;text-transform:uppercase;margin:4px 0">Analysis status — Group B</h2>
-  <p class="note">Which matches have been through Track B (automatic tracking) and which still need something. Played matches only count once they are in the match config.</p>
-  <div class="stsum">${sum.map(([k,l,n])=>`<div class="card"><b>${n}</b><span class="st ${k}">${l}</span></div>`).join("")}</div>
-  <div class="filters" style="display:flex;gap:6px;margin-bottom:8px">
+  const all=statusRows(),rounds=[...new Set(DATA.fixtures.map(f=>f.round).filter(Boolean))].sort((a,b)=>rnumOf(a)-rnumOf(b));
+  const pick=all.filter(r=>(statusFilter!=="persiba"||r.focus)&&(!stGroup||r.f.group===stGroup)&&(!stRound||r.f.round===stRound));
+  const cnt=k=>pick.filter(r=>k.includes(r.stage)).length;
+  const sum=[["analysed","Track B done",cnt(["analysed","reviewed"])],["queued","Queued",cnt(["queued"])],["ready","Ready to run",cnt(["ready"])],
+    ["needs_times","Needs info",cnt(["needs_times","needs_video"])],["not_set_up","Not set up",cnt(["not_set_up"])],["upcoming","Upcoming",cnt(["upcoming"])]];
+  const man=pick.filter(r=>r.ed).length,stats=pick.filter(r=>hasStats(r.ed?.stats)).length,ta=pick.filter(r=>r.an).length;
+  const pp=k=>pick.filter(r=>(PipeStore.data[r.k]||{})[k]).length;
+  const dfmt=d=>d?new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}):"—";
+  const sorted=pick.slice().sort((a,b)=>rnumOf(a.f.round)-rnumOf(b.f.round)||String(a.f.group).localeCompare(String(b.f.group))||String(a.f.date).localeCompare(String(b.f.date)));
+  const tick=(on,t)=>on?`<span class="badge on" title="${esc(t)}">✓</span>`:`<span class="muted">·</span>`;
+  return `${nextMatchCard()}<h2 style="font-size:18px;text-transform:uppercase;margin:4px 0">Analysis status — ${stGroup?"Group "+esc(stGroup):"all groups"}</h2>
+  <p class="note">Every fixture and where its data stands: Track B (automatic tracking), your manual details and Sofascore stats, and Track A (Tagger file).</p>
+  <div class="stsum">${sum.map(([k,l,n])=>`<div class="card"><b>${n}</b><span class="st ${k}">${l}</span></div>`).join("")}
+    <div class="card"><b>${man}</b><span class="st">Manual details</span></div><div class="card"><b>${stats}</b><span class="st">Sofascore stats</span></div><div class="card"><b>${ta}</b><span class="st">Tagger (Track A)</span></div>
+    <div class="card"><b>${pp("dl")}</b><span class="st">Video downloaded</span></div><div class="card"><b>${pp("run")}</b><span class="st">Tracking run</span></div><div class="card"><b>${pp("rv")}</b><span class="st">Reviewed</span></div></div>
+  <div class="filters" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center">
     <button class="btn small ${statusFilter==="persiba"?"primary":""}" data-stf="persiba">PERSIBA + next opponent</button>
-    <button class="btn small ${statusFilter==="all"?"primary":""}" data-stf="all">All Group B</button></div>
-  <div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th>Date</th><th>Round</th><th>Match</th><th>Status</th><th>Why</th><th>Hub</th></tr></thead><tbody>
-  ${sorted.map(r=>`<tr><td class="mono">${dfmt(r.date)}</td><td>${esc(r.round)}</td>
-    <td>${teamCell(r.home)} <span class="mono">${r.played?`${r.hg}–${r.ag}`:"vs"}</span> ${teamCell(r.away)}</td>
-    <td><span class="st ${esc(r.stage)}" title="${esc(r.notes||"")}">${esc(r.label)}</span></td>
-    <td class="note">${esc(r.why.join(" · "))}</td>
-    <td>${r.inHub?`<span class="badge on" data-an="${esc(r.anId)}" style="cursor:pointer">In Hub</span>`:""}</td></tr>`).join("")}
+    <button class="btn small ${statusFilter==="all"?"primary":""}" data-stf="all">All matches</button>
+    <select id="stGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===stGroup?"selected":""}>Group ${g}</option>`).join("")}</select>
+    <select id="stRound" class="btn small"><option value="">All weeks</option>${rounds.map(r=>`<option ${r===stRound?"selected":""}>${esc(r)}</option>`).join("")}</select>
+    <span class="note">${pick.length} match${pick.length===1?"":"es"}</span></div>
+  <div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th>Date</th><th>Round</th><th>Grp</th><th>Match</th><th title="Video downloaded">Video</th><th title="Where Track B ran">Ran on</th><th>Track B</th><th title="Events checked in the Tagger">Reviewed</th><th>Manual</th><th>Stats</th><th>Track A</th></tr></thead><tbody>
+  ${sorted.map(r=>`<tr class="clickable" data-match="${esc(r.k)}"><td class="mono">${dfmt(r.f.date)}</td><td>${esc(r.f.round||"")}</td><td>${esc(r.f.group||"")}</td>
+    <td>${teamCell(r.f.home)} <span class="mono">${r.f.hg!=null?`${r.f.hg}–${r.f.ag}`:"vs"}</span> ${teamCell(r.f.away)}</td>
+    ${(()=>{const c=pipeCells(r);const i=c.lastIndexOf("<td>");return c.slice(0,i)+`<td><span class="st ${esc(r.stage)}" title="${esc(r.notes||"")}">${esc(r.label)}</span>${r.ma?" "+gradeBadge(r.ma,{short:true}):""}</td>`+c.slice(i)})()}
+    <td>${tick(!!r.ed,"Match details entered")}</td><td>${hasStats(r.ed?.stats)?tick(true,"Sofascore stats entered"):r.ed?.stats?.level==="basic"?`<span class="badge" title="No stats published">basic</span>`:tick(false,"")}</td>
+    <td>${r.an?`<span class="badge on" data-an="${esc(r.an.id)}" style="cursor:pointer">✓</span>`:tick(false,"")}</td></tr>`).join("")||`<tr><td colspan="11" class="note" style="padding:14px">No matches for this filter.</td></tr>`}
   </tbody></table></div></div>
-  <p class="note" style="margin-top:8px"><b>Analysed</b> = Track B report and event candidates exist. <b>Queued</b> = in a Kaggle batch. <b>Ready</b> = video and period times are set; just run it. <b>Needs info</b> = period times or video missing. <b>In Hub</b> = you imported its report or tagged events here.</p>`;
+  <p class="note" style="margin-top:8px"><b>Track B done</b> = report + event analysis exist. <b>Queued</b> = tracking ran, report pending. <b>Ready</b> = video and period times set; just run it. <b>Needs info</b> = period times or video missing. <b>Not set up</b> = played but not in the match config yet. Tap a row to open the match. Tick <b>Video</b> when the match is on Drive, pick where tracking <b>Ran on</b> (Kaggle account 1 or 2, Colab, laptop), and tick <b>Reviewed</b> once you've checked its events in the Tagger. The Track B badge is the data grade (good / partial / weak).</p>`;
 }
 
 /* ---------- clubs ---------- */
@@ -1252,7 +1458,7 @@ function renderClub(short){
       <span class="badge">Group ${esc(c.group)}</span>${st?`<span class="badge">#${st.rank} · ${st.pts} pts</span>`:""}
       <span class="badge">${activePlayers(c).length} players</span>
       ${kit("Home kit",c.color)}${kit("Away kit",c.away_color)}${kit("Third kit",c.third_color)}
-      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><a class="btn small" href="../site/club_recommendations.html?club=${esc(short)}" target="_blank" rel="noopener">Club brief (A/B/C) ↗</a><button class="btn small" data-editclub="${esc(short)}">Edit club</button></span></div>
+      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${short!==MYCLUB?`<button class="btn small" data-report="${esc(short)}">🔎 Opponent report</button>`:""}<a class="btn small" href="${sitePage("club_recommendations.html")}?club=${esc(short)}" target="_blank" rel="noopener">Club brief (A/B/C) ↗</a><button class="btn small" data-editclub="${esc(short)}">Edit club</button></span></div>
       ${prof?`<p class="note" style="margin-top:6px">${prof}</p>`:""}
       ${c.coach?`<p class="note">Head coach: <b>${esc(c.coach)}</b></p>`:""}
       ${(c.coach_history||[]).length?`<div class="note" style="margin-top:4px"><b>Coach spells:</b> ${c.coach_history.map(h=>{
@@ -1267,19 +1473,79 @@ function renderClub(short){
       ${fx.filter(f=>f.hg!=null).length?`<p class="note">Results: ${fx.filter(f=>f.hg!=null).map(f=>`${esc(byShort[f.home].name)} ${f.hg}–${f.ag} ${esc(byShort[f.away].name)}`).join(" · ")}</p>`:""}
       ${fx.filter(f=>f.hg==null).length?`<p class="note">Next: ${fx.filter(f=>f.hg==null).map(f=>`${esc(byShort[f.home].name)} vs ${esc(byShort[f.away].name)} (${esc(f.date)})`).join(" · ")}</p>`:""}
     </div>
+    ${clubSummary(short)}
+    ${clubTrends(short)}
     ${clubTrackForm(short)}
     ${playersToWatch(short)}
     ${clubProfile(short)}
     <div style="display:flex;align-items:center;gap:10px;margin:14px 0 6px"><h3 style="font-size:17px;text-transform:uppercase;margin:0">Squad</h3>
-      <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button></div>
-    <div class="squadgrid card">${c.players.map((p,i)=>{if(p.left)return"";const age=ageOf(p.dob);
-      const chips=[p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
-      return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`}).join("")}</div>
+      <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button><button class="btn small" data-addformer="${esc(short)}" title="A player who already left (he played earlier matches)">+ Add former player</button></div>
+    ${(()=>{const cur=c.players.map((p,i)=>({p,i})).filter(x=>!x.p.left),gk=cur.filter(x=>x.p.position==="GK"),rest=cur.filter(x=>x.p.position!=="GK");
+      const card=({p,i})=>{const age=ageOf(p.dob),isGk=p.position==="GK";
+        const chips=[isGk?"":p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
+        return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}${isGk?` <span title="Goalkeeper">${GLOVES}</span>`:""}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`};
+      return(gk.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">${GLOVES} Goalkeepers (${gk.length})</div><div class="squadgrid card" style="margin-bottom:8px">${gk.map(card).join("")}</div>`:"")
+        +`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">Outfield (${rest.length})</div><div class="squadgrid card">${rest.map(card).join("")}</div>`})()}
     ${formerPlayers(c).length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Former players <span class="muted" style="font-size:12px">(kept for their matches here)</span></h3>
     <div class="squadgrid card">${c.players.map((p,i)=>!p.left?"":`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num muted">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}</span><span class="pl-chips"><span class="badge">→ ${esc(p.left.to?(byShort[p.left.to]?.name||p.left.to):"left the league")}</span>${p.left.date?`<span class="badge">${esc(p.left.date)}</span>`:""}</span></span></div>`).join("")}</div>`:""}
     <p class="note" style="margin-top:8px">Tap a player for the profile; edit or transfer there, or use <b>+ Add player</b>. Base names and numbers from ileague.id${c._edited?"; this club has your edits":""}.</p>`;
 }
 
+/* ---------- club summary: table, form, match details, Sofascore stats, Track B identity ---------- */
+// rank of a club among the Track B-tracked clubs for one averaged metric (1 = highest, or lowest if lower)
+function maRank(short,key,lower=false){const vals=Object.entries(MA.clubs||{}).map(([s,c])=>[s,c.avg?.[key]]).filter(([,v])=>v!=null);
+  const me=vals.find(([s])=>s===short);if(!me)return null;const r=1+vals.filter(([,v])=>lower?v<me[1]:v>me[1]).length;return{r,n:vals.length,v:me[1]}}
+function clubResults(short){return DATA.fixtures.filter(f=>(f.home===short||f.away===short)&&f.hg!=null)
+  .sort((a,b)=>rnumOf(a.round)-rnumOf(b.round)||String(a.date).localeCompare(String(b.date)))
+  .map(f=>{const h=f.home===short,gf=h?f.hg:f.ag,ga=h?f.ag:f.hg;return{f,h,gf,ga,res:gf>ga?"W":gf<ga?"L":"D",opp:h?f.away:f.home}})}
+function clubIdentity(short){
+  const out=[],R=(k,l)=>maRank(short,k,l),c=MA.clubs?.[short];if(!c||!c.avg)return out;
+  const top=x=>x&&x.v>0&&x.r<=Math.ceil(x.n/3),bot=x=>x&&x.r>x.n-Math.ceil(x.n/3),rk=x=>x?` (#${x.r} of ${x.n})`:"";
+  const po=R("possession"),pl=R("avg_length_m"),pp=R("ppda_cand",true),dh=R("def_height_m"),hr=R("high_regains"),sh=R("shots"),fb=R("fast_breaks"),cr=R("crosses"),lb=R("long");
+  if(top(po))out.push(["+",`Keeps the ball: ${fmtP(po.v)} possession${rk(po)}.`]);else if(bot(po))out.push(["·",`Comfortable without the ball: ${fmtP(po.v)} possession${rk(po)}.`]);
+  if(top(pl)||top(lb))out.push(["·",`Direct: average pass ${fmtM(c.avg.avg_length_m)}, ${fmtN(c.avg.long)} long balls a match${rk(pl)}.`]);else if(bot(pl))out.push(["·",`Short passing: average pass ${fmtM(c.avg.avg_length_m)}${rk(pl)}.`]);
+  if(top(pp))out.push(["+",`Presses hard: PPDA ${fmtN(pp.v)}${rk(pp)} — opponents get few passes before a challenge.`]);else if(bot(pp))out.push(["−",`Lets opponents build: PPDA ${fmtN(pp.v)}${rk(pp)}.`]);
+  if(top(dh))out.push(["·",`Defends high: actions average ${fmtM(dh.v)} from own goal${rk(dh)}.`]);else if(bot(dh))out.push(["·",`Defends deep: actions average ${fmtM(dh.v)} from own goal${rk(dh)}.`]);
+  if(top(hr))out.push(["+",`Wins the ball high: ${fmtN(hr.v)} final-third regains a match${rk(hr)}.`]);
+  if(top(fb)&&fb.v>=.5)out.push(["+",`Dangerous on the break: ${fmtN(fb.v)} fast-break shots a match${rk(fb)}.`]);
+  if(top(cr)&&cr.v>=2)out.push(["·",`Uses the flanks: ${fmtN(cr.v)} crosses a match${rk(cr)}.`]);
+  if(bot(sh))out.push(["−",`Creates little: ${fmtN(sh.v)} shots seen a match${rk(sh)}.`]);else if(top(sh))out.push(["+",`Shoots a lot: ${fmtN(sh.v)} shots seen a match${rk(sh)}.`]);
+  return out}
+function clubSummary(short){
+  const c=byShort[short];if(!c)return"";
+  const st=curTable(c.group).find(r=>r.short===short),res=clubResults(short),last=res.slice(-5);
+  const chip=r=>{const col={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[r.res];return`<span title="${esc(r.f.round)} ${r.h?"vs":"at"} ${esc(byShort[r.opp]?.name||r.opp)} ${r.gf}–${r.ga}" style="display:inline-flex;width:22px;height:22px;border-radius:4px;background:${col};color:#fff;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-right:4px">${r.res}</span>`};
+  const n=res.length,gf=res.reduce((a,r)=>a+r.gf,0),ga=res.reduce((a,r)=>a+r.ga,0),cs=res.filter(r=>r.ga===0).length;
+  const rec=xs=>{const w=xs.filter(r=>r.res==="W").length,d=xs.filter(r=>r.res==="D").length;return`${w}W ${d}D ${xs.length-w-d}L`};
+  // from the hub's match details
+  const S=Object.values(seasonStats().stats).filter(p=>p.team===short);
+  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,3);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p[k]}`).join(", ")}</div>`:""};
+  const mins=S.filter(p=>p.min>0).sort((a,b)=>b.min-a.min).slice(0,3);
+  // Sofascore stats averaged over the matches that have them
+  const withSt=DATA.fixtures.filter(f=>(f.home===short||f.away===short)&&hasStats(f.ed?.stats));
+  const av=k=>{const vs=withSt.map(f=>f.ed.stats[f.home===short?"home":"away"]?.[k]).filter(v=>v!=null&&v!=="").map(Number);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null};
+  const avo=k=>{const vs=withSt.map(f=>f.ed.stats[f.home===short?"away":"home"]?.[k]).filter(v=>v!=null&&v!=="").map(Number);return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null};
+  const ss=withSt.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:10px">Sofascore stats — average of ${withSt.length} match${withSt.length>1?"es":""} (for / against)</div>
+    <div class="kv">${[["Possession","possession",fmtPct],["xG","xg",v=>v==null?"—":v.toFixed(2)],["Shots","shots",fmtN],["On target","shots_on",fmtN],["Big chances","big_chances",fmtN],["Corners","corners",fmtN],["Passes","passes",fmtN]]
+      .filter(([,k])=>av(k)!=null).map(([l,k,f])=>`<div><div class="k">${l}</div><div class="v mono">${f(av(k))}<span class="muted" style="font-size:14px"> / ${f(avo(k))}</span></div></div>`).join("")}</div>`:"";
+  const ma=MA.clubs?.[short],idn=clubIdentity(short);
+  const tb=ma?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:10px">Track B style — average of ${ma.n} tracked match${ma.n>1?"es":""}</div>
+    <div class="kv">${[["Possession","possession",fmtP],["Pass accuracy","accuracy",fmtP],["Avg pass","avg_length_m",fmtM],["PPDA","ppda_cand",fmtN,true],["Defends at","def_height_m",fmtM],["High regains","high_regains",fmtN],["Shots seen","shots",fmtN]]
+      .map(([l,k,f,lo])=>{const r=maRank(short,k,lo);return`<div><div class="k">${l}</div><div class="v mono">${f(ma.avg[k])}</div>${r?`<div class="note">#${r.r} of ${r.n}</div>`:""}</div>`}).join("")}</div>
+    ${idn.length?`<ul style="margin:6px 0 0;padding-left:18px">${idn.map(([s,t])=>`<li style="margin:3px 0;${s==="+"?"color:var(--ok)":s==="−"?"color:var(--warn)":""}"><span style="color:var(--ink)">${esc(t)}</span></li>`).join("")}</ul>`:""}`:"";
+  if(!n&&!ma&&!S.length)return"";
+  return`<h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Season summary</h3>
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center">
+      ${st?`<div><div class="k" style="font-size:11px;text-transform:uppercase;color:var(--muted)">Group ${esc(c.group)}</div><div style="font-family:var(--fd);font-size:26px">#${st.rank} · ${st.pts} pts</div></div>`:""}
+      ${last.length?`<div><div class="k" style="font-size:11px;text-transform:uppercase;color:var(--muted)">Last ${last.length}</div><div>${last.map(chip).join("")}</div></div>`:""}
+      ${n?`<div><div class="k" style="font-size:11px;text-transform:uppercase;color:var(--muted)">Scores known (${n})</div><div class="mono">${rec(res)} · ${gf}–${ga} · ${(gf/n).toFixed(1)} / ${(ga/n).toFixed(1)} a game · ${cs} clean sheet${cs===1?"":"s"}</div>
+        <div class="note">Home ${rec(res.filter(r=>r.h))} · Away ${rec(res.filter(r=>!r.h))}</div></div>`:""}
+    </div>
+    ${S.length?`<div style="margin-top:10px;display:grid;gap:3px;font-size:13px">${best("g","Goals")}${best("a","Assists")}${mins.length?`<div><span class="muted">Most minutes:</span> ${mins.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p.min}'`).join(", ")}</div>`:""}${best("yc","Yellow cards")}</div>`:""}
+    ${ss}${tb}
+    <p class="note" style="margin-top:8px">Table from ileague + your results; players from match details; Sofascore numbers you entered; Track B ranks are among the ${Object.keys(MA.clubs||{}).length} tracked clubs (proxies — read trends).</p></div>`;
+}
 function playersToWatch(short){
   const c=(DATA.players_to_watch||{})[short];if(!c||!c.players?.length)return"";
   return `<h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Players to watch</h3>
@@ -1394,25 +1660,50 @@ function renderPlayerRows(q){
 
 /* ---------- Analysis (consolidated: match overview + scorers + pressing + physical + imports) ---------- */
 function renderAnalysis(){
-  const subs=[["overview","Match overview"],["scorers","Scorers"],["pressing","Pressing · PPDA"],["physical","Physical"],["imports","Imports"]];
+  const subs=[["overview","Match overview"],["styles","League styles"],["scorers","Scorers"],["pressing","Pressing · PPDA"],["physical","Physical"],["imports","Imports"]];
   const bar=`<div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">${subs.map(([k,l])=>
     `<button class="btn small ${k===anSub?"primary":""}" data-ansub="${k}">${l}</button>`).join("")}
-    <a class="btn small" href="../site/club_recommendations.html" target="_blank" rel="noopener">Club briefs (A/B/C) ↗</a>
-    <a class="btn small" href="../site/md8_review.html" target="_blank" rel="noopener">Matchday Review ↗</a></div>`;
-  const body=({overview:renderMatchOverview,scorers:renderScorers,pressing:renderPressing,physical:renderPhysical,imports:renderAnalysisTab}[anSub]||renderMatchOverview)();
+    <a class="btn small" href="${sitePage("club_recommendations.html")}" target="_blank" rel="noopener">Club briefs (A/B/C) ↗</a>
+    <a class="btn small" href="${sitePage("matchday_review.html")}" target="_blank" rel="noopener">Matchday review ↗</a></div>`;
+  const body=({overview:renderMatchOverview,styles:renderStyles,scorers:renderScorers,pressing:renderPressing,physical:renderPhysical,imports:renderAnalysisTab}[anSub]||renderMatchOverview)();
   return bar+body;
 }
+// round / group / clubs for any Track B match id, from whichever file knows it
+function matchMeta(id){
+  const ma=MA.matches[id],p=PPDA[id],fm=FM[id],src=ma||p||fm||{};
+  const hs=src.home_short||byName[String(src.home_name||src.home||"").toUpperCase()]?.short||resolveShort(src.home_name||src.home);
+  const as=src.away_short||byName[String(src.away_name||src.away||"").toUpperCase()]?.short||resolveShort(src.away_name||src.away);
+  const rm=/_r(\d+)$/.exec(id),round=src.round||fm?.round||p?.round||(rm?`Pekan ${rm[1]}`:"");
+  const f=hs&&as?fxByKey(`${rnumOf(round)||"x"}_${hs}_${as}`):null;
+  const score=f&&f.hg!=null?[f.hg,f.ag]:(src.score||null);
+  return{id,round,group:src.group||f?.group||byShort[hs]?.group||"",hs,as,home:byShort[hs]?.name||src.home_name||src.home||id,away:byShort[as]?.name||src.away_name||src.away||"",score,f}}
+function matchPicker(store){
+  let ids=Object.keys(store);
+  if(!ids.length)return{ids,picker:""};
+  const metas=ids.map(matchMeta);
+  const rounds=[...new Set(metas.map(m=>m.round).filter(Boolean))].sort((a,b)=>rnumOf(a)-rnumOf(b));
+  const pass=m=>(!anRound||m.round===anRound)&&(!anGroup||m.group===anGroup);
+  const list=metas.filter(pass).sort((a,b)=>rnumOf(a.round)-rnumOf(b.round)||a.group.localeCompare(b.group)||a.home.localeCompare(b.home));
+  ids=list.map(m=>m.id);
+  if(!anMatch||!ids.includes(anMatch))anMatch=ids[0]||null;
+  const sc=m=>Array.isArray(m.score)&&m.score[0]!=null?` ${m.score[0]}–${m.score[1]} `:" vs ";
+  const filt=`<select id="anRound" class="btn small"><option value="">All weeks</option>${rounds.map(r=>`<option ${r===anRound?"selected":""}>${esc(r)}</option>`).join("")}</select>
+    <select id="anGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===anGroup?"selected":""}>Group ${g}</option>`).join("")}</select>`;
+  const sel=list.length?`<select id="anMatch" class="btn small" style="max-width:440px">${list.map(m=>`<option value="${esc(m.id)}" ${m.id===anMatch?"selected":""}>${esc(`${m.round?m.round+" · ":""}${m.group?"Grp "+m.group+" · ":""}${m.home}${sc(m)}${m.away}`)}</option>`).join("")}</select>`
+    :`<span class="note">No tracked match for this week/group.</span>`;
+  return{ids,picker:`<div class="row" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px">${filt}${sel}<span class="note">${list.length} match${list.length===1?"":"es"}</span></div>`};
+}
 function renderMatchOverview(){
-  const store=Object.keys(PPDA).length?PPDA:FM;
+  const store={...FM,...PPDA,...MA.matches};
   const {ids,picker}=matchPicker(store);
-  if(!ids.length)return`<div class="empty">No Track B match data yet. Run <code>scripts/rebuild_all.py</code> and reload.</div>`;
-  const p=PPDA[anMatch],fm=FM[anMatch],home=p?.home_name||fm?.home_name||anMatch,away=p?.away_name||fm?.away_name||"";
-  const sc=p?.score||fm?.score,scs=Array.isArray(sc)&&sc.length===2&&sc[0]!=null?`${sc[0]}–${sc[1]}`:"vs";
-  const hs=byName[String(home).toUpperCase()]?.short||"",as=byName[String(away).toUpperCase()]?.short||"";
+  if(!Object.keys(store).length)return`<div class="empty">No Track B match data yet. Run <code>scripts/rebuild_all.py</code> and reload.</div>`;
+  if(!anMatch)return picker;
+  const M=matchMeta(anMatch),p=PPDA[anMatch],fm=FM[anMatch],ma=MA.matches[anMatch],[hc,ac]=pairCols(M.hs,M.as);
+  const scs=Array.isArray(M.score)&&M.score[0]!=null?`${M.score[0]}–${M.score[1]}`:"vs";
   const sideCard=(side,col,name,sh)=>{
     const pp=p?.[side],ft=fm?.teams?.[side]?.totals||{};
     return`<div class="card" style="border-top:3px solid ${col}">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:${col};font-size:16px">${esc(name)}</b>${sh?`<a class="btn small" href="../site/club_recommendations.html?club=${esc(sh)}" target="_blank" rel="noopener">Brief ↗</a>`:""}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:${col};font-size:16px">${esc(name)}</b>${sh?`<a class="btn small" href="${sitePage("club_recommendations.html")}?club=${esc(sh)}" target="_blank" rel="noopener">Brief ↗</a>`:""}</div>
       <div class="tablewrap" style="margin-top:8px"><table class="tb"><tbody>
         <tr><td>PPDA proxy (lower = harder)</td><td class="n"><b>${pp?.ppda_proxy??"—"}</b></td></tr>
         <tr><td>Pressing closes</td><td class="n">${pp?.pressing_actions??"—"}</td></tr>
@@ -1421,22 +1712,18 @@ function renderMatchOverview(){
         <tr><td>Ball touches (tracked)</td><td class="n">${ft.touches??"—"}</td></tr>
       </tbody></table></div></div>`;
   };
-  return picker+`<div class="card" style="margin-bottom:12px;text-align:center"><div class="note">${esc(p?.round||fm?.round||"")}</div>
-    <div style="font-size:22px;font-weight:800;margin:4px 0">${esc(home)} <span class="mono" style="margin:0 10px">${scs}</span> ${esc(away)}</div>
-    <div class="note">Combined Track B summary (PPDA + physical). For animated tracking switch to <b>Replay</b>; for event tagging / xG open <b>Pitchside Tagger</b>.</div></div>
-    <div class="heat2">${sideCard("home","#d7263d",home,hs)}${sideCard("away","#1d5fc4",away,as)}</div>`;
-}
-function matchPicker(store){
-  const ids=Object.keys(store);
-  if(!ids.length)return{ids,picker:""};
-  if(!anMatch||!store[anMatch])anMatch=ids[0];
-  const opt=id=>{const m=store[id];const sc=m.score?m.score.join("–"):"";return`<option value="${esc(id)}" ${id===anMatch?"selected":""}>${esc((m.round?m.round+": ":"")+m.home_name+" "+sc+" "+m.away_name)}</option>`};
-  return{ids,picker:`<select id="anMatch" class="btn small" style="max-width:420px;margin-bottom:12px">${ids.map(opt).join("")}</select>`};
+  return picker+`<div class="card" style="margin-bottom:12px;text-align:center"><div class="note">${esc([M.round,M.group?"Group "+M.group:""].filter(Boolean).join(" · "))}</div>
+    <div style="font-size:22px;font-weight:800;margin:4px 0">${esc(M.home)} <span class="mono" style="margin:0 10px">${scs}</span> ${esc(M.away)}</div>
+    ${M.f?sourcesStrip(M.f)+`<div style="margin-top:8px"><button class="btn small" data-match="${esc(fxKey(M.f))}">Open match page</button></div>`:""}</div>
+    ${M.f?compareCard(M.f,M.f.ed,ma,analysisForFixture(M.f.home,M.f.away),hc,ac):""}
+    ${ma?maSection(ma,hc,ac):`<p class="note">No event-level analysis for this match yet (needs it in football.db → Rebuild Data).</p>`}
+    ${sec("Pressing &amp; running")}<div class="heat2">${sideCard("home",hc,M.home,M.hs)}${sideCard("away",ac,M.away,M.as)}</div>`;
 }
 function renderPressing(){
   const {ids,picker}=matchPicker(PPDA);
   if(!ids.length)return`<div class="empty">No pressing data. Run <code>scripts/build_ppda.py</code> and reload.</div>`;
-  const p=PPDA[anMatch],hc="#d7263d",ac="#1d5fc4";
+  if(!anMatch||!PPDA[anMatch])return picker+`<div class="empty">No pressing data for this filter.</div>`;
+  const p=PPDA[anMatch],MM=matchMeta(anMatch),[hc,ac]=pairCols(MM.hs,MM.as);
   const card=(side,col,o)=>{const hard=o.ppda_proxy!=null&&o.ppda_proxy<=1.1;return`<div class="card">
     <div style="font-weight:800;color:${col}">${esc(o.team)}${hard?` <span class="badge" style="background:#1f7a4a;color:#fff">high press</span>`:""}</div>
     <div style="font-size:34px;font-weight:800">${o.ppda_proxy??"—"}</div><div class="note">PPDA press index — lower = harder press</div>
@@ -1451,7 +1738,8 @@ function renderPressing(){
 function renderPhysical(){
   const {ids,picker}=matchPicker(FM);
   if(!ids.length)return`<div class="empty">No physical data. Run <code>scripts/build_fmcards.py</code> and reload.</div>`;
-  const fm=FM[anMatch],maxD=Math.max(fm.teams.home.totals.distance_km||0,fm.teams.away.totals.distance_km||0,1);
+  if(!anMatch||!FM[anMatch])return picker+`<div class="empty">No physical data for this filter.</div>`;
+  const fm=FM[anMatch],MM=matchMeta(anMatch),[hc,ac]=pairCols(MM.hs,MM.as);
   const card=(side,col,name,t)=>{const T=t.totals||{};
     const players=(t.players||[]);
     const usePlayers=players.length>0;
@@ -1472,7 +1760,7 @@ function renderPhysical(){
       <div class="k" style="font-size:11px;text-transform:uppercase;margin:10px 0 2px;color:var(--muted)">${label}</div>
       <div class="tablewrap"><table class="tb"><thead><tr><th>${usePlayers?"Player":"Frag"}</th><th class="n">min</th><th class="n">dist m</th><th class="n">m/min</th><th class="n">spr m</th></tr></thead>
       <tbody>${rows||'<tr><td colspan="5" class="note">no data</td></tr>'}</tbody></table></div></div>`};
-  return picker+`<div class="heat2">${card("home",hc="#d7263d",fm.home_name,fm.teams.home)}${card("away","#1d5fc4",fm.away_name,fm.teams.away)}</div>
+  return picker+`<div class="heat2">${card("home",hc,MM.home||fm.home_name,fm.teams.home)}${card("away",ac,MM.away||fm.away_name,fm.teams.away)}</div>
     <p class="note" style="margin-top:10px"><b>Tracked</b> distance = only while players were on camera/tracked, so compare within a match, not across. Where shirt numbers were read, fragments are merged into <b>named players</b>; otherwise the list shows the longest track fragments (run the improved OCR on Kaggle to resolve more names).</p>`;
 }
 function renderReplay(){
@@ -1532,6 +1820,159 @@ function renderScorers(){
 
 }
 
+/* ---------- Track B match analysis + manual stats comparison (match page & Analysis tab) ---------- */
+const hexRgb=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||"");if(!m)return[136,136,136];const n=parseInt(m[1],16);return[n>>16,n>>8&255,n&255]};
+const colDist=(a,b)=>{const x=hexRgb(a),y=hexRgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
+// home/away colours that can be told apart: home kit vs away club's kit, else its away kit, else blue
+function pairCols(hs,as){const H=byShort[hs]||{},A=byShort[as]||{};
+  const okCol=c=>c&&/^#[0-9a-f]{6}$/i.test(c)&&colDist(c,"#ffffff")>60&&colDist(c,"#000000")>50;
+  const hc=okCol(H.color)?H.color:"#d7263d";
+  const ac=[A.color,A.away_color,A.third_color,"#e8a317","#1d5fc4","#d7263d","#2ea043"].find(c=>okCol(c)&&colDist(hc,c)>=140)||"#e8a317";
+  return[hc,ac]}
+const fmtN=v=>v==null||v===""?"—":(Math.round(+v*10)/10).toString();
+const fmtP=v=>v==null||v===""?"—":Math.round(+v*100)+"%";
+const fmtPct=v=>v==null||v===""?"—":Math.round(+v)+"%";
+const fmtM=v=>v==null||v===""?"—":(+v).toFixed(1)+" m";
+// Sofascore-style row: home value · label · away value, bars toward the middle
+function sbar(label,hv,av,fmt,hc,ac,{lower=false,sub="",disp=null}={}){
+  const both=hv!=null&&hv!==""&&av!=null&&av!=="",h=+hv||0,a=+av||0,t=h+a,hp=t?Math.round(100*h/t):50;
+  const hb=both&&(lower?h<a:h>a),ab=both&&(lower?a<h:a>h);
+  return`<div style="margin:9px 0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px">
+    <span class="mono" style="font-weight:${hb?800:500};${hb?`color:${hc}`:""}">${disp?disp[0]:fmt(hv)}</span>
+    <span class="muted" style="font-size:12px;text-align:center">${esc(label)}${sub?`<br><span style="font-size:10.5px">${sub}</span>`:""}</span>
+    <span class="mono" style="font-weight:${ab?800:500};${ab?`color:${ac}`:""}">${disp?disp[1]:fmt(av)}</span></div>
+    ${hv==null&&av==null?"":`<div style="display:flex;gap:4px;margin-top:3px"><div style="flex:1;display:flex;justify-content:flex-end;background:rgba(127,127,127,.15);border-radius:4px;height:6px;overflow:hidden"><span style="width:${hp}%;background:${hc};opacity:${hb?1:.45}"></span></div>
+    <div style="flex:1;background:rgba(127,127,127,.15);border-radius:4px;height:6px;overflow:hidden"><span style="display:block;height:100%;width:${100-hp}%;background:${ac};opacity:${ab?1:.45}"></span></div></div>`}</div>`}
+const PITCH_LINES=`<g fill="none" stroke="var(--chalk)" stroke-width=".35"><rect x="0" y="0" width="105" height="68"/><line x1="52.5" y1="0" x2="52.5" y2="68"/><circle cx="52.5" cy="34" r="9.15"/><rect x="0" y="13.84" width="16.5" height="40.32"/><rect x="88.5" y="13.84" width="16.5" height="40.32"/><rect x="0" y="24.84" width="5.5" height="18.32"/><rect x="99.5" y="24.84" width="5.5" height="18.32"/></g>`;
+const pitchSvg=(inner,label,{lines=true,maxw=420,bg="var(--turf)"}={})=>`<svg class="pitch" style="max-width:${maxw}px" viewBox="-4 -4 113 76" role="img" aria-label="${esc(label)}"><rect x="-4" y="-4" width="113" height="76" fill="${bg}"/>${inner}${lines?PITCH_LINES:""}</svg>`;
+// zone control (home view): each cell coloured by the team that had more of the ball there
+function zoneControlSvg(zc,hc,ac){let g="";
+  for(let t=0;t<3;t++)for(let c=0;c<3;c++){const v=zc?.[t]?.[c],x=t*35,y=c*68/3;
+    if(v==null){g+=`<rect x="${x}" y="${y.toFixed(2)}" width="35" height="${(68/3).toFixed(2)}" fill="rgba(0,0,0,.12)"/>`;continue}
+    const col=v>=.5?hc:ac,op=(0.15+Math.min(1,Math.abs(v-.5)*2)*0.7).toFixed(2);
+    g+=`<rect x="${x}" y="${y.toFixed(2)}" width="35" height="${(68/3).toFixed(2)}" fill="${col}" fill-opacity="${op}"/>
+      <text x="${x+17.5}" y="${(y+68/6+1.2).toFixed(2)}" text-anchor="middle" font-size="4.2" font-weight="700" fill="#fff" style="paint-order:stroke" stroke="rgba(0,0,0,.45)" stroke-width=".5">${Math.round(v*100)}–${Math.round((1-v)*100)}</text>`}
+  return pitchSvg(g,"Zone control",{bg:"#26302b"})}
+// one team's own distribution (team frame, attacking →)
+function zoneShareSvg(zones,col){const tot=zones.flat().reduce((a,b)=>a+b,0)||1,mx=Math.max(...zones.flat())||1;let g="";
+  for(let t=0;t<3;t++)for(let c=0;c<3;c++){const v=zones[t][c],x=t*35,y=c*68/3;
+    g+=`<rect x="${x}" y="${y.toFixed(2)}" width="35" height="${(68/3).toFixed(2)}" fill="${col}" fill-opacity="${(0.06+0.8*v/mx).toFixed(2)}"/>
+      <text x="${x+17.5}" y="${(y+68/6+1.4).toFixed(2)}" text-anchor="middle" font-size="5" font-weight="700" fill="#fff" style="paint-order:stroke" stroke="rgba(0,0,0,.45)" stroke-width=".5">${Math.round(100*v/tot)}%</text>`}
+  return pitchSvg(g,"Possession by area",{maxw:300,bg:"#26302b"})}
+const mir=(p,flip)=>flip?{...p,x:105-p.x,y:68-p.y}:p;
+function shotsSvg(H,A,hc,ac){const dot=(s,col,flip)=>{const p=mir(s,flip);return`<circle cx="${p.x}" cy="${p.y}" r="${s.box?1.8:1.4}" fill="${s.on?col:"none"}" stroke="${col}" stroke-width=".6"><title>${s.on?"on target":"shot"} · ${Math.round(s.t/60)}' video</title></circle>`};
+  return pitchSvg((H.attacking.shot_list||[]).map(s=>dot(s,hc,false)).join("")+(A.attacking.shot_list||[]).map(s=>dot(s,ac,true)).join(""),"Shot map")}
+function defSvg(H,A,hc,ac){const sh={t:"▲",i:"◆",r:"●",c:"■"};
+  const d=(p,col,flip)=>{const q=mir(p,flip);return`<text x="${q.x}" y="${q.y+1}" text-anchor="middle" font-size="2.8" fill="${col}" opacity=".85">${sh[p.k]||"•"}</text>`};
+  return pitchSvg((H.defending.def_list||[]).map(p=>d(p,hc,false)).join("")+(A.defending.def_list||[]).map(p=>d(p,ac,true)).join(""),"Defensive actions")}
+const sec=t=>`<h3 class="mh">${t}</h3>`;
+function legend(hn,an,hc,ac){return`<div class="note" style="margin:0 0 4px"><span style="color:${hc};font-weight:700">■ ${esc(hn)}</span> &nbsp; <span style="color:${ac};font-weight:700">■ ${esc(an)}</span></div>`}
+function maSection(ma,hc,ac,{compact=false}={}){
+  if(!ma||!ma.teams)return"";
+  const H=ma.teams.home,A=ma.teams.away,hn=byShort[ma.home_short]?.name||ma.home,an=byShort[ma.away_short]?.name||ma.away,q=ma.quality||{};
+  const row=(l,hk,ak,f,o)=>sbar(l,hk,ak,f,hc,ac,o||{});
+  const tr=ma.territory_home_view||{},seg=(w,c,t)=>w>0?`<div style="flex:${w};background:${c}">${w>=.12?esc(t):""}</div>`:"";
+  const thirds=b=>`<div class="terr">${seg(b[0],"#6b7280","Own "+fmtP(b[0]))}${seg(b[1],"#8a8f98","Middle "+fmtP(b[1]))}${seg(b[2],"#3d4a42","Att. "+fmtP(b[2]))}</div>`;
+  const chans=b=>`<div class="terr">${seg(b[0],"#55606a","Left "+fmtP(b[0]))}${seg(b[1],"#7b858e","Centre "+fmtP(b[1]))}${seg(b[2],"#55606a","Right "+fmtP(b[2]))}</div>`;
+  const P=k=>[H.passing[k],A.passing[k]],AT=k=>[H.attacking[k],A.attacking[k]],D=k=>[H.defending[k],A.defending[k]],G=k=>[H.goalkeeping[k],A.goalkeeping[k]],S=k=>[H.shape[k],A.shape[k]];
+  const r=(l,[h,a],f,o)=>row(l,h,a,f,o);
+  const phys=H.physical&&A.physical;
+  return`${sec("Possession &amp; territory — Track B")}
+  <div class="card">${ma.grade?`<div style="margin-bottom:6px">${gradeBadge(ma)} <span class="note">${esc(ma.grade_why||"")}</span></div>`:""}${legend(hn,an,hc,ac)}
+    ${r("Possession (time share)",S("possession"),fmtP)}${H.shape.possession_1h!=null?r("· 1st half",S("possession_1h"),fmtP)+r("· 2nd half",S("possession_2h"),fmtP):""}
+    <div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:10px">Where the ball was (${esc(hn)} attacking →)</div>
+    <div class="terr">${seg(tr.def_third||0,"#6b7280",`${hn.split(" ")[0]} third ${fmtP(tr.def_third)}`)}${seg(tr.middle||0,"#8a8f98",`middle ${fmtP(tr.middle)}`)}${seg(tr.att_third||0,hc,`${an.split(" ")[0]} third ${fmtP(tr.att_third)}`)}</div>
+    <div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:12px 0 4px">Zone control — who had more of the ball in each zone (${esc(hn)}–${esc(an)} share of passes, ${esc(hn)} attacking →)</div>
+    <div style="max-width:520px">${zoneControlSvg(ma.zone_control_home_view,hc,ac)}</div></div>
+  <div class="heat2" style="margin-top:10px">${[["home",H,hn,hc],["away",A,an,ac]].map(([sd,T,nm,col])=>`<div class="card"><b style="color:${col}">${esc(nm)}</b> <span class="note">— possession by area, attacking →</span>
+    ${zoneShareSvg(T.possession_area.zones,col)}
+    <div class="note" style="margin-top:6px">Vertical (thirds)</div>${thirds(T.possession_area.by_third)}
+    <div class="note">Horizontal (channels, left = the team's left)</div>${chans(T.possession_area.by_channel)}
+    ${!compact&&T.heatmap?`<div class="note" style="margin-top:8px">Average positions</div>${heatSvg(T.heatmap,null,col)}`:""}</div>`).join("")}</div>
+  ${sec("Passing — Track B")}<div class="card">${legend(hn,an,hc,ac)}
+    ${r("Passes seen",P("passes"),fmtN)}${r("Completed",P("completed"),fmtN)}${r("Pass accuracy",P("accuracy"),fmtP)}
+    ${r("Average pass length",P("avg_length_m"),fmtM,{sub:"longer = more direct"})}${r("Long balls (30 m+)",P("long"),fmtN)}${r("Forward passes",P("forward_share"),fmtP)}
+    ${r("Progressive passes",P("progressive"),fmtN)}${r("Into the final third",P("final_third_entries"),fmtN)}${r("Into the box",P("box_entries"),fmtN)}${r("Crosses",P("crosses"),fmtN)}</div>
+  ${sec("Attacking — Track B")}<div class="heat2"><div class="card">${legend(hn,an,hc,ac)}
+    ${r("Shots seen",AT("shots"),fmtN)}${r("On target (seen)",AT("on_target"),fmtN)}${r("Inside the box",AT("inside_box"),fmtN)}${r("Outside the box",AT("outside_box"),fmtN)}
+    ${r("Average shot distance",AT("avg_shot_dist_m"),fmtM,{lower:true})}${r("Fast breaks",AT("fast_breaks"),fmtN,{sub:"shot ≤15 s after an own-half regain"})}</div>
+    <div class="card"><div class="note">Shots — ${esc(hn)} attacking → · filled = on target</div>${shotsSvg(H,A,hc,ac)}</div></div>
+  ${maXgCard(ma,hc,ac)}
+  ${sec("Defending — Track B")}<div class="heat2"><div class="card">${legend(hn,an,hc,ac)}
+    ${r("Defensive actions",D("actions"),fmtN)}${r("Tackles won",D("tackles_won"),fmtN)}${r("Interceptions",D("interceptions"),fmtN)}${r("Recoveries",D("recoveries"),fmtN)}${r("Clearances",D("clearances"),fmtN)}
+    ${r("Average action height",D("avg_height_m"),fmtM,{sub:"metres from own goal"})}${r("High regains (final third)",D("high_regains"),fmtN)}
+    ${r("PPDA (event candidates)",D("ppda_cand"),fmtN,{lower:true,sub:"opponent passes per our tackle/interception, lower = harder press"})}
+    ${H.defending.ppda_proxy!=null?r("PPDA proxy (tracking)",D("ppda_proxy"),fmtN,{lower:true}):""}
+    ${r("Counter-press regain",S("cp_regain"),fmtP)}${r("Block height",S("block_height_m"),fmtM)}${r("Back line",S("def_line_m"),fmtM)}
+    ${r("Box entries allowed",D("opp_box_entries"),fmtN,{lower:true})}</div>
+    <div class="card"><div class="note">Defensive actions — ▲ tackle ◆ interception ● recovery ■ clearance</div>${defSvg(H,A,hc,ac)}</div></div>
+  ${sec("Goalkeeping — Track B")}<div class="card">${legend(hn,an,hc,ac)}
+    ${r("Shots faced",G("shots_faced"),fmtN,{lower:true})}${r("…inside the box",G("shots_faced_in_box"),fmtN,{lower:true})}${r("On target faced (seen)",G("on_target_faced"),fmtN,{lower:true})}
+    ${H.goalkeeping.goals_conceded!=null?r("Goals conceded",G("goals_conceded"),fmtN,{lower:true}):""}${H.goalkeeping.saves_est!=null||A.goalkeeping.saves_est!=null?r("Saves (estimated)",G("saves_est"),fmtN):""}
+    ${r("Passes from own box (keeper &amp; build-up)",G("distribution"),fmtN)}${r("…completed",G("distribution_completed"),fmtN)}${r("…played long (30 m+)",G("distribution_long_share"),fmtP)}${r("…average length",G("distribution_avg_m"),fmtM)}
+    ${r("Actions in own box",G("box_actions"),fmtN)}
+    <p class="note" style="margin-top:6px">Passes from own box = goal kicks, keeper passes and the first build-up passes (the wide camera rarely shows the keeper on his own). "Played long" shows whether a team goes short or long from the back. Track B rarely marks a shot "on target", so saves are an estimate — use the Sofascore keeper stats where you have them.</p></div>
+  ${phys?`${sec("Shape &amp; running — Track B")}<div class="card">${legend(hn,an,hc,ac)}${r("Width",S("width_m"),fmtM)}${r("Length",S("length_m"),fmtM)}
+    ${r("Distance (tracked)",[H.physical.distance_km,A.physical.distance_km],v=>v==null?"—":v+" km")}${r("High-intensity",[H.physical.hi_distance_km,A.physical.hi_distance_km],v=>v==null?"—":v+" km")}${r("Sprint",[H.physical.sprint_distance_km,A.physical.sprint_distance_km],v=>v==null?"—":v+" km")}</div>`:""}
+  <p class="note" style="margin-top:8px">Track B data quality: wide camera ${fmtP(q.wide_share)} · team known ${fmtP(q.known_team_share)} · ball visible ${fmtP(q.ball_visible_share)} · ${ma.n_candidates} automatic events (unreviewed). ${esc(MA.method?.caveat||"")}</p>`;
+}
+// ----- manual (Sofascore) vs Track B vs Tagger -----
+function statVals(st,sd,key,type){const o=(st&&st[sd])||{};if(type==="frac"){const [a,b]=key.split("|");return o[a]==null&&o[b]==null?null:{a:o[a],b:o[b]}}return o[key]??null}
+const fmtFrac=v=>v==null?"—":`${v.a??"?"}/${v.b??"?"}${v.a!=null&&v.b?` (${Math.round(100*v.a/v.b)}%)`:""}`;
+function manualStatsCard(f,ed,hc,ac){
+  const st=ed&&ed.stats;if(!hasStats(st))return"";
+  const H=byShort[f.home],A=byShort[f.away];
+  const yc=sd=>(ed.cards||[]).filter(c=>c.side===sd&&c.card==="yellow").length;
+  const groups=STAT_GROUPS.map(([g,fs])=>{const rows=fs.map(([k,l,t])=>{const hv=statVals(st,"home",k,t),av=statVals(st,"away",k,t);if(hv==null&&av==null)return"";
+      if(t==="frac")return sbar(l,hv?.a,av?.a,fmtN,hc,ac,{disp:[fmtFrac(hv),fmtFrac(av)]});
+      return sbar(l,hv,av,t==="pct"?fmtPct:t==="dec"?(v=>v==null?"—":(+v).toFixed(2)):fmtN,hc,ac,{lower:["fouls","yellow","red","offsides","dispossessed","errors_shot","errors_goal","shots_off"].includes(k)})}).join("");
+    return rows?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:12px">${esc(g)}</div>${rows}`:""}).join("");
+  const src=safeUrl(st.src);
+  return`${sec("Match stats"+(st.level==="basic"?" (basic)":""))}<div class="card">${legend(H?.name||f.home,A?.name||f.away,hc,ac)}${groups}
+    <p class="note" style="margin-top:8px">Entered by hand${src?` from <a href="${esc(src)}" target="_blank" rel="noopener">${esc(src.replace(/^https:\/\/(www\.)?/,"").slice(0,48))}…</a>`:""}.</p></div>`;
+}
+function compareCard(f,ed,ma,an,hc,ac){
+  const st=ed&&ed.stats,man=hasStats(st),tb=ma&&ma.teams;if(!man&&!(an&&an.shots))return"";
+  const H=byShort[f.home],A=byShort[f.away],T=tb?ma.teams:null;
+  const m=(sd,k)=>{const v=(st&&st[sd]||{})[k];return v==null||v===""?null:+v};
+  const t=(sd,blk,k)=>T?T[sd][blk]?.[k]??null:null;
+  const acc=sd=>m(sd,"passes_acc")!=null&&m(sd,"passes")?m(sd,"passes_acc")/m(sd,"passes"):null;
+  const R=[["Possession",m("home","possession"),m("away","possession"),t("home","shape","possession")!=null?100*t("home","shape","possession"):null,t("away","shape","possession")!=null?100*t("away","shape","possession"):null,fmtPct,true],
+    ["Passes",m("home","passes"),m("away","passes"),t("home","passing","passes"),t("away","passing","passes"),fmtN],
+    ["Pass accuracy",acc("home")!=null?100*acc("home"):null,acc("away")!=null?100*acc("away"):null,t("home","passing","accuracy")!=null?100*t("home","passing","accuracy"):null,t("away","passing","accuracy")!=null?100*t("away","passing","accuracy"):null,fmtPct,true],
+    ["Long balls",m("home","long_balls"),m("away","long_balls"),t("home","passing","long"),t("away","passing","long"),fmtN],
+    ["Crosses",m("home","crosses"),m("away","crosses"),t("home","passing","crosses"),t("away","passing","crosses"),fmtN],
+    ["Final third entries",m("home","final_third_entries"),m("away","final_third_entries"),t("home","passing","final_third_entries"),t("away","passing","final_third_entries"),fmtN],
+    ["Total shots",m("home","shots"),m("away","shots"),t("home","attacking","shots"),t("away","attacking","shots"),fmtN],
+    ["Shots on target",m("home","shots_on"),m("away","shots_on"),t("home","attacking","on_target"),t("away","attacking","on_target"),fmtN],
+    ["Shots inside box",m("home","shots_in_box"),m("away","shots_in_box"),t("home","attacking","inside_box"),t("away","attacking","inside_box"),fmtN],
+    ["Tackles",m("home","tackles"),m("away","tackles"),t("home","defending","tackles_won"),t("away","defending","tackles_won"),fmtN],
+    ["Interceptions",m("home","interceptions"),m("away","interceptions"),t("home","defending","interceptions"),t("away","defending","interceptions"),fmtN],
+    ["Recoveries",m("home","recoveries"),m("away","recoveries"),t("home","defending","recoveries"),t("away","defending","recoveries"),fmtN],
+    ["Clearances",m("home","clearances"),m("away","clearances"),t("home","defending","clearances"),t("away","defending","clearances"),fmtN],
+    ["Goalkeeper saves",m("home","saves"),m("away","saves"),t("home","goalkeeping","saves_est"),t("away","goalkeeping","saves_est"),fmtN]];
+  if(an&&an.shots){const sw=an.homeShort===f.home?0:1;const hx=sw?an.awayXg:an.homeXg,ax=sw?an.homeXg:an.awayXg,hs=sw?an.awayShots:an.homeShots,as=sw?an.homeShots:an.awayShots;
+    R.push(["Shots (Tagger, Track A)",m("home","shots"),m("away","shots"),hs,as,fmtN]);R.push(["xG (Tagger vs Sofascore)",m("home","xg"),m("away","xg"),hx,ax,v=>v==null?"—":(+v).toFixed(2)])}
+  const shareOf=(h,a)=>h==null||a==null||(h+a)===0?null:h/(h+a);
+  const rows=R.filter(x=>x[1]!=null||x[2]!=null).map(([l,mh,ma_,th,ta,f,isPct])=>{
+    const ms=isPct?null:shareOf(mh,ma_),ts=isPct?null:shareOf(th,ta),cov=!isPct&&mh!=null&&ma_!=null&&th!=null&&ta!=null&&(mh+ma_)>0?(th+ta)/(mh+ma_):null;
+    const gap=isPct&&mh!=null&&th!=null?Math.abs(mh-th):(ms!=null&&ts!=null?Math.abs(ms-ts)*100:null);
+    return`<tr><td>${esc(l)}</td><td class="n">${f(mh)} – ${f(ma_)}</td><td class="n">${f(th)} – ${f(ta)}</td>
+      <td class="n">${cov!=null?Math.round(cov*100)+"%":"—"}</td><td class="n" style="${gap!=null&&gap>12?"color:var(--warn);font-weight:700":""}">${gap!=null?Math.round(gap)+" pts":"—"}</td></tr>`}).join("");
+  if(!rows)return"";
+  return`${sec("Your stats vs Track B")}<div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th></th><th class="n">Manual (${esc(H?.short||f.home)}–${esc(A?.short||f.away)})</th><th class="n">Track B / Tagger</th><th class="n" title="How much of the real total Track B saw">Seen</th><th class="n" title="Difference in the home team's share (or in %)">Share gap</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note" style="margin-top:6px"><b>Seen</b> = Track B's total ÷ the real total (it only sees wide-camera time, so 30–60% is normal). <b>Share gap</b> = how far Track B's split between the teams is from the real split; above 12 points (orange) means that Track B number shouldn't be trusted for this match.${man?"":" Enter the Sofascore stats in Edit match to fill the Manual column."}</p></div>`;
+}
+// which sources a fixture has: hand-entered details/stats, Tagger (Track A) and Track B
+function sourcesStrip(f){
+  const ed=f.ed,ma=MAX[fxKey(f)],an=analysisForFixture(f.home,f.away),st=ed&&ed.stats;
+  const chip=(on,l,title,act="")=>`<span class="badge ${on?"on":""}" title="${esc(title)}" ${act}>${on?"✓ ":"· "}${l}</span>`;
+  const det=ed?[(ed.goals||[]).length||f.hg!=null?"score":"",(ed.xi?.home||[]).length?"line-ups":"",hasStats(st)?"stats":st&&st.level==="basic"?"basic":""].filter(Boolean).join(", "):"";
+  return`<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px">
+    ${chip(!!ed,`Manual${det?": "+det:""}`,"Match details you entered in the hub (Edit match)")}
+    ${chip(!!an,`Track A${an&&an.shots?`: ${an.shots} shots`:""}`,"Pitchside Tagger file imported in Analysis → Imports",an?`data-an="${esc(an.id)}" style="cursor:pointer"`:"")}
+    ${chip(!!ma,`Track B${ma?`: ${ma.n_candidates} events`:""}`,"Automatic tracking: match_analysis.json (Rebuild Data)")}${ma?gradeBadge(ma,{short:true}):""}</div>`;
+}
 /* ---------- analysis (import Tagger CSV) ---------- */
 function scoutHelpers(){
   const bl="#1d5fc4",rd="#d7263d";
@@ -1562,26 +2003,85 @@ function renderCuratedScouting(S,hp){
     <p class="note" style="margin-top:10px">${esc(S.caveat)}<br>Sumber: ${esc(S.source)}</p>`;
 }
 function renderMatchupCompare(h,a,hp){
-  const H=SCT[h],A=SCT[a],{bl,rd,p,m1,bar,col}=hp;
-  if(!H||!A)return`<div class="empty">Pick two tracked teams above.</div>`;
-  return`<h2 style="margin:0 0 10px">${esc(H.name)} <span class="muted">vs</span> ${esc(A.name)}</h2>
-    <div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px"><span style="color:${bl}">● ${esc(H.name)} (${H.agg.n} laga)</span> &nbsp; <span style="color:${rd}">● ${esc(A.name)} (${A.agg.n} laga)</span> — rata-rata tracking</div>
-      ${bar("Penguasaan bola",H.agg.poss,A.agg.poss,p)}${bar("Counter-press regain",H.agg.cp,A.agg.cp,p)}${bar("Tinggi blok",H.agg.block,A.agg.block,m1)}</div>
-    <div class="heat2" style="margin-top:12px">${col(H,bl)}${col(A,rd)}</div>
-    <p class="note" style="margin-top:10px">Data comparison from Track B tracking averages across each team's tracked matches. Only Pekan 8 (Persika vs Persiba) has a written preview. Check the <b>Analysis → Pressing/Physical</b> and <b>Replay</b> tabs for a specific tracked match.</p>`;
+  const H=byShort[h],A=byShort[a];if(!H||!A||h===a)return`<div class="empty">Pick two different clubs above.</div>`;
+  const [hc,ac]=pairCols(h,a),mh=MA.clubs?.[h],mA=MA.clubs?.[a],sh=SCT[h],sa=SCT[a];
+  const tH=curTable(H.group).find(r=>r.short===h),tA=curTable(A.group).find(r=>r.short===a);
+  const rH=clubResults(h),rA=clubResults(a);
+  const chip=r=>{const col={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[r.res];return`<span title="${esc(r.f.round)} ${r.h?"vs":"at"} ${esc(byShort[r.opp]?.name||r.opp)} ${r.gf}–${r.ga}" style="display:inline-flex;width:20px;height:20px;border-radius:4px;background:${col};color:#fff;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-right:3px">${r.res}</span>`};
+  const pg=(xs,k)=>xs.length?xs.reduce((s,r)=>s+r[k],0)/xs.length:null;
+  const ppg=t=>t&&t.p?t.pts/t.p:null;
+  const h2h=DATA.fixtures.filter(f=>(f.home===h&&f.away===a)||(f.home===a&&f.away===h)).sort((x,y)=>rnumOf(x.round)-rnumOf(y.round));
+  const B=(l,x,y,f,o)=>sbar(l,x,y,f,hc,ac,o||{});
+  const avg=(m,k)=>m?.avg?.[k]??null;
+  const bars=[B("Points per game",ppg(tH),ppg(tA),v=>v==null?"—":v.toFixed(2)),B("Goals scored per game",pg(rH,"gf"),pg(rA,"gf"),v=>v==null?"—":v.toFixed(1)),
+    B("Goals conceded per game",pg(rH,"ga"),pg(rA,"ga"),v=>v==null?"—":v.toFixed(1),{lower:true})];
+  if(mh||mA)bars.push(`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:12px">Track B averages (${mh?.n||0} vs ${mA?.n||0} tracked matches)</div>`,
+    B("Possession",avg(mh,"possession"),avg(mA,"possession"),fmtP),B("Pass accuracy",avg(mh,"accuracy"),avg(mA,"accuracy"),fmtP),
+    B("Average pass length",avg(mh,"avg_length_m"),avg(mA,"avg_length_m"),fmtM,{sub:"longer = more direct"}),B("Progressive passes",avg(mh,"progressive"),avg(mA,"progressive"),fmtN),
+    B("Into the final third",avg(mh,"final_third_entries"),avg(mA,"final_third_entries"),fmtN),B("Shots seen",avg(mh,"shots"),avg(mA,"shots"),fmtN),
+    B("Shots faced",avg(mh,"shots_faced"),avg(mA,"shots_faced"),fmtN,{lower:true}),B("PPDA (lower = harder press)",avg(mh,"ppda_cand"),avg(mA,"ppda_cand"),fmtN,{lower:true}),
+    B("Defensive action height",avg(mh,"def_height_m"),avg(mA,"def_height_m"),fmtM),B("High regains",avg(mh,"high_regains"),avg(mA,"high_regains"),fmtN),
+    B("Counter-press regain",avg(mh,"cp_regain")??sh?.agg?.cp,avg(mA,"cp_regain")??sa?.agg?.cp,fmtP),B("Block height",avg(mh,"block_height_m")??sh?.agg?.block,avg(mA,"block_height_m")??sa?.agg?.block,fmtM));
+  // Sofascore stats you entered, averaged
+  const stAvg=(s,k,ag)=>{const fs=DATA.fixtures.filter(f=>(f.home===s||f.away===s)&&hasStats(f.ed?.stats));const vs=fs.map(f=>f.ed.stats[(f.home===s)!==!!ag?"home":"away"]?.[k]).filter(v=>v!=null&&v!=="").map(Number);return vs.length?vs.reduce((x,y)=>x+y,0)/vs.length:null};
+  if(stAvg(h,"possession")!=null||stAvg(a,"possession")!=null)bars.push(`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:12px">Sofascore stats you entered (average)</div>`,
+    B("Possession",stAvg(h,"possession"),stAvg(a,"possession"),fmtPct),B("xG for",stAvg(h,"xg"),stAvg(a,"xg"),v=>v==null?"—":v.toFixed(2)),B("xG against",stAvg(h,"xg",1),stAvg(a,"xg",1),v=>v==null?"—":v.toFixed(2),{lower:true}),
+    B("Shots",stAvg(h,"shots"),stAvg(a,"shots"),fmtN),B("Big chances",stAvg(h,"big_chances"),stAvg(a,"big_chances"),fmtN));
+  // players to watch: curated/auto picks + scorers from match details
+  const ptw=s=>{const c=(DATA.players_to_watch||{})[s],S=Object.values(seasonStats().stats).filter(p=>p.team===s&&(p.g||p.a)).sort((x,y)=>(y.g*2+y.a)-(x.g*2+x.a)).slice(0,3);
+    const pk=(c?.players||[]).slice(0,3).map(p=>`<li><b>#${esc(p.no)} ${esc(p.name)}</b> <span class="note">${esc(p.role||"")}</span><div style="font-size:12.5px">${esc(p.why||"")}</div></li>`).join("");
+    const picked=new Set((c?.players||[]).slice(0,3).map(p=>String(p.no)));
+    const sc=S.filter(p=>!picked.has(String(p.no))).map(p=>`<li><b>#${esc(p.no)} ${esc(playerName(s,p.no))}</b> <span class="note">${p.g} goal${p.g===1?"":"s"}, ${p.a} assist${p.a===1?"":"s"} in ${p.apps} app${p.apps===1?"":"s"}</span></li>`).join("");
+    return pk||sc?`<ul style="margin:4px 0 0;padding-left:18px;display:grid;gap:6px">${pk}${sc}</ul>`:`<p class="note">No picks yet — enter match details (scorers, line-ups) to fill this.</p>`};
+  // how it could go: plain-language reads from the numbers above
+  const reads=[],nm=s=>byShort[s]?.name||s,lo=(x,y,d)=>x!=null&&y!=null&&x<y-d,hi=(x,y,d)=>x!=null&&y!=null&&x>y+d;
+  const pH=avg(mh,"possession"),pA=avg(mA,"possession");
+  if(hi(pH,pA,.05))reads.push(`<b>${esc(nm(h))} should have more of the ball</b> (${fmtP(pH)} vs ${fmtP(pA)} on average). ${esc(nm(a))} will likely sit and look for transitions.`);
+  else if(hi(pA,pH,.05))reads.push(`<b>${esc(nm(a))} should have more of the ball</b> (${fmtP(pA)} vs ${fmtP(pH)}). ${esc(nm(h))} need a plan without it.`);
+  else if(pH!=null&&pA!=null)reads.push(`<b>Even on possession</b> (${fmtP(pH)} vs ${fmtP(pA)}) — midfield duels and second balls decide who controls it.`);
+  [[h,a,mh,mA],[a,h,mA,mh]].forEach(([x,y,mx,my])=>{
+    if(mx&&my&&avg(mx,"ppda_cand")!=null&&avg(my,"accuracy")!=null&&maRank(x,"ppda_cand",true)?.r<=Math.ceil((maRank(x,"ppda_cand",true)?.n||3)/3))
+      reads.push(`<b>${esc(nm(x))} press hard</b> (PPDA ${fmtN(avg(mx,"ppda_cand"))}); ${esc(nm(y))} complete ${fmtP(avg(my,"accuracy"))} of passes — ${avg(my,"accuracy")<.8?"a weak spot under pressure":"they can play through it if they stay brave"}.`);
+    if(mx&&my&&avg(mx,"avg_length_m")!=null&&avg(my,"def_height_m")!=null&&avg(mx,"avg_length_m")>=16&&avg(my,"def_height_m")>=50)
+      reads.push(`<b>Space in behind:</b> ${esc(nm(x))} play direct (avg pass ${fmtM(avg(mx,"avg_length_m"))}) against a ${esc(nm(y))} side that defends high (${fmtM(avg(my,"def_height_m"))}).`);
+    if(mx&&avg(mx,"fast_breaks")>=0.5)reads.push(`<b>${esc(nm(x))} are quick on the break</b> (${fmtN(avg(mx,"fast_breaks"))} fast-break shots a match) — rest defence matters for ${esc(nm(y))}.`);
+    if(mx&&my&&avg(mx,"crosses")!=null&&avg(mx,"crosses")>=1.5)reads.push(`<b>${esc(nm(x))} go wide</b> (${fmtN(avg(mx,"crosses"))} crosses a match) — ${esc(nm(y))}'s full-backs and box defending are tested.`);
+  });
+  const gH=pg(rH,"gf"),gA=pg(rA,"gf"),cH=pg(rH,"ga"),cA=pg(rA,"ga");
+  if(gH!=null&&cA!=null&&gH>=1.5&&cA>=1.3)reads.push(`<b>Goals likely at one end:</b> ${esc(nm(h))} score ${gH.toFixed(1)} a game and ${esc(nm(a))} concede ${cA.toFixed(1)}.`);
+  if(gA!=null&&cH!=null&&gA>=1.5&&cH>=1.3)reads.push(`<b>Goals likely at the other end:</b> ${esc(nm(a))} score ${gA.toFixed(1)} a game and ${esc(nm(h))} concede ${cH.toFixed(1)}.`);
+  if(gH!=null&&gA!=null&&gH<1&&gA<1)reads.push(`<b>Low-scoring profile:</b> both teams average under a goal a game — the first goal is worth a lot.`);
+  const heat=(m,col,s)=>m?.heatmap?`<div class="card"><b style="color:${col}">${esc(nm(s))}</b> <span class="note">— average positions, attacking →</span>${heatSvg(m.heatmap,null,col)}
+    <div class="note" style="margin-top:6px">Possession by area (share of passes)</div>${zoneShareSvg(m.zones.map(r=>r.map(v=>Math.round(v*1000))),col)}</div>`:`<div class="card"><b style="color:${col}">${esc(nm(s))}</b><p class="note">No Track B tracking yet.</p></div>`;
+  return`<h2 style="margin:0 0 6px">${esc(H.name)} <span class="muted">vs</span> ${esc(A.name)}</h2>
+    <div class="heat2">${[[h,H,tH,rH,hc],[a,A,tA,rA,ac]].map(([s,C,t,r,col])=>`<div class="card" style="border-top:3px solid ${col}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:16px;color:${col}">${esc(C.name)}</b><button class="btn small" data-club="${esc(s)}">Club page</button></div>
+      <div class="note">Group ${esc(C.group)}${t?` · #${t.rank} · ${t.pts} pts (${t.w}-${t.d}-${t.l}, ${t.gf}:${t.ga})`:""}</div>
+      <div style="margin:6px 0">${r.slice(-5).map(chip).join("")||`<span class="note">no results yet</span>`}</div></div>`).join("")}</div>
+    ${h2h.length?`<h3 class="mh">Head to head</h3><div class="fx">${h2h.map(fxRow).join("")}</div>`:""}
+    <h3 class="mh">Summary</h3><div class="card">${legend(H.name,A.name,hc,ac)}${bars.join("")}</div>
+    ${reads.length?`<h3 class="mh">How this could go</h3><div class="card"><ul style="margin:0;padding-left:18px;display:grid;gap:8px">${reads.map(x=>`<li>${x}</li>`).join("")}</ul>
+      <p class="note" style="margin-top:8px">Written from the averages above, not a prediction. Track B numbers are broadcast-tracking proxies.</p></div>`:""}
+    <h3 class="mh">Heatmaps &amp; possession by area</h3><div class="heat2">${heat(mh,hc,h)}${heat(mA,ac,a)}</div>
+    <h3 class="mh">Players to watch</h3><div class="heat2"><div class="card"><b style="color:${hc}">${esc(H.name)}</b>${ptw(h)}</div><div class="card"><b style="color:${ac}">${esc(A.name)}</b>${ptw(a)}</div></div>
+    ${sh&&sa?`<h3 class="mh">Tracked matches</h3><div class="heat2">${hp.col(sh,hc)}${hp.col(sa,ac)}</div>`:""}
+    <p class="note" style="margin-top:10px">Open a match in <b>Analysis → Match overview</b> for the full Track B breakdown, or the <a href="${sitePage("matchday_review.html")}" target="_blank" rel="noopener">Matchday review ↗</a> for a printable page.</p>`;
 }
 function renderScouting(){
-  const hp=scoutHelpers(),feat=DATA.scouting,teams=Object.keys(SCT);
-  if(!scoutH)scoutH=(feat&&feat.home&&feat.home.short)||teams[0];
-  if(!scoutA)scoutA=(feat&&feat.away&&feat.away.short)||teams[1];
-  const opts=sel=>teams.map(s=>`<option value="${s}" ${s===sel?"selected":""}>${esc(SCT[s].name)}</option>`).join("");
-  const picker=teams.length?`<div class="card" style="margin-bottom:14px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+  const hp=scoutHelpers(),feat=DATA.scouting;
+  const clubs=DATA.clubs.slice().sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
+  if(!scoutH)scoutH=(feat&&feat.home&&feat.home.short)||MYCLUB;
+  if(!scoutA){const nm=DATA.next_match||{};scoutA=(feat&&feat.away&&feat.away.short)||[nm.home,nm.away].find(x=>x&&x!==scoutH)||clubs.find(c=>c.short!==scoutH)?.short}
+  const tracked=s=>(MA.clubs?.[s]?.n||SCT[s]?.agg?.n||0);
+  const opts=sel=>["A","B","C"].map(g=>`<optgroup label="Group ${g}">${clubs.filter(c=>c.group===g).map(c=>`<option value="${c.short}" ${c.short===sel?"selected":""}>${esc(c.name)}${tracked(c.short)?` (${tracked(c.short)} tracked)`:""}</option>`).join("")}</optgroup>`).join("");
+  const picker=`<div class="card" style="margin-bottom:14px"><div class="row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <span class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Scout a matchup</span>
     <select id="scoutH" class="btn small">${opts(scoutH)}</select><span class="muted">vs</span><select id="scoutA" class="btn small">${opts(scoutA)}</select>
-    </div><span class="note">Any two tracked teams. Pekan 10 (Persiba vs Persibo) carries the full written preview; others show the data comparison.</span></div>`:"";
+    <button class="btn small" data-scswap="1" title="Swap home and away">⇄</button>
+    <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${[scoutH,scoutA].filter(x=>x&&x!==MYCLUB).map(x=>`<button class="btn small primary" data-report="${esc(x)}">🔎 Opponent report: ${esc(byShort[x]?.name||x)}</button>`).join("")}</span>
+    </div><span class="note">Any two clubs: table, form, head to head, Track B averages, your Sofascore stats, heatmaps, players to watch and a written read.${feat?` ${esc(feat.title||"")} also has the written preview.`:""}</span></div>`;
   const isFeat=feat&&feat.home&&scoutH===feat.home.short&&scoutA===feat.away.short;
-  const body=isFeat?renderCuratedScouting(feat,hp):(teams.length?renderMatchupCompare(scoutH,scoutA,hp):(feat?renderCuratedScouting(feat,hp):`<div class="empty">No scouting data yet.</div>`));
-  return picker+body;
+  return picker+(isFeat?renderCuratedScouting(feat,hp)+`<div style="margin-top:18px">${renderMatchupCompare(scoutH,scoutA,hp)}</div>`:renderMatchupCompare(scoutH,scoutA,hp));
 }
 function renderAnalysisTab(){
   return `<div class="toolbar"><label class="btn primary">Import match file<input type="file" id="csvIn" accept=".csv,.json,text/csv,application/json" multiple hidden></label>
@@ -1594,10 +2094,458 @@ function renderAnalysisTab(){
 function anSummary(a,period){
   const sh=(a.shotList||[]).filter(s=>period==="all"||String(s.half)===period||(period==="et"&&s.half>=3));
   const o={hg:0,ag:0,hx:0,ax:0,hs:0,as:0,hon:0,aon:0,sh};
-  sh.forEach(s=>{const h=s.side==="home";
-    if(h){o.hs++;o.hx+=s.xg;if(s.goal)o.hg++;if(s.on)o.hon++}else{o.as++;o.ax+=s.xg;if(s.goal)o.ag++;if(s.on)o.aon++}});
+  sh.forEach(s=>{const h=s.side==="home",og=s.out==="og";
+    if(h){if(!og){o.hs++;o.hx+=s.xg;if(s.on)o.hon++}if(s.goal)o.hg++}else{if(!og){o.as++;o.ax+=s.xg;if(s.on)o.aon++}if(s.goal)o.ag++}});
   return o;
 }
+/* ===================== v2: shot detail · xA · ratings · data quality · clips · trends · league styles · pipeline · opponent report · post cards ===================== */
+// ---- Tagger (Track A) shot outcomes. Older imports only have goal/on; new ones carry the outcome code.
+const OUTCODE={goal:"goal",saved:"on","on target":"on","cleared off the line":"offline",blocked:"blocked",wide:"wide","over the bar":"over","hit the woodwork":"post","off target":"off","own goal":"og"};
+const OUTLBL={goal:"Goal",on:"Saved",offline:"Off the line",blocked:"Blocked",wide:"Wide",over:"Over the bar",post:"Woodwork",off:"Off target",og:"Own goal"};
+const OUTLBL_ID={goal:"Gol",on:"Ditepis kiper",offline:"Dihalau di garis",blocked:"Diblok",wide:"Melebar",over:"Melambung",post:"Membentur tiang",off:"Meleset",og:"Gol bunuh diri"};
+const isOnT2=o=>o==="goal"||o==="on"||o==="offline";
+const isOffT2=o=>o==="off"||o==="wide"||o==="over"||o==="post";
+const shotOut=s=>s.out||(s.goal?"goal":s.on?"on":"off");
+const GW=7.32,GH=2.44;
+function gmZone2(gy,gz){if(gy==null||gz==null)return"";
+  if(gz>GH)return gy<0?"over, left":gy>GW?"over, right":"over the bar";
+  if(gy<0)return"wide left";if(gy>GW)return"wide right";
+  return(gz>=GH/2?"high ":"low ")+(gy<GW/3?"left":gy>2*GW/3?"right":"centre")}
+const SPK={corner:"Corner",fk:"Free kick",throw:"Throw-in",gk:"Goal kick"};
+const anCols=a=>[byShort[a.homeShort]?.color||"#d7263d",byShort[a.awayShort]?.color||"#1d5fc4"];
+// the analysis' home side may be the fixture's away side
+const anSideFor=(a,f,side)=>a.homeShort===f.home?side:otherSide(side);
+
+function goalMouthSvg2(shots,colOf){
+  let s=`<rect x="-2" y="0" width="${GW+4}" height="3.4" fill="#f4f6f5"/><rect x="-2" y="3.28" width="${GW+4}" height=".12" fill="#2f7a46" opacity=".45"/>
+    <rect x="0" y="${3.3-GH}" width="${GW}" height="${GH}" fill="#fff" stroke="#1d2420" stroke-width=".09"/>
+    ${[1,2].map(k=>`<line x1="${GW*k/3}" x2="${GW*k/3}" y1="${3.3-GH}" y2="3.3" stroke="#c9d2cd" stroke-width=".03" stroke-dasharray=".12 .12"/>`).join("")}
+    <line x1="0" x2="${GW}" y1="${3.3-GH/2}" y2="${3.3-GH/2}" stroke="#c9d2cd" stroke-width=".03" stroke-dasharray=".12 .12"/>`;
+  shots.filter(x=>x.gy!=null&&x.gz!=null).forEach(x=>{const o=shotOut(x),c=colOf(x),gl=o==="goal"||o==="og";
+    s+=`<circle cx="${Math.max(-1.9,Math.min(GW+1.9,x.gy))}" cy="${3.3-Math.min(3.25,x.gz)}" r="${0.12+Math.sqrt(Math.max(0,x.xg||0))*0.35}" fill="${gl?c:isOnT2(o)?c:"none"}" fill-opacity="${gl?1:isOnT2(o)?.3:0}" stroke="${c}" stroke-width=".05"><title>${esc(OUTLBL[o]||o)} · ${esc(gmZone2(x.gy,x.gz))}${x.xg!=null?` · xG ${(+x.xg).toFixed(2)}`:""}</title></circle>`});
+  return`<svg viewBox="-2 0 ${GW+4} 3.45" style="width:100%;display:block;border:1px solid var(--line);border-radius:6px" role="img" aria-label="Where the shots went, seen from the shooter">${s}</svg>`;
+}
+// shot map with outcome styles, end-point lines and keeper positions; home attacks →
+function taShotMap(a,shots){
+  const [hc,ac]=anCols(a),fl=(s,x,y)=>s.side==="home"?[x,y]:[PL-x,PW-y],col=s=>s.side==="home"?hc:ac;
+  let g="";
+  shots.forEach(s=>{if(s.ex==null||s.ey==null)return;const [x,y]=fl(s,s.x,s.y),[x2,y2]=fl(s,s.ex,s.ey);
+    g+=`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${col(s)}" stroke-width=".3" stroke-opacity=".75" ${shotOut(s)==="blocked"?'stroke-dasharray=".6 .5"':""}/>`});
+  shots.forEach(s=>{if(s.gkx==null)return;const [x,y]=fl(s,s.gkx,s.gky);g+=`<rect x="${x-.7}" y="${y-.7}" width="1.4" height="1.4" rx=".3" fill="#ffd23f" fill-opacity=".85" stroke="#000" stroke-width=".15"><title>Keeper position</title></rect>`});
+  shots.filter(s=>shotOut(s)!=="og").slice().sort((p,q)=>(q.xg||0)-(p.xg||0)).forEach(s=>{const [x,y]=fl(s,s.x,s.y),o=shotOut(s),c=col(s),r=0.9+Math.sqrt(Math.max(0,s.xg||0))*4.2,gl=o==="goal";
+    g+=`<circle cx="${(+x).toFixed(1)}" cy="${(+y).toFixed(1)}" r="${r.toFixed(2)}" fill="${gl||isOnT2(o)?c:"none"}" fill-opacity="${gl?.95:isOnT2(o)?.3:0}" stroke="${c}" stroke-width="${gl?.5:.45}" ${o==="blocked"?'stroke-dasharray=".8 .6"':""}><title>${esc(s.side)}${s.p?" #"+esc(s.p):""} — ${esc(OUTLBL[o]||o)}${s.gy!=null?" ("+esc(gmZone2(s.gy,s.gz))+")":""}${s.sit&&s.sit!=="open"?", "+esc({pen:"penalty",fk:"free kick",corner:"from a corner",sp:"set piece"}[s.sit]||s.sit):""}, xG ${(+s.xg||0).toFixed(2)}</title></circle>`;
+    if(gl)g+=`<circle cx="${(+x).toFixed(1)}" cy="${(+y).toFixed(1)}" r=".45" fill="#fff"/>`});
+  return pitchSvg(g,"Shot map",{maxw:760});
+}
+function taShotsBlock(a,shots,{title="Shots — Tagger (Track A)"}={}){
+  shots=shots||a.shotList||[];if(!shots.length)return"";
+  const [hc,ac]=anCols(a),sides=[["home",a.home,hc],["away",a.away,ac]];
+  const cnt=(sd,f)=>shots.filter(s=>s.side===sd&&f(shotOut(s),s)).length;
+  const xg=(sd,f=()=>true)=>shots.filter(s=>s.side===sd&&shotOut(s)!=="og"&&f(s)).reduce((t,s)=>t+(+s.xg||0),0);
+  const rowsDef=[["Goals",o=>o==="goal"||o==="og"],["Saved by the keeper",o=>o==="on"],["Blocked",o=>o==="blocked"],["Cleared off the line",o=>o==="offline"],["Wide",o=>o==="wide"],["Over the bar",o=>o==="over"],["Hit the woodwork",o=>o==="post"],["Off target (no detail)",o=>o==="off"],["…of which own goals",o=>o==="og"]];
+  const rows=rowsDef.filter(([,f])=>cnt("home",f)+cnt("away",f)>0).map(([l,f])=>`<tr><td>${l}</td><td class="n">${cnt("home",f)}</td><td class="n">${cnt("away",f)}</td></tr>`).join("");
+  const sp=s=>["corner","sp","fk"].includes(s.sit);
+  const xa=sd=>sd==="home"?a.homeXa:a.awayXa,xt=sd=>sd==="home"?a.homeXt:a.awayXt;
+  const gm=shots.some(s=>s.gy!=null);
+  return`${sec(title)}<div class="card">
+    <div class="tablewrap"><table class="tb"><thead><tr><th></th>${sides.map(([,n,c])=>`<th class="n"><span class="swatch" style="background:${c}"></span> ${esc(n)}</th>`).join("")}</tr></thead><tbody>
+      <tr><td>Shots (own goals not counted)</td><td class="n">${cnt("home",o=>o!=="og")}</td><td class="n">${cnt("away",o=>o!=="og")}</td></tr>
+      <tr><td>On target</td><td class="n">${cnt("home",isOnT2)}</td><td class="n">${cnt("away",isOnT2)}</td></tr>
+      ${rows}
+      <tr><td>xG</td><td class="n">${xg("home").toFixed(2)}</td><td class="n">${xg("away").toFixed(2)}</td></tr>
+      ${xa("home")!=null||xa("away")!=null?`<tr><td>xA (xG of assisted shots)</td><td class="n">${(+xa("home")||0).toFixed(2)}</td><td class="n">${(+xa("away")||0).toFixed(2)}</td></tr>`:""}
+      ${xt("home")!=null||xt("away")!=null?`<tr><td>Pass value (xT added)</td><td class="n">${(+xt("home")||0).toFixed(2)}</td><td class="n">${(+xt("away")||0).toFixed(2)}</td></tr>`:""}
+      ${shots.some(sp)?`<tr><td>Set-piece shots · xG</td><td class="n">${cnt("home",(o,s)=>sp(s)&&o!=="og")} · ${xg("home",sp).toFixed(2)}</td><td class="n">${cnt("away",(o,s)=>sp(s)&&o!=="og")} · ${xg("away",sp).toFixed(2)}</td></tr>`:""}
+    </tbody></table></div>
+    <div style="margin-top:10px">${taShotMap(a,shots)}</div>
+    <div class="note">Filled = goal · shaded = saved / cleared · hollow = off target · dashed = blocked · lines run to where the ball ended · <span style="background:#ffd23f;padding:0 4px;border-radius:3px">■</span> keeper. ${esc(a.home)} attacks →.</div>
+    ${gm?`<div class="heat2" style="margin-top:10px">${sides.map(([sd,n,c])=>`<div><div class="note"><b style="color:${c}">${esc(n)}</b> — where the shots went (seen from the shooter)</div>${goalMouthSvg2(shots.filter(s=>s.side===sd),()=>c)}</div>`).join("")}</div>`:""}
+  </div>`;
+}
+function taPlayersBlock(a,f){
+  const P=a.players;if(!P)return"";
+  const date=f?.date||"",rows=[];
+  ["home","away"].forEach(sd=>{const short=sd==="home"?a.homeShort:a.awayShort;Object.entries(P[sd]||{}).forEach(([no,r])=>{if(no==="?"||no==="")return;rows.push({sd,short,no,...r})})});
+  if(!rows.length)return"";
+  rows.sort((x,y)=>((y.xg||0)+(y.xa||0))-((x.xg||0)+(x.xa||0))||(y.xt||0)-(x.xt||0));
+  const [hc,ac]=anCols(a);
+  return`${sec("Players — Tagger (Track A)")}<div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th></th><th>Player</th><th class="n">Shots</th><th class="n">Goals</th><th class="n">xG</th><th class="n">Key passes</th><th class="n">xA</th><th class="n">Pass value (xT)</th><th class="n">Passes</th><th class="n">Prog</th><th class="n">Tackles</th><th class="n">Int</th><th class="n">Rec</th></tr></thead><tbody>
+    ${rows.slice(0,30).map(r=>`<tr><td><span class="swatch" style="background:${r.sd==="home"?hc:ac}"></span></td><td>${(()=>{const nm=r.short?playerName(r.short,r.no,date):"";return nm&&!nm.startsWith("#")?`#${esc(r.no)} ${esc(nm)}`:`#${esc(r.no)}`})()}</td><td class="n">${r.sh||0}</td><td class="n">${r.g||0}</td><td class="n">${(r.xg||0).toFixed(2)}</td><td class="n">${r.kp||0}</td><td class="n">${(r.xa||0).toFixed(2)}</td><td class="n">${(r.xt||0).toFixed(3)}</td><td class="n">${r.po||0}/${r.pa||0}</td><td class="n">${r.prog||0}</td><td class="n">${r.tw||0}/${r.tk||0}</td><td class="n">${r.int||0}</td><td class="n">${r.rec||0}</td></tr>`).join("")}
+  </tbody></table></div><p class="note">xA = xG of the shots a player's pass set up. Pass value = expected threat added by completed passes (danger of where the pass ended minus where it started).</p></div>`;
+}
+function taSetPiecesBlock(a){
+  const L=a.setPieces||[];const sps=(a.shotList||[]).filter(s=>["corner","sp","fk"].includes(s.sit));
+  if(!L.length&&!sps.length)return"";
+  const [hc,ac]=anCols(a),fl=(s,x,y)=>s.side==="home"?[x,y]:[PL-x,PW-y];
+  let g="";L.filter(d=>d.ex!=null).forEach(d=>{const [x,y]=fl(d,d.x,d.y),[x2,y2]=fl(d,d.ex,d.ey),c=d.side==="home"?hc:ac;
+    g+=`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width=".35" ${d.ok?"":'stroke-dasharray=".8 .6" stroke-opacity=".6"'}/><circle cx="${x2}" cy="${y2}" r=".8" fill="${d.ok?c:"none"}" stroke="${c}" stroke-width=".25"><title>${esc(SPK[d.kind]||d.kind)}${d.p?" by #"+esc(d.p):""} — ${d.ok?"reached a team-mate":"lost"}</title></circle>`});
+  const c=(sd,k)=>L.filter(d=>d.side===sd&&(!k||d.kind===k)).length,ok=(sd,k)=>L.filter(d=>d.side===sd&&(!k||d.kind===k)&&d.ok).length;
+  const sh=sd=>sps.filter(s=>s.side===sd&&shotOut(s)!=="og"),xg=sd=>sh(sd).reduce((t,s)=>t+(+s.xg||0),0);
+  return`${sec("Set pieces — Tagger (Track A)")}<div class="heat2"><div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th></th><th class="n"><span class="swatch" style="background:${hc}"></span> ${esc(a.home)}</th><th class="n"><span class="swatch" style="background:${ac}"></span> ${esc(a.away)}</th></tr></thead><tbody>
+    ${["corner","fk","throw","gk"].filter(k=>c("home",k)+c("away",k)).map(k=>`<tr><td>${SPK[k]}s — reached a team-mate</td><td class="n">${ok("home",k)}/${c("home",k)}</td><td class="n">${ok("away",k)}/${c("away",k)}</td></tr>`).join("")}
+    <tr><td>Shots from set pieces</td><td class="n">${sh("home").length}</td><td class="n">${sh("away").length}</td></tr>
+    <tr><td>xG from set pieces</td><td class="n">${xg("home").toFixed(2)}</td><td class="n">${xg("away").toFixed(2)}</td></tr>
+    <tr><td>Goals from set pieces</td><td class="n">${sh("home").filter(s=>shotOut(s)==="goal").length}</td><td class="n">${sh("away").filter(s=>shotOut(s)==="goal").length}</td></tr></tbody></table></div></div>
+    <div class="card"><div class="note">Deliveries (corners, free kicks, throw-ins, goal kicks tagged with a Situation) — solid = reached a team-mate</div>${pitchSvg(g,"Set-piece deliveries")}</div></div>`;
+}
+
+// ---- Track B: data quality grade + video links
+const GRADE={good:["Good","#2ea043","Trust the numbers (still proxies: compare shares and trends)."],partial:["Partial","#d29922","Usable, but counts run low: read shares and directions, not totals."],weak:["Weak","#da3633","Too little was seen: don't draw conclusions from this match alone."]};
+function gradeBadge(ma,{short=false}={}){if(!ma||!ma.grade)return"";const g=GRADE[ma.grade]||[ma.grade,"#888",""];
+  return`<span class="badge" style="background:${g[1]};color:#fff;border-color:${g[1]}" title="Track B data quality: ${esc(g[0])} — ${esc(ma.grade_why||"")}. ${esc(g[2])}">${short?"":"Track B data: "}${esc(g[0])}</span>`}
+function videoMinute(ma,p,t){const pv=ma&&ma.periods_video&&ma.periods_video[String(p)];if(!pv||pv[0]==null||t==null)return null;
+  return Math.max(1,Math.floor((t-pv[0])/60)+1+(+p===2?45:+p===3?90:+p===4?105:0))}
+function clipUrl(url,t){url=safeUrl(url);if(!url||t==null)return"";const s=Math.max(0,Math.floor(t-6));
+  try{const u=new URL(url);if(/youtu\.be$/.test(u.hostname)||/youtube\.com$/.test(u.hostname)){u.searchParams.set("t",s+"s");return u.toString()}}catch(e){return""}return url}
+function clipsCard(ma,hc,ac,{n=10}={}){
+  if(!ma||!ma.video_url)return"";
+  const H=ma.teams.home,A=ma.teams.away,hn=byShort[ma.home_short]?.name||ma.home,an=byShort[ma.away_short]?.name||ma.away;
+  const items=[];
+  [["home",H,hn,hc],["away",A,an,ac]].forEach(([sd,T,nm,col])=>{(T.attacking.shot_list||[]).forEach(s=>items.push({k:"Shot",nm,col,t:s.t,p:s.p,xg:s.xg,extra:`${s.box?"in the box":"from distance"}${s.on?", on target":""}${s.ast?", assisted":""}`}));
+    (T.attacking.key_pass_list||[]).forEach(k=>items.push({k:k.cross?"Cross → shot":"Pass → shot",nm,col,t:k.t,p:k.p,xg:k.xa,extra:"chance created"}))});
+  if(!items.length)return"";
+  items.sort((x,y)=>(y.xg||0)-(x.xg||0));
+  return`<div class="card"><div class="note" style="margin-bottom:6px"><b>Watch the chances</b> — biggest chances first; each link opens the match video 6 s before the moment.</div>
+    <div class="cliplist">${items.slice(0,n).map(i=>{const u=clipUrl(ma.video_url,i.t),mn=videoMinute(ma,i.p,i.t);
+      return`<a class="clip" href="${esc(u)}" target="_blank" rel="noopener"><span class="swatch" style="background:${i.col}"></span><b>${mn?mn+"'":"▶"}</b> ${esc(i.nm)} · ${esc(i.k)} <span class="muted">xG ${(+i.xg||0).toFixed(2)} · ${esc(i.extra)}</span> ▶</a>`}).join("")}</div></div>`;
+}
+function maXgCard(ma,hc,ac){
+  if(!ma||!ma.teams)return"";const H=ma.teams.home,A=ma.teams.away,hn=byShort[ma.home_short]?.name||ma.home,an=byShort[ma.away_short]?.name||ma.away;
+  if(H.attacking.xg==null)return"";
+  const r=(l,h,a,f,o)=>sbar(l,h,a,f,hc,ac,o||{}),f2=v=>v==null?"—":(+v).toFixed(2);
+  return`${sec("Chances — Track B")}<div class="heat2"><div class="card">${legend(hn,an,hc,ac)}
+    ${r("xG (shots seen)",H.attacking.xg,A.attacking.xg,f2)}${r("xG per shot",H.attacking.xg_per_shot,A.attacking.xg_per_shot,f2)}
+    ${r("xA (shot assists)",H.attacking.xa,A.attacking.xa,f2)}${r("Key passes",H.passing.key_passes,A.passing.key_passes,fmtN)}
+    ${r("Pass value (xT added)",H.passing.xt,A.passing.xt,f2,{sub:"danger added by completed passes"})}
+    <p class="note" style="margin-top:6px">${esc(MA.method?.xa||"")}. Track B can't see headers or set pieces, so every shot is valued as an open-play kick.</p></div>
+    ${clipsCard(ma,hc,ac)}</div>`;
+}
+
+// ---- player match rating (simple, explainable)
+function trackAPlayers(f,side){const an=analysisForFixture(f.home,f.away);if(!an||!an.players)return null;return an.players[anSideFor(an,f,side)]||null}
+function ratingFor(f,side,no,mins){
+  const ed=f.ed||{},team=sideTeam(f,side),p=playerAt(team,no,f.date),pos=(p&&p.position)||"";
+  if(mins==null){const m=minutesPlayed(ed,side).find(x=>String(x.no)===String(no));mins=m?m.mins:0}
+  if(!mins)return null;
+  const parts=[];let r=6.0;const add=(v,l)=>{if(!v)return;r+=v;parts.push(`${v>0?"+":""}${v.toFixed(1)} ${l}`)};
+  const goals=(ed.goals||[]).filter(g=>g.side===side&&g.kind!=="own goal"&&String(g.scorer)===String(no));
+  goals.forEach(g=>add(g.kind==="penalty"?0.7:1.0,g.kind==="penalty"?"penalty goal":"goal"));
+  (ed.goals||[]).filter(g=>g.side===side&&g.kind!=="own goal"&&String(g.assist)===String(no)).forEach(()=>add(0.7,"assist"));
+  (ed.goals||[]).filter(g=>g.kind==="own goal"&&g.side===otherSide(side)&&String(g.scorer)===String(no)).forEach(()=>add(-0.6,"own goal"));
+  (ed.cards||[]).filter(c=>c.side===side&&String(c.player)===String(no)).forEach(c=>add(c.card==="yellow"?-0.3:-1.5,c.card==="yellow"?"yellow":"sent off"));
+  const gf=side==="home"?f.hg:f.ag,ga=side==="home"?f.ag:f.hg,share=Math.min(1,mins/90);
+  if(gf!=null&&ga!=null){if(gf>ga)add(0.3*share,"win");else if(gf<ga)add(-0.3*share,"loss");
+    const def=/^(GK|CB|LB|RB|LWB|RWB|DF|SW)$/i.test(pos);
+    if(ga===0&&mins>=60&&def)add(pos==="GK"?0.6:0.3,"clean sheet");
+    if(pos==="GK"&&ga>1)add(-0.15*(ga-1),"conceded")}
+  const ta=trackAPlayers(f,side),t=ta&&ta[String(no)];
+  if(t){add(Math.min(0.8,0.6*(t.xg||0)),"xG");add(Math.min(0.6,0.6*(t.xa||0)),"xA");add(Math.max(-0.4,Math.min(0.6,3*(t.xt||0))),"pass value");
+    if(t.pa>=5)add(Math.max(-0.4,Math.min(0.4,((t.po||0)/t.pa-0.75)*1.6)),"passing");
+    add(Math.min(0.8,0.1*((t.tw||0)+(t.int||0)+(t.rec||0))),"defending");add(Math.min(0.3,0.1*(t.kp||0)),"key passes")}
+  r=Math.max(3,Math.min(10,r));
+  return{r:Math.round(r*10)/10,parts,tagged:!!t,mins};
+}
+const ratingCol=r=>r>=8?"#1a7f37":r>=7?"#2ea043":r>=6.5?"#7c9a2d":r>=6?"#d29922":"#da3633";
+const ratingChip=x=>x?`<span class="rating" style="background:${ratingCol(x.r)}" title="Hub rating ${x.r.toFixed(1)} (6.0 start${x.parts.length?": "+esc(x.parts.join(", ")):""})${x.tagged?"":" — no Tagger file, so only goals, assists, cards and the result count"}">${x.r.toFixed(1)}</span>`:"";
+function matchRatings(f){const ed=f.ed;if(!ed)return{home:[],away:[]};const o={};
+  ["home","away"].forEach(sd=>{o[sd]=minutesPlayed(ed,sd).map(x=>({no:x.no,x:ratingFor(f,sd,x.no,x.mins)})).filter(y=>y.x)});return o}
+function potm(f){const R=matchRatings(f);let best=null;["home","away"].forEach(sd=>R[sd].forEach(y=>{if(!best||y.x.r>best.x.r)best={...y,side:sd}}));return best}
+function playerRatings(short,p){
+  const out=[];DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)).forEach(f=>{const sd=f.home===short?"home":"away";
+    minutesPlayed(f.ed,sd).forEach(m=>{if(playerAt(short,m.no,f.date)!==p)return;const x=ratingFor(f,sd,m.no,m.mins);if(x)out.push({f,sd,x})})});
+  return out.sort((a,b)=>rnumOf(a.f.round)-rnumOf(b.f.round));
+}
+function playerRatingsCard(short,p){
+  const L=playerRatings(short,p);if(!L.length)return"";
+  const avg=L.reduce((t,y)=>t+y.x.r,0)/L.length;
+  return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Match ratings <span class="muted" style="font-size:12px;text-transform:none">— average ${ratingChip({r:Math.round(avg*10)/10,parts:[],tagged:true})} over ${L.length}</span></h3>
+    <div class="tablewrap"><table class="tb"><thead><tr><th>Round</th><th>Match</th><th class="n">Min</th><th class="n">Rating</th><th>Why</th></tr></thead><tbody>
+    ${L.map(y=>`<tr class="clickable" data-match="${esc(fxKey(y.f))}"><td>${esc(y.f.round||"")}</td><td>${teamCell(y.f.home)} <span class="mono">${y.f.hg!=null?y.f.hg+"–"+y.f.ag:"vs"}</span> ${teamCell(y.f.away)}</td><td class="n">${y.x.mins}'</td><td class="n">${ratingChip(y.x)}</td><td class="note">${esc(y.x.parts.join(", ")||"played")}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Hub rating: starts at 6.0; goals, assists, cards, the result and clean sheets move it, and the Tagger file (xG, xA, pass value, passing, defending) when the match is tagged. A simple guide, not a scout's grade.</p>`;
+}
+
+// ---- season trends (club page)
+function trendSvg(pts,{lines,lower=false,fmt=fmtN,label}){
+  // pts: [{x:label,vals:[...],weak}] ; lines: [[name,col]]
+  const W=330,H=130,L=34,R=8,T=16,B=22,n=pts.length;if(n<2)return"";
+  const all=pts.flatMap(p=>p.vals).filter(v=>v!=null);if(!all.length)return"";
+  let mn=Math.min(...all),mx=Math.max(...all);if(mn===mx){mn-=1;mx+=1}const pad=(mx-mn)*.12;mn-=pad;mx+=pad;
+  const sx=i=>L+i*(W-L-R)/(n-1),sy=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
+  let s=`<text x="${L}" y="11" font-size="11" font-weight="700" fill="var(--ink)">${esc(label)}${lower?" (lower = better)":""}</text>`;
+  [mn+pad,(mn+mx)/2,mx-pad].forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)"/><text x="${L-4}" y="${sy(v)+3}" font-size="9" text-anchor="end" fill="var(--muted)">${esc(fmt(v))}</text>`});
+  pts.forEach((p,i)=>{if(i%Math.ceil(n/8)===0||i===n-1)s+=`<text x="${sx(i)}" y="${H-6}" font-size="9" text-anchor="middle" fill="var(--muted)">${esc(p.x)}</text>`});
+  lines.forEach(([nm,col],li)=>{let d="";pts.forEach((p,i)=>{const v=p.vals[li];if(v==null)return;d+=(d?"L":"M")+sx(i)+" "+sy(v)});
+    s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`;
+    pts.forEach((p,i)=>{const v=p.vals[li];if(v==null)return;s+=`<circle cx="${sx(i)}" cy="${sy(v)}" r="3" fill="${p.weak?"var(--surface,#fff)":col}" stroke="${col}" stroke-width="1.5"><title>${esc(p.x)} ${esc(p.opp||"")} — ${esc(nm)} ${esc(fmt(v))}${p.weak?" (weak data)":""}</title></circle>`})});
+  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img" aria-label="${esc(label)} trend">${s}</svg>`;
+}
+function clubTrends(short){
+  const c=MA.clubs?.[short];if(!c||!c.matches||c.matches.length<2)return"";
+  const col=byShort[short]?.color||"#1d5fc4",L=c.matches;
+  const P=k=>L.map(m=>({x:"P"+rnumOf(m.round),opp:(m.ha==="H"?"vs ":"at ")+(byShort[m.opp]?.name||m.opp||""),weak:m.grade==="weak",vals:Array.isArray(k)?k.map(kk=>m[kk]??null):[m[k]??null]}));
+  const f2=v=>v==null?"—":(+v).toFixed(2);
+  const charts=[
+    trendSvg(P("possession"),{lines:[["Possession",col]],fmt:fmtP,label:"Possession"}),
+    trendSvg(P(["xg","xg_against"]),{lines:[["xG for",col],["xG against","#8a8f98"]],fmt:f2,label:"xG for / against (Track B)"}),
+    trendSvg(P("ppda"),{lines:[["PPDA",col]],lower:true,label:"Pressing — PPDA"}),
+    trendSvg(P("def_height_m"),{lines:[["Defends at",col]],fmt:fmtM,label:"Defensive action height"}),
+    trendSvg(P("accuracy"),{lines:[["Pass accuracy",col]],fmt:fmtP,label:"Pass accuracy"}),
+    trendSvg(P(["long","crosses"]),{lines:[["Long balls",col],["Crosses","#8a8f98"]],label:"Long balls / crosses"})].filter(Boolean);
+  if(!charts.length)return"";
+  return`<h3 style="font-size:17px;text-transform:uppercase;margin:14px 0 6px">Season trends — Track B</h3>
+  <div class="card"><div class="trends">${charts.map(s=>`<div>${s}</div>`).join("")}</div>
+  <p class="note">One point per tracked match, in round order. Hollow points = weak data for that match. A sudden jump can mean a new coach, a new system — or a poor broadcast; check the match grade.</p></div>`;
+}
+
+// ---- league style tables (Analysis → League styles)
+const STYLE_METRICS=[["possession","Possession",fmtP,false,"Keeps the ball"],["accuracy","Pass accuracy",fmtP,false,""],["avg_length_m","Average pass length",fmtM,false,"Most direct"],
+  ["long","Long balls a match",fmtN,false,""],["crosses","Crosses a match",fmtN,false,"Most crosses"],["progressive","Progressive passes",fmtN,false,""],["box_entries","Passes into the box",fmtN,false,""],
+  ["xt","Pass value (xT)",v=>v==null?"—":(+v).toFixed(2),false,""],["shots","Shots seen",fmtN,false,""],["xg","xG a match",v=>v==null?"—":(+v).toFixed(2),false,""],["xa","xA a match",v=>v==null?"—":(+v).toFixed(2),false,""],
+  ["fast_breaks","Fast-break shots",fmtN,false,""],["ppda_cand","PPDA (lower = presses more)",fmtN,true,"Presses hardest"],["def_height_m","Defensive action height",fmtM,false,"Defends highest"],
+  ["high_regains","High regains",fmtN,false,""],["block_height_m","Block height",fmtM,false,""],["def_line_m","Back line height",fmtM,false,""],["xg_faced","xG against a match",v=>v==null?"—":(+v).toFixed(2),true,"Allows least"],["opp_box_entries","Box entries allowed",fmtN,true,""]];
+let styleGroup="",styleMetric="";
+function renderStyles(){
+  const C=Object.entries(MA.clubs||{}).filter(([s])=>!styleGroup||byShort[s]?.group===styleGroup);
+  if(!C.length)return`<div class="empty">No Track B club averages yet — run Rebuild Data after tracking.</div>`;
+  const ms=styleMetric?STYLE_METRICS.filter(m=>m[0]===styleMetric):STYLE_METRICS;
+  const card=([k,l,f,lower])=>{const rows=C.map(([s,c])=>({s,v:c.avg?.[k],n:c.n})).filter(r=>r.v!=null).sort((a,b)=>lower?a.v-b.v:b.v-a.v);if(!rows.length)return"";
+    const mx=Math.max(...rows.map(r=>Math.abs(r.v)))||1;
+    return`<div class="card"><div style="font-weight:800;margin-bottom:6px">${esc(l)}</div>${rows.map((r,i)=>`<div class="stylerow ${r.s===MYCLUB?"me":""}" data-club="${esc(r.s)}"><span class="mono rk">${i+1}</span><span class="nm">${esc(byShort[r.s]?.name||r.s)}</span>
+      <span class="bar"><span style="width:${Math.max(3,Math.abs(r.v)/mx*100)}%;background:${byShort[r.s]?.color||"#888"}"></span></span><span class="mono v">${esc(f(r.v))}</span></div>`).join("")}</div>`};
+  return`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+    <select id="styleGroup" class="btn small"><option value="">All groups</option>${["A","B","C"].map(g=>`<option value="${g}" ${g===styleGroup?"selected":""}>Group ${g}</option>`).join("")}</select>
+    <select id="styleMetric" class="btn small"><option value="">All metrics</option>${STYLE_METRICS.map(m=>`<option value="${m[0]}" ${m[0]===styleMetric?"selected":""}>${esc(m[1])}</option>`).join("")}</select>
+    <span class="note">${C.length} tracked clubs · ${esc(byShort[MYCLUB]?.name||MYCLUB)} highlighted · tap a club to open it</span></div>
+  <div class="stylegrid">${ms.map(card).join("")}</div>
+  <p class="note" style="margin-top:8px">Averages of each club's tracked matches (Track B, unreviewed). Clubs with only 1–2 tracked matches move a lot — see the club page for how many matches each average uses.</p>`;
+}
+
+// ---- pipeline status per fixture (download → track → import → review)
+const PipeStore={data:{},
+  async load(){if(Store.db){try{const s=await Store.db.collection("pipeline").get();const o={};s.docs.filter(d=>d.exists).forEach(d=>{try{o[d.id]=JSON.parse(d.data().json)}catch(e){}});this.data=o;return}catch(e){}}
+    if(LocalApi.on){this.data=JSON.parse(JSON.stringify(LocalApi.data.pipeline||{}));return}
+    try{this.data=JSON.parse(localStorage.getItem("hub:pipeline")||"{}")}catch(e){this.data={}}},
+  async save(key,v){this.data[key]=v;const json=JSON.stringify(v);
+    if(Store.db){try{await Store.db.doc("pipeline/"+key).set({json,updated:new Date().toISOString()});return true}catch(e){console.warn(e)}}
+    if(LocalApi.on)return LocalApi.put("pipeline",key,v);
+    try{localStorage.setItem("hub:pipeline",JSON.stringify(this.data));return true}catch(e){return false}}};
+const PIPE_RUN=[["","—"],["k1","Kaggle 1"],["k2","Kaggle 2"],["colab","Colab"],["local","Laptop"]];
+function pipeCells(r){const p=PipeStore.data[r.k]||{};
+  return`<td><input type="checkbox" data-pipe="${esc(r.k)}|dl" ${p.dl?"checked":""} title="Video downloaded"></td>
+    <td><select class="pipesel" data-pipe="${esc(r.k)}|run">${PIPE_RUN.map(([v,l])=>`<option value="${v}" ${String(p.run||"")===v?"selected":""}>${l}</option>`).join("")}</select></td>
+    <td><input type="checkbox" data-pipe="${esc(r.k)}|rv" ${p.rv?"checked":""} title="Reviewed (events checked in the Tagger)"></td>`}
+
+// ---- opponent report
+let RPLANG="en";try{RPLANG=localStorage.getItem("hub:rplang")||"en"}catch(e){}
+const TR=(en,id)=>RPLANG==="id"?id:en;
+function reportPick(){const nm=DATA.next_match||{};return[nm.home,nm.away].find(x=>x&&x!==MYCLUB)||null}
+function aggShots(short){const out=[],against=[];
+  Object.values(MA.matches||{}).forEach(m=>{const sd=m.home_short===short?"home":m.away_short===short?"away":null;if(!sd)return;const od=sd==="home"?"away":"home";
+    (m.teams[sd].attacking.shot_list||[]).forEach(s=>out.push({...s,m}));(m.teams[od].attacking.shot_list||[]).forEach(s=>against.push({...s,m}))});return{out,against}}
+function aggDefs(short){const L=[];Object.values(MA.matches||{}).forEach(m=>{const sd=m.home_short===short?"home":m.away_short===short?"away":null;if(sd)(m.teams[sd].defending.def_list||[]).forEach(d=>L.push(d))});return L}
+function goalTiming(short){const b=[0,0,0,0,0,0],c=[0,0,0,0,0,0],how={},howC={};
+  DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)).forEach(f=>{const my=f.home===short?"home":"away";
+    (f.ed.goals||[]).forEach(g=>{const m=+g.min;const i=isFinite(m)&&m>0?Math.min(5,Math.floor((m-1)/15)):null;const k=g.kind==="own goal"?"own goal":g.kind==="penalty"?"penalty":g.kind==="free kick"?"free kick":g.body==="header"?"header":"open play";
+      if(g.side===my){if(i!=null)b[i]++;how[k]=(how[k]||0)+1}else{if(i!=null)c[i]++;howC[k]=(howC[k]||0)+1}})});
+  return{b,c,how,howC}}
+function reportReads(short){
+  const out=[],c=MA.clubs?.[short];if(!c)return out;const R=(k,l)=>maRank(short,k,l),n=Object.keys(MA.clubs).length,third=Math.ceil(n/3);
+  const top=x=>x&&x.r<=third,bot=x=>x&&x.r>n-third,rk=x=>x?` (#${x.r}/${x.n})`:"";
+  const po=R("possession"),pl=R("avg_length_m"),pp=R("ppda_cand",true),dh=R("def_height_m"),cr=R("crosses"),fb=R("fast_breaks"),xg=R("xg"),xga=R("xg_faced",true),hr=R("high_regains");
+  if(top(po))out.push(TR(`They want the ball (${fmtP(po.v)} possession${rk(po)}) — expect patient build-up; press their first pass.`,`Mereka ingin menguasai bola (${fmtP(po.v)}${rk(po)}) — siap hadapi build-up sabar; tekan umpan pertama mereka.`));
+  else if(bot(po))out.push(TR(`Happy without the ball (${fmtP(po.v)}${rk(po)}) — they will sit and counter; protect the space behind our full-backs.`,`Nyaman tanpa bola (${fmtP(po.v)}${rk(po)}) — mereka bertahan lalu menyerang balik; jaga ruang di belakang bek sayap kita.`));
+  if(top(pl))out.push(TR(`Direct: average pass ${fmtM(pl.v)}${rk(pl)} — win the second balls.`,`Langsung: rata-rata umpan ${fmtM(pl.v)}${rk(pl)} — menangkan bola kedua.`));
+  if(top(pp))out.push(TR(`Press hard (PPDA ${fmtN(pp.v)}${rk(pp)}) — play through or over the first line quickly.`,`Menekan keras (PPDA ${fmtN(pp.v)}${rk(pp)}) — lewati garis pertama dengan cepat.`));
+  else if(bot(pp))out.push(TR(`Let opponents build (PPDA ${fmtN(pp.v)}${rk(pp)}) — we will have time on the ball in our half.`,`Membiarkan lawan membangun serangan (PPDA ${fmtN(pp.v)}${rk(pp)}) — kita punya waktu di area sendiri.`));
+  if(top(dh))out.push(TR(`Defend high (${fmtM(dh.v)} from goal${rk(dh)}) — runs in behind can hurt them.`,`Bertahan tinggi (${fmtM(dh.v)} dari gawang${rk(dh)}) — lari ke belakang garis bisa merepotkan mereka.`));
+  else if(bot(dh))out.push(TR(`Defend deep (${fmtM(dh.v)}${rk(dh)}) — shots from the edge of the box and crosses matter.`,`Bertahan dalam (${fmtM(dh.v)}${rk(dh)}) — tembakan dari luar kotak dan umpan silang penting.`));
+  if(top(cr)&&cr.v>=2)out.push(TR(`Use the flanks: ${fmtN(cr.v)} crosses a match${rk(cr)} — defend the box and the far post.`,`Memakai sayap: ${fmtN(cr.v)} umpan silang per laga${rk(cr)} — jaga kotak penalti dan tiang jauh.`));
+  if(top(fb)&&fb.v>=.5)out.push(TR(`Dangerous on the break: ${fmtN(fb.v)} fast-break shots a match${rk(fb)} — rest defence when we attack.`,`Berbahaya saat serangan balik: ${fmtN(fb.v)} tembakan per laga${rk(fb)} — siapkan rest defence saat kita menyerang.`));
+  if(top(hr))out.push(TR(`Win the ball high: ${fmtN(hr.v)} final-third regains a match${rk(hr)} — avoid risky passes in our third.`,`Merebut bola tinggi: ${fmtN(hr.v)} kali per laga${rk(hr)} — hindari umpan berisiko di sepertiga kita.`));
+  if(top(xg))out.push(TR(`Create good chances: xG ${(+xg.v).toFixed(2)} a match${rk(xg)}.`,`Menciptakan peluang bagus: xG ${(+xg.v).toFixed(2)} per laga${rk(xg)}.`));
+  if(bot(xga))out.push(TR(`Concede chances: xG against ${(+xga.v).toFixed(2)} a match${rk(xga)} — we should get shots.`,`Mudah kebobolan peluang: xG lawan ${(+xga.v).toFixed(2)} per laga${rk(xga)} — kita akan dapat peluang.`));
+  return out}
+function renderReport(short){
+  const C=byShort[short];if(!C)return`<div class="empty">Club not found.</div>`;
+  const col=C.color||"#1d5fc4",ma=MA.clubs?.[short],st=curTable(C.group).find(r=>r.short===short),res=clubResults(short),last=res.slice(-5);
+  const nm=DATA.next_match||{},vsUs=[nm.home,nm.away].includes(short)&&[nm.home,nm.away].includes(MYCLUB);
+  const chip=r=>{const c={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[r.res];return`<span title="${esc(r.f.round)} ${esc(byShort[r.opp]?.name||r.opp)} ${r.gf}–${r.ga}" style="display:inline-flex;width:22px;height:22px;border-radius:4px;background:${c};color:#fff;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-right:3px">${r.res}</span>`};
+  const reads=reportReads(short),{out:shF,against:shA}=aggShots(short),defs=aggDefs(short),gt=goalTiming(short);
+  const S=Object.values(seasonStats().stats).filter(p=>p.team===short);
+  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,4);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p[k]}`).join(", ")}</div>`:""};
+  const rated=activePlayers(C).map(p=>{const L=playerRatings(short,p);return L.length?{p,avg:L.reduce((t,y)=>t+y.x.r,0)/L.length,n:L.length}:null}).filter(Boolean).filter(x=>x.n>=2).sort((a,b)=>b.avg-a.avg).slice(0,5);
+  const dot=(s,c)=>`<circle cx="${s.x}" cy="${s.y}" r="${0.9+Math.sqrt(Math.max(0,s.xg||0))*3.6}" fill="${s.on?c:"none"}" fill-opacity="${s.on?.5:0}" stroke="${c}" stroke-width=".45"/>`;
+  const bars=(arr,c)=>{const mx=Math.max(1,...arr);return`<div class="tbands">${arr.map((v,i)=>`<div><span style="height:${v/mx*60}px;background:${c}"></span><b>${v}</b><i>${i*15+1}–${i===5?"90+":(i+1)*15}</i></div>`).join("")}</div>`};
+  const howTxt=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(TR(k,{"open play":"open play","penalty":"penalti","free kick":"tendangan bebas","header":"sundulan","own goal":"gol bunuh diri"}[k]||k))} ${v}`).join(" · ")||"—";
+  const taAll=analyses.filter(a=>a.homeShort===short||a.awayShort===short);
+  const taSp=taAll.flatMap(a=>(a.setPieces||[]).filter(d=>(d.side==="home"?a.homeShort:a.awayShort)===short));
+  const taSpSh=taAll.flatMap(a=>(a.shotList||[]).filter(s=>(s.side==="home"?a.homeShort:a.awayShort)===short&&["corner","sp","fk"].includes(s.sit)));
+  const matches=(ma?.matches||[]).slice().sort((a,b)=>rnumOf(b.round)-rnumOf(a.round));
+  const clips=[];Object.values(MA.matches||{}).forEach(m=>{const sd=m.home_short===short?"home":m.away_short===short?"away":null;if(!sd||!m.video_url)return;
+    const od=sd==="home"?"away":"home";(m.teams[sd].attacking.shot_list||[]).forEach(s=>clips.push({m,s,mine:true}));(m.teams[od].attacking.shot_list||[]).forEach(s=>clips.push({m,s,mine:false}))});
+  const clipRow=c=>{const opp=c.m.home_short===short?c.m.away_short:c.m.home_short,mn=videoMinute(c.m,c.s.p,c.s.t);return`<a class="clip" href="${esc(clipUrl(c.m.video_url,c.s.t))}" target="_blank" rel="noopener"><b>${esc(c.m.round)}</b> ${TR("vs","vs")} ${esc(byShort[opp]?.name||opp)} ${mn?mn+"'":""} <span class="muted">xG ${(+c.s.xg||0).toFixed(2)}${c.s.box?TR(", in the box",", dalam kotak"):""}</span> ▶</a>`};
+  const forC=clips.filter(c=>c.mine).sort((a,b)=>(b.s.xg||0)-(a.s.xg||0)).slice(0,6),agC=clips.filter(c=>!c.mine).sort((a,b)=>(b.s.xg||0)-(a.s.xg||0)).slice(0,6);
+  const opts=Object.values(byShort).filter(c=>c.short!==MYCLUB).sort((a,b)=>String(a.group).localeCompare(String(b.group))||a.name.localeCompare(b.name));
+  const H3=t=>`<h3 class="mh">${t}</h3>`;
+  return`<div class="row noprint" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center"><button class="btn small back" data-back="scouting">← Scouting</button>
+    <select id="rpClub" class="btn small">${opts.map(c=>`<option value="${esc(c.short)}" ${c.short===short?"selected":""}>Group ${esc(c.group)} · ${esc(c.name)}</option>`).join("")}</select>
+    <button class="btn small ${RPLANG==="en"?"primary":""}" data-rplang="en">EN</button><button class="btn small ${RPLANG==="id"?"primary":""}" data-rplang="id">ID</button>
+    <button class="btn small" id="rpDl">⬇ ${TR("Download report (HTML)","Unduh laporan (HTML)")}</button><button class="btn small" data-postcard="report|${esc(short)}">📸 ${TR("Preview card","Kartu preview")}</button></div>
+  <div id="rpBody">
+  <div class="card" style="border-top:6px solid ${col}"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <div><div class="note" style="text-transform:uppercase;letter-spacing:.06em">${TR("Opponent report","Laporan lawan")} · Liga Nusantara ${esc(DATA.season||"2026/27")}</div><h2 style="margin:2px 0;font-size:26px">${esc(C.name)}</h2>
+      <div class="note">Group ${esc(C.group)}${st?` · #${st.rank} · ${st.pts} pts · ${st.w}W ${st.d}D ${st.l}L · ${st.gf}–${st.ga}`:""}${C.coach?` · ${TR("Coach","Pelatih")}: ${esc(C.coach)}`:""}</div></div>
+    ${last.length?`<div style="margin-left:auto"><div class="note">${TR("Last","Terakhir")} ${last.length}</div>${last.map(chip).join("")}</div>`:""}</div>
+    ${vsUs?`<p style="margin:8px 0 0"><b>${TR("Next","Berikutnya")}:</b> ${esc(byShort[nm.home]?.name||nm.home)} vs ${esc(byShort[nm.away]?.name||nm.away)} · ${esc(nm.round||"")} · ${esc(nm.date||"")} ${esc(nm.time||"")} · ${esc(nm.venue||"")}</p>`:""}
+    <p class="note" style="margin-top:6px">${ma?TR(`Track B: ${ma.n} tracked matches.`,`Track B: ${ma.n} laga terlacak.`):TR("No Track B tracking for this club yet — the style sections stay empty.","Belum ada data Track B untuk klub ini.")} ${TR("Generated","Dibuat")} ${esc(todayLocal())}.</p></div>
+  ${H3(TR("Key reads","Poin kunci"))}<div class="card">${reads.length?`<ul style="margin:0;padding-left:18px">${reads.map(t=>`<li style="margin:4px 0">${esc(t)}</li>`).join("")}</ul>`:`<p class="note">${TR("Not enough tracked data for automatic reads.","Data belum cukup untuk analisis otomatis.")}</p>`}</div>
+  ${ma?`${H3(TR("How they play","Cara bermain"))}<div class="card"><div class="kv">${[["possession",TR("Possession","Penguasaan"),fmtP],["accuracy",TR("Pass accuracy","Akurasi umpan"),fmtP],["avg_length_m",TR("Avg pass","Rata-rata umpan"),fmtM],["long",TR("Long balls","Umpan panjang"),fmtN],["crosses",TR("Crosses","Umpan silang"),fmtN],["xg","xG",v=>v==null?"—":(+v).toFixed(2)],["xg_faced",TR("xG against","xG lawan"),v=>v==null?"—":(+v).toFixed(2),true],["ppda_cand","PPDA",fmtN,true],["def_height_m",TR("Defends at","Bertahan di"),fmtM],["high_regains",TR("High regains","Rebut bola tinggi"),fmtN]]
+      .map(([k,l,f,lo])=>{const r=maRank(short,k,lo);return`<div><div class="k">${l}</div><div class="v mono">${f(ma.avg?.[k])}</div>${r?`<div class="note">#${r.r}/${r.n}</div>`:""}</div>`}).join("")}</div></div>
+    <div class="heat2" style="margin-top:10px"><div class="card"><div class="note">${TR("Where their passes start (attacking →)","Asal umpan mereka (menyerang →)")}</div>${zoneShareSvg(ma.zones,col)}</div>
+      <div class="card"><div class="note">${TR("Average positions","Posisi rata-rata")}</div>${ma.heatmap?heatSvg(ma.heatmap,null,col):"—"}</div></div>`:""}
+  ${shF.length||shA.length?`${H3(TR("Shots — all tracked matches","Tembakan — semua laga terlacak"))}<div class="heat2"><div class="card"><div class="note">${TR("Their shots","Tembakan mereka")} (${shF.length}) · ${TR("attacking →","menyerang →")}</div>${pitchSvg(shF.map(s=>dot(s,col)).join(""),"Shots for")}</div>
+    <div class="card"><div class="note">${TR("Shots against them","Tembakan ke gawang mereka")} (${shA.length}) · ${TR("opponents attacking →","lawan menyerang →")}</div>${pitchSvg(shA.map(s=>dot(s,"#8a8f98")).join(""),"Shots against")}</div></div>`:""}
+  ${defs.length?`${H3(TR("Where they win the ball","Di mana mereka merebut bola"))}<div class="card">${pitchSvg(defs.map(d=>`<circle cx="${d.x}" cy="${d.y}" r=".9" fill="${col}" fill-opacity=".45"/>`).join(""),"Defensive actions")}<div class="note">${defs.length} ${TR("tackles, interceptions, recoveries and clearances, attacking →","tekel, intersepsi, recovery dan sapuan, menyerang →")}</div></div>`:""}
+  ${H3(TR("Goals — when and how","Gol — kapan dan bagaimana"))}<div class="heat2"><div class="card"><div class="note">${TR("Scored, by 15-minute band","Mencetak gol, per 15 menit")}</div>${bars(gt.b,col)}<div class="note">${howTxt(gt.how)}</div></div>
+    <div class="card"><div class="note">${TR("Conceded","Kebobolan")}</div>${bars(gt.c,"#8a8f98")}<div class="note">${howTxt(gt.howC)}</div></div></div>
+  ${H3(TR("Set pieces","Bola mati"))}<div class="card">${taSp.length||taSpSh.length?`<p>${TR("Tagged deliveries","Umpan bola mati tercatat")}: <b>${taSp.length}</b> (${Object.entries(taSp.reduce((o,d)=>(o[d.kind]=(o[d.kind]||0)+1,o),{})).map(([k,v])=>`${esc(SPK[k]||k)} ${v}`).join(", ")}) · ${TR("reached a team-mate","sampai ke rekan")} ${taSp.filter(d=>d.ok).length} · ${TR("shots from set pieces","tembakan dari bola mati")} ${taSpSh.filter(s=>shotOut(s)!=="og").length} · xG ${taSpSh.filter(s=>shotOut(s)!=="og").reduce((t,s)=>t+(+s.xg||0),0).toFixed(2)}</p>`:`<p class="note">${TR("No set pieces tagged yet. In the Tagger, pick a Situation (Corner, Free kick…) on passes and crosses, and “From corner / Other set piece” on shots, then import the CSV.","Belum ada bola mati yang ditandai. Di Tagger, pilih Situation (Corner, Free kick…) pada umpan, lalu impor CSV.")}</p>`}
+    <p class="note">${TR("Goals from set pieces in match details","Gol dari bola mati di detail laga")}: ${(gt.how["free kick"]||0)+(gt.how.penalty||0)} ${TR("scored","dicetak")} · ${(gt.howC["free kick"]||0)+(gt.howC.penalty||0)} ${TR("conceded","kebobolan")} (${TR("free kicks and penalties","tendangan bebas dan penalti")}).</p></div>
+  ${H3(TR("Key players","Pemain kunci"))}<div class="card"><div style="display:grid;gap:3px;font-size:13px">${best("g",TR("Goals","Gol"))}${best("a",TR("Assists","Assist"))}${best("min",TR("Minutes","Menit"))}${best("yc",TR("Yellow cards","Kartu kuning"))}</div>
+    ${rated.length?`<div style="margin-top:8px"><span class="muted">${TR("Best average rating","Rating rata-rata terbaik")}:</span> ${rated.map(x=>`<b>#${esc(x.p.number)} ${esc(x.p.name)}</b> ${x.avg.toFixed(1)}`).join(", ")}</div>`:""}</div>
+  ${playersToWatch(short)}
+  ${forC.length||agC.length?`${H3(TR("Clips to watch","Klip untuk ditonton"))}<div class="heat2"><div class="card"><div class="note">${TR("Their best chances","Peluang terbaik mereka")}</div><div class="cliplist">${forC.map(clipRow).join("")}</div></div>
+    <div class="card"><div class="note">${TR("Best chances against them","Peluang terbaik lawan mereka")}</div><div class="cliplist">${agC.map(clipRow).join("")}</div></div></div>`:""}
+  ${matches.length?`${H3(TR("Tracked matches","Laga terlacak"))}<div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th>${TR("Round","Pekan")}</th><th>${TR("Opponent","Lawan")}</th><th class="n">${TR("Score","Skor")}</th><th class="n">${TR("Poss.","Pengu.")}</th><th class="n">xG</th><th class="n">xGA</th><th class="n">PPDA</th><th>${TR("Data","Data")}</th></tr></thead><tbody>
+    ${matches.map(m=>`<tr><td>${esc(m.round)}</td><td>${m.ha==="H"?"vs":"@"} ${esc(byShort[m.opp]?.name||m.opp||"")}</td><td class="n">${m.score?(m.ha==="H"?m.score[0]+"–"+m.score[1]:m.score[1]+"–"+m.score[0]):"—"}</td><td class="n">${fmtP(m.possession)}</td><td class="n">${m.xg==null?"—":(+m.xg).toFixed(2)}</td><td class="n">${m.xg_against==null?"—":(+m.xg_against).toFixed(2)}</td><td class="n">${fmtN(m.ppda)}</td><td>${gradeBadge({grade:m.grade,grade_why:""},{short:true})}</td></tr>`).join("")}</tbody></table></div></div>`:""}
+  <p class="note" style="margin-top:8px">${TR("Track B numbers are broadcast-tracking proxies (wide camera only, unreviewed): compare shares, ranks and trends, not totals. Match details and set pieces come from what you entered and tagged.","Angka Track B adalah perkiraan dari siaran (hanya kamera lebar, belum direview): bandingkan proporsi, peringkat dan tren, bukan total.")}</p>
+  </div>`;
+}
+async function downloadReport(short){
+  const body=$("#rpBody");if(!body)return;const css=[...document.querySelectorAll("style")].map(s=>s.textContent).join("\n");
+  const html=`<!DOCTYPE html><html lang="${RPLANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(byShort[short]?.name||short)} — ${TR("opponent report","laporan lawan")}</title><style>${css}
+  body{max-width:980px;margin:0 auto;padding:18px} @media print{.clip{break-inside:avoid}.card{break-inside:avoid}}</style></head><body>${body.outerHTML}</body></html>`;
+  await saveFile(`${short}_opponent_report_${todayLocal()}.html`,new Blob([html],{type:"text/html"}));
+}
+
+// ---- post cards (1080×1350 or 1080×1080 PNG)
+let PCARD={type:"result",size:"portrait",lang:"en",key:null,short:null};try{PCARD.lang=localStorage.getItem("hub:card_lang")||"en"}catch(e){}
+const CT=(en,id)=>PCARD.lang==="id"?id:en;
+const CARD_TYPES=[["result","Result"],["stats","Match stats"],["shots","Shot map"],["zones","Zone control"],["potm","Player of the match"],["preview","Match preview"],["report","Opponent profile"]];
+function cardBase(cv,hk,ak){const W=1080,H=PCARD.size==="square"?1080:1350;cv.width=W;cv.height=H;const x=cv.getContext("2d");
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0c1a13");g.addColorStop(1,"#11261b");x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle=hk||"#d7263d";x.fillRect(0,0,W/2,14);x.fillStyle=ak||hk||"#1d5fc4";x.fillRect(W/2,0,W/2,14);
+  const F="Inter, 'Segoe UI', Roboto, Arial, sans-serif";
+  const T=(s,X,Y,size,{w=800,c="#fff",a="center",max=0}={})=>{x.font=`${w} ${size}px ${F}`;x.fillStyle=c;x.textAlign=a;let t=String(s??"");if(max)while(t.length>3&&x.measureText(t).width>max)t=t.slice(0,-2)+"…";x.fillText(t,X,Y)};
+  return{x,W,H,T,F}}
+function cardFooter(C){C.x.fillStyle="rgba(255,255,255,.14)";C.x.fillRect(80,C.H-90,C.W-160,2);C.T(MCARD.footer||"Liga Nusantara Hub",C.W/2,C.H-40,24,{w:700,c:"#7fae92",max:C.W-140})}
+function cardHeader(C,f,sub){const H=byShort[f.home]||{name:f.home,short:f.home},A=byShort[f.away]||{name:f.away,short:f.away};
+  C.T("LIGA NUSANTARA "+(DATA.season||"2026/27"),C.W/2,70,28,{c:"#9fd4b3"});
+  C.T([f.round,f.group?"Group "+f.group:""].filter(Boolean).join(" · ").toUpperCase()+(sub?"  ·  "+sub:""),C.W/2,112,24,{w:700,c:"#e8f1eb",max:C.W-120});
+  const fs=nm=>{C.x.font=`800 40px ${C.F}`;const w=C.x.measureText(nm).width;return w<=400?40:Math.max(26,Math.floor(40*400/w))};
+  C.T(H.name,C.W/2-60,190,fs(H.name),{a:"right",max:400});C.T(A.name,C.W/2+60,190,fs(A.name),{a:"left",max:400});
+  C.T(f.hg!=null?`${f.hg}–${f.ag}`:"vs",C.W/2,192,44,{w:900,c:"#ffd23f"});return 240}
+function cardBars(C,y,rows,hc,ac){// rows: [label, h, a, fmt]
+  rows.forEach(([l,h,a,fm])=>{if(h==null&&a==null)return;const hv=+h||0,av=+a||0,t=hv+av||1;C.T(fm(h),130,y,40,{a:"left"});C.T(fm(a),C.W-130,y,40,{a:"right"});C.T(l,C.W/2,y-4,26,{w:600,c:"#c9d8cf"});
+    C.x.fillStyle="rgba(255,255,255,.12)";C.x.fillRect(130,y+18,C.W-260,12);C.x.fillStyle=hc;C.x.fillRect(130,y+18,(C.W-260)*hv/t,12);C.x.fillStyle=ac;C.x.fillRect(130+(C.W-260)*hv/t,y+18,(C.W-260)*av/t,12);y+=92});return y}
+function cardPitch(C,X,Y,Wd,draw){const s=Wd/105,Hd=68*s,x=C.x;x.save();x.fillStyle="#2f7a46";x.fillRect(X,Y,Wd,Hd);x.strokeStyle="rgba(255,255,255,.75)";x.lineWidth=2;
+  x.strokeRect(X,Y,Wd,Hd);x.beginPath();x.moveTo(X+Wd/2,Y);x.lineTo(X+Wd/2,Y+Hd);x.stroke();x.beginPath();x.arc(X+Wd/2,Y+Hd/2,9.15*s,0,7);x.stroke();
+  x.strokeRect(X,Y+13.84*s,16.5*s,40.32*s);x.strokeRect(X+88.5*s,Y+13.84*s,16.5*s,40.32*s);draw((px,py)=>[X+px*s,Y+py*s],s);x.restore();return Hd}
+function drawPostCard(cv){
+  const t=PCARD.type;
+  if(t==="report"||t==="preview"&&!PCARD.key)return drawReportCard(cv,PCARD.short||reportPick()||MYCLUB);
+  const f=fxByKey(PCARD.key);if(!f)return;const ed=f.ed||{},[hc,ac]=pairCols(f.home,f.away),ma=MAX[PCARD.key],an=analysisForFixture(f.home,f.away);
+  if(t==="result"&&PCARD.size==="portrait"){drawMatchCard(cv,PCARD.key);return}
+  const C=cardBase(cv,kitOf(f,"home",ed),kitOf(f,"away",ed));
+  if(t==="result"){const off=document.createElement("canvas");drawMatchCard(off,PCARD.key);C.x.drawImage(off,(1080-1080*0.8)/2,0,1080*0.8,1350*0.8);return}
+  let y=cardHeader(C,f,{stats:CT("MATCH STATS","STATISTIK"),shots:CT("SHOT MAP","PETA TEMBAKAN"),zones:CT("ZONE CONTROL","PENGUASAAN ZONA"),potm:CT("PLAYER OF THE MATCH","PEMAIN TERBAIK"),preview:CT("PREVIEW","PRA-LAGA")}[t]||"");
+  const st=ed.stats||{},m=(sd,k)=>{const v=(st[sd]||{})[k];return v==null||v===""?null:+v};
+  const TB=ma?.teams,tb=(sd,b,k)=>TB?TB[sd][b]?.[k]??null:null;
+  const swap=an&&an.homeShort!==f.home,ax=(sd,k)=>an?an[((swap?otherSide(sd):sd)==="home"?"home":"away")+k]:null;
+  if(t==="stats"){y+=60;
+    const poss=sd=>m(sd,"possession")??(tb(sd,"shape","possession")!=null?100*tb(sd,"shape","possession"):null);
+    const xg=sd=>m(sd,"xg")??(ax(sd,"Xg")!=null&&an.shots?ax(sd,"Xg"):tb(sd,"attacking","xg"));
+    y=cardBars(C,y,[[CT("Possession","Penguasaan bola"),poss("home"),poss("away"),v=>v==null?"—":Math.round(v)+"%"],["xG",xg("home"),xg("away"),v=>v==null?"—":(+v).toFixed(2)],
+      [CT("Shots","Tembakan"),m("home","shots")??ax("home","Shots")??tb("home","attacking","shots"),m("away","shots")??ax("away","Shots")??tb("away","attacking","shots"),v=>v==null?"—":String(v)],
+      [CT("On target","Tepat sasaran"),m("home","shots_on")??ax("home","On"),m("away","shots_on")??ax("away","On"),v=>v==null?"—":String(v)],
+      [CT("Corners","Tendangan sudut"),m("home","corners"),m("away","corners"),v=>v==null?"—":String(v)],[CT("Free kicks","Tendangan bebas"),m("home","free_kicks"),m("away","free_kicks"),v=>v==null?"—":String(v)],
+      [CT("Passes","Umpan"),m("home","passes")??tb("home","passing","passes"),m("away","passes")??tb("away","passing","passes"),v=>v==null?"—":String(v)],
+      [CT("Yellow cards","Kartu kuning"),m("home","yellow")??(ed.cards||[]).filter(c=>c.side==="home"&&c.card==="yellow").length,m("away","yellow")??(ed.cards||[]).filter(c=>c.side==="away"&&c.card==="yellow").length,v=>v==null?"—":String(v)]],hc,ac);
+    C.T(CT("Sources: ","Sumber: ")+[hasStats(st)?"Sofascore":"",an&&an.shots?"Tagger":"",ma?"Track B":""].filter(Boolean).join(" · "),C.W/2,Math.min(y+10,C.H-120),22,{w:500,c:"#a9bcb0"})}
+  if(t==="shots"){const shots=an&&an.shotList&&an.shotList.length?an.shotList.map(s=>({...s,side:swap?otherSide(s.side):s.side})):TB?["home","away"].flatMap(sd=>(TB[sd].attacking.shot_list||[]).map(s=>({...s,side:sd,out:s.on?"on":"off"}))):[];
+    const Wd=C.W-120,Hd=cardPitch(C,60,y+30,Wd,(P,s)=>{shots.filter(q=>shotOut(q)!=="og").forEach(q=>{const [px,py]=q.side==="home"?[q.x,q.y]:[105-q.x,68-q.y],[X,Y]=P(px,py),o=shotOut(q),c=q.side==="home"?hc:ac,r=(0.9+Math.sqrt(Math.max(0,q.xg||0))*4.2)*s;
+      C.x.beginPath();C.x.arc(X,Y,r,0,7);if(o==="goal"||isOnT2(o)){C.x.globalAlpha=o==="goal"?1:.45;C.x.fillStyle=c;C.x.fill();C.x.globalAlpha=1}C.x.lineWidth=3;C.x.strokeStyle=c;C.x.stroke()})});
+    const xs=sd=>shots.filter(q=>q.side===sd&&shotOut(q)!=="og"),xg=sd=>xs(sd).reduce((a,q)=>a+(+q.xg||0),0);
+    y+=30+Hd+70;C.T(`${xs("home").length} ${CT("shots","tembakan")} · xG ${xg("home").toFixed(2)}`,C.W/2-40,y,32,{a:"right",c:hc==="#ffffff"?"#fff":"#fff"});C.T(`${xs("away").length} ${CT("shots","tembakan")} · xG ${xg("away").toFixed(2)}`,C.W/2+40,y,32,{a:"left"});
+    C.T(CT("Filled = goal · shaded = on target · bigger = higher xG","Penuh = gol · arsir = tepat sasaran · makin besar = xG makin tinggi"),C.W/2,y+56,22,{w:500,c:"#a9bcb0"});
+    C.T(an&&an.shotList&&an.shotList.length?CT("Tagged in the Pitchside Tagger","Ditandai di Pitchside Tagger"):CT("Track B automatic tracking (shots seen)","Pelacakan otomatis Track B"),C.W/2,y+92,22,{w:500,c:"#7fae92"})}
+  if(t==="zones"){const zc=ma?.zone_control_home_view;if(!zc){C.T(CT("No Track B data for this match","Belum ada data Track B"),C.W/2,y+200,32);cardFooter(C);return}
+    const Wd=C.W-120,Hd=cardPitch(C,60,y+30,Wd,(P,s)=>{for(let tt=0;tt<3;tt++)for(let c=0;c<3;c++){const v=zc[tt][c];if(v==null)continue;const [X,Y]=P(tt*35,c*68/3),w=35*s,h=68/3*s;
+      C.x.globalAlpha=.25+Math.abs(v-.5)*1.2;C.x.fillStyle=v>=.5?hc:ac;C.x.fillRect(X+2,Y+2,w-4,h-4);C.x.globalAlpha=1;C.T(Math.round(v*100)+"%",X+w/2,Y+h/2+12,34,{w:800})}});
+    y+=30+Hd+70;C.T(CT(`${byShort[f.home]?.name||f.home} attacking →  ·  % of passes in each zone`,`${byShort[f.home]?.name||f.home} menyerang →  ·  % umpan di tiap zona`),C.W/2,y,26,{w:600,c:"#c9d8cf",max:C.W-120})}
+  if(t==="potm"){const b=potm(f);if(!b){C.T(CT("Enter line-ups to rate players","Isi susunan pemain dulu"),C.W/2,y+200,32);cardFooter(C);return}
+    const team=sideTeam(f,b.side),p=playerAt(team,b.no,f.date),kc=kitOf(f,b.side,ed);
+    C.x.fillStyle=kc;C.x.beginPath();C.x.arc(C.W/2,y+190,120,0,7);C.x.fill();C.T("#"+b.no,C.W/2,y+225,100,{w:900,c:inkOn(kc)});
+    C.T((p&&(p.full_name||p.name))||"#"+b.no,C.W/2,y+380,52,{max:C.W-120});C.T(byShort[team]?.name||team,C.W/2,y+430,30,{w:600,c:"#a9bcb0"});
+    C.x.fillStyle=ratingCol(b.x.r);C.x.fillRect(C.W/2-90,y+470,180,96);C.T(b.x.r.toFixed(1),C.W/2,y+542,68,{w:900});
+    const ta=trackAPlayers(f,b.side)?.[String(b.no)];const facts=[];
+    const gl=(ed.goals||[]).filter(g=>g.side===b.side&&g.kind!=="own goal"&&String(g.scorer)===String(b.no)).length,as=(ed.goals||[]).filter(g=>g.side===b.side&&g.kind!=="own goal"&&String(g.assist)===String(b.no)).length;
+    if(gl)facts.push(`${gl} ${CT(gl>1?"goals":"goal","gol")}`);if(as)facts.push(`${as} assist`);facts.push(`${b.x.mins}'`);
+    if(ta){if(ta.xg)facts.push(`xG ${ta.xg.toFixed(2)}`);if(ta.xa)facts.push(`xA ${ta.xa.toFixed(2)}`);if(ta.kp)facts.push(`${ta.kp} ${CT("key passes","umpan kunci")}`);const d=(ta.tw||0)+(ta.int||0)+(ta.rec||0);if(d)facts.push(`${d} ${CT("ball wins","rebut bola")}`)}
+    C.T(facts.join("  ·  "),C.W/2,y+640,32,{w:600,max:C.W-100});C.T(CT("Hub rating — simple formula from goals, assists, cards, result","Rating Hub — rumus sederhana dari gol, assist, kartu, hasil")+(ta?CT(" and tagged events"," dan event Tagger"):""),C.W/2,y+690,20,{w:500,c:"#7fae92",max:C.W-100})}
+  if(t==="preview"){const sides=[["home",f.home],["away",f.away]];y+=50;
+    sides.forEach(([sd,s],i)=>{const X=i?C.W-130:130,a=i?"right":"left",res=clubResults(s).slice(-5),c=MA.clubs?.[s];
+      C.T(res.map(r=>r.res).join(" ")||"—",X,y,40,{a});const tr=curTable(byShort[s]?.group).find(r=>r.short===s);if(tr)C.T(`#${tr.rank} · ${tr.pts} pts`,X,y+50,28,{a,w:600,c:"#c9d8cf"});
+      if(c)C.T(`${CT("Poss.","Pengu.")} ${fmtP(c.avg.possession)} · xG ${c.avg.xg==null?"—":(+c.avg.xg).toFixed(2)}`,X,y+96,24,{a,w:500,c:"#a9bcb0"})});
+    C.T(CT("Form (last 5)","Performa (5 laga)"),C.W/2,y-4,22,{w:600,c:"#9fd4b3"});y+=170;
+    const h2h=DATA.fixtures.filter(x=>((x.home===f.home&&x.away===f.away)||(x.home===f.away&&x.away===f.home))&&x.hg!=null&&x!==f);
+    if(h2h.length){C.T(CT("Head to head","Pertemuan sebelumnya"),C.W/2,y,26,{w:700,c:"#9fd4b3"});h2h.slice(-3).forEach((x,i)=>C.T(`${x.round}: ${byShort[x.home]?.name||x.home} ${x.hg}–${x.ag} ${byShort[x.away]?.name||x.away}`,C.W/2,y+44+i*40,26,{w:500,max:C.W-120}));y+=44+Math.min(3,h2h.length)*40+30}
+    C.T(CT("Players to watch","Pemain yang perlu diwaspadai"),C.W/2,y,26,{w:700,c:"#9fd4b3"});y+=44;
+    sides.forEach(([sd,s],i)=>{const L=((DATA.players_to_watch||{})[s]?.players||[]).slice(0,3);L.forEach((p,j)=>C.T(`#${p.no} ${p.name}`,i?C.W-130:130,y+j*40,28,{a:i?"right":"left",w:600,max:420}))});
+    const n=DATA.next_match;if(n&&fxKey(f)===`${rnumOf(n.round)}_${n.home}_${n.away}`)C.T([n.date,n.time,n.venue].filter(Boolean).join(" · "),C.W/2,C.H-130,26,{w:600,c:"#e8f1eb",max:C.W-120})}
+  cardFooter(C);
+}
+function drawReportCard(cv,short){const c=byShort[short]||{name:short},C=cardBase(cv,c.color,c.away_color||c.color),ma=MA.clubs?.[short];
+  C.T(CT("OPPONENT PROFILE","PROFIL LAWAN"),C.W/2,80,30,{c:"#9fd4b3"});C.T(c.name,C.W/2,150,54,{max:C.W-100});
+  const st=curTable(c.group).find(r=>r.short===short);C.T(`Group ${c.group}${st?` · #${st.rank} · ${st.pts} pts · ${st.w}-${st.d}-${st.l}`:""}`,C.W/2,200,28,{w:600,c:"#c9d8cf"});
+  let y=290;const reads=reportReads(short).slice(0,4);
+  if(ma){const k=[["possession",CT("Possession","Penguasaan"),fmtP],["xg","xG",v=>v==null?"—":(+v).toFixed(2)],["ppda_cand","PPDA",fmtN,true],["def_height_m",CT("Defends at","Bertahan di"),fmtM]];
+    k.forEach(([kk,l,f,lo],i)=>{const X=135+i*270,r=maRank(short,kk,lo);C.T(f(ma.avg?.[kk]),X,y,46,{});C.T(l,X,y+40,22,{w:600,c:"#a9bcb0"});if(r)C.T(`#${r.r}/${r.n}`,X,y+72,22,{w:600,c:"#7fae92"})});y+=140}
+  C.x.font=`600 28px ${C.F}`;C.x.textAlign="left";C.x.fillStyle="#fff";
+  reads.forEach(r=>{const words=r.split(" ");let line="";const lines=[];words.forEach(w=>{const tt=line?line+" "+w:w;if(C.x.measureText(tt).width>C.W-200&&line){lines.push(line);line=w}else line=tt});if(line)lines.push(line);
+    C.x.fillStyle="#9fd4b3";C.x.fillText("•",90,y);C.x.fillStyle="#fff";lines.slice(0,3).forEach((l,i)=>C.x.fillText(l,120,y+i*38));y+=Math.min(3,lines.length)*38+22});
+  const L=((DATA.players_to_watch||{})[short]?.players||[]).slice(0,3);if(L.length&&y<C.H-220){C.T(CT("Players to watch","Pemain yang perlu diwaspadai"),C.W/2,y+20,26,{w:700,c:"#9fd4b3"});C.T(L.map(p=>`#${p.no} ${p.name}`).join("  ·  "),C.W/2,y+64,28,{w:600,max:C.W-100})}
+  cardFooter(C)}
+function openPostCards(kind,arg){
+  if(kind==="report"){PCARD.type="report";PCARD.short=arg;PCARD.key=null}else{PCARD.key=arg;const f=fxByKey(arg);PCARD.type=f&&f.hg!=null?"result":"preview";PCARD.short=null}
+  const d=document.createElement("div");d.className="askbg";
+  const types=PCARD.key?CARD_TYPES.filter(([k])=>k!=="report"):CARD_TYPES.filter(([k])=>k==="report");
+  d.innerHTML=`<div class="askbox" style="max-width:560px;max-height:94vh;overflow:auto">
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><select id="pcType" class="btn small">${types.map(([k,l])=>`<option value="${k}" ${k===PCARD.type?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="pcSize" class="btn small"><option value="portrait" ${PCARD.size==="portrait"?"selected":""}>1080×1350 (feed)</option><option value="square" ${PCARD.size==="square"?"selected":""}>1080×1080 (square)</option></select>
+      <select id="pcLang" class="btn small"><option value="en" ${PCARD.lang==="en"?"selected":""}>English</option><option value="id" ${PCARD.lang==="id"?"selected":""}>Bahasa Indonesia</option></select></div>
+    <canvas id="pcCv" style="width:100%;height:auto;border-radius:8px;display:block"></canvas>
+    <label class="note" style="display:block;margin:10px 0 4px" for="pcFoot">Footer text (your account or handle)</label><input id="pcFoot" style="width:100%;box-sizing:border-box;padding:8px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:6px">
+    <label class="note" style="display:block;margin:10px 0 4px" for="pcCap">Caption to paste with the post</label><textarea id="pcCap" rows="4" style="width:100%;box-sizing:border-box;padding:8px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:6px"></textarea>
+    <div class="askrow" style="margin-top:12px"><button class="btn" type="button" id="pcClose">Close</button><button class="btn" type="button" id="pcCopy">Copy caption</button><button class="btn primary" type="button" id="pcDl">Download PNG</button></div></div>`;
+  document.body.appendChild(d);const cv=$("#pcCv"),ft=$("#pcFoot");ft.value=MCARD.footer;
+  const draw=()=>{try{drawPostCard(cv)}catch(e){console.warn(e)}$("#pcCap").value=cardCaption()};draw();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+  $("#pcType").onchange=e=>{PCARD.type=e.target.value;draw()};$("#pcSize").onchange=e=>{PCARD.size=e.target.value;draw()};
+  $("#pcLang").onchange=e=>{PCARD.lang=e.target.value;try{localStorage.setItem("hub:card_lang",PCARD.lang)}catch(er){}draw()};
+  ft.oninput=()=>{MCARD.footer=ft.value;try{localStorage.setItem("hub:card_footer",ft.value)}catch(e){}draw()};
+  const close=()=>d.remove();$("#pcClose").onclick=close;d.addEventListener("click",e=>{if(e.target===d)close()});
+  $("#pcCopy").onclick=()=>{const v=$("#pcCap").value;try{navigator.clipboard.writeText(v).then(()=>toastHub("Caption copied"),()=>{$("#pcCap").select();toastHub("Select and copy the caption")})}catch(e){$("#pcCap").select()}};
+  $("#pcDl").onclick=()=>cv.toBlob(b=>{const f=PCARD.key?fxByKey(PCARD.key):null;const nm=f?`${String(f.round||"").replace(/\s+/g,"")}_${f.home}-${f.away}`:`${PCARD.short}_profile`;saveFile(`${nm}_${PCARD.type}_${PCARD.size}.png`,b)},"image/png");
+}
+function cardCaption(){
+  const tags="#LigaNusantara #SepakbolaIndonesia";
+  if(PCARD.type==="report"){const c=byShort[PCARD.short]||{name:PCARD.short};return CT(`Opponent profile: ${c.name}. How they play, in numbers from broadcast tracking. ${tags}`,`Profil lawan: ${c.name}. Cara mereka bermain, dalam angka dari pelacakan siaran. ${tags}`)}
+  const f=fxByKey(PCARD.key);if(!f)return"";const H=byShort[f.home]?.name||f.home,A=byShort[f.away]?.name||f.away;
+  if(f.hg==null)return CT(`${f.round}: ${H} vs ${A}${f.date?" — "+f.date:""}. Form, head to head and players to watch. ${tags}`,`${f.round}: ${H} vs ${A}${f.date?" — "+f.date:""}. Performa, rekor pertemuan dan pemain kunci. ${tags}`);
+  const base=CT(`${f.round}: ${H} ${f.hg}–${f.ag} ${A}.`,`${f.round}: ${H} ${f.hg}–${f.ag} ${A}.`);
+  const more={stats:CT(" The numbers behind the result."," Angka di balik hasil laga."),shots:CT(" Every shot, sized by xG."," Semua tembakan, ukuran = xG."),zones:CT(" Who controlled which part of the pitch."," Siapa menguasai area mana."),potm:(()=>{const b=potm(f);if(!b)return"";const p=playerAt(sideTeam(f,b.side),b.no,f.date);return CT(` Player of the match: ${p?p.name:"#"+b.no} (${b.x.r.toFixed(1)}).`,` Pemain terbaik: ${p?p.name:"#"+b.no} (${b.x.r.toFixed(1)}).`)})()}[PCARD.type]||"";
+  return`${base}${more} ${tags}`;
+}
+
 function renderAnalysisDetail(id){
   const a=analyses.find(x=>x.id===id);if(!a)return`<div class="empty">Analysis not found.</div>`;
   const seen=new Set((a.shotList||[]).map(s=>String(s.half)));
@@ -1618,10 +2566,10 @@ function renderAnalysisDetail(id){
       <div><div class="k">xG</div><div class="v mono">${m.hx.toFixed(2)} – ${m.ax.toFixed(2)}</div></div>
       <div><div class="k">Shots</div><div class="v mono">${m.hs} – ${m.as}</div></div>
       <div><div class="k">On target</div><div class="v mono">${m.hon} – ${m.aon}</div></div>
+      ${a.homeXa!=null?`<div><div class="k">xA</div><div class="v mono">${(+a.homeXa).toFixed(2)} – ${(+a.awayXa).toFixed(2)}</div></div>`:""}
     </div>`:`<p class="note">Not tagged yet — import the Tagger CSV for shots and xG.</p>`}</div>
-    ${tagged?`<h3 style="font-size:16px;text-transform:uppercase;margin:12px 0 6px">Shot map${anPeriod==="all"?"":" — "+esc(lbl[anPeriod])}</h3>
-    <div class="card">${shotMap(a,m.sh)}</div>
-    <p class="note" style="margin-top:8px">Circle size = xG, filled = goal. ${esc(a.home)} attacks right, ${esc(a.away)} left. Open the full match in the Pitchside Tagger for passes, xT and reels.</p>`:""}
+    ${tagged?taShotsBlock(a,m.sh,{title:"Shots"+(anPeriod==="all"?"":" — "+lbl[anPeriod])})+(anPeriod==="all"?taSetPiecesBlock(a)+taPlayersBlock(a,null):"")
+      +`<p class="note" style="margin-top:8px">${esc(a.home)} attacks right, ${esc(a.away)} left. Open the full match in the Pitchside Tagger for passes, xT and reels.${a.players?"":" Re-import the Tagger CSV to add players, xA, set pieces and shot detail."}</p>`:""}
     ${trackingSection(a,anPeriod,lbl)}`;
 }
 function pct(v){return v==null?"—":Math.round(v*100)+"%"}
@@ -1736,31 +2684,45 @@ async function importCsv(text){
     const rows=parseCSV(String(text));const head=rows.shift().map(h=>h.trim());const ix=n=>head.indexOf(n);
     if(ix("event")<0){toast("That doesn't look like a Tagger CSV");return}
     const g=(r,n)=>ix(n)<0?"":String(r[ix(n)]??"").trim();
+    const num=v=>{if(v===""||v==null)return null;const n=+v;return Number.isFinite(n)?n:null};
     const matchId=g(rows[0],"match_id")||("m"+Date.now()), matchName=g(rows[0],"match_name");
-    const side={home:{xg:0,shots:0,on:0,goals:0,name:""},away:{xg:0,shots:0,on:0,goals:0,name:""}};
-    const shotList=[];
+    const side={home:{xg:0,shots:0,on:0,goals:0,xa:0,xt:0,name:""},away:{xg:0,shots:0,on:0,goals:0,xa:0,xt:0,name:""}};
+    const shotList=[],setPieces=[],players={home:{},away:{}},byId={};
+    const P=(sd,no)=>{no=no||"?";return players[sd][no]||(players[sd][no]={sh:0,g:0,xg:0,xa:0,kp:0,xt:0,pa:0,po:0,prog:0,box:0,tk:0,tw:0,int:0,rec:0,clr:0})};
+    rows.forEach(r=>{const id=g(r,"id");if(id)byId[id]=r});
     rows.forEach(r=>{
-      const sd=g(r,"side")==="away"?"away":"home", team=g(r,"team");
-      if(team)side[sd].name=team;
-      if(g(r,"event")==="shot"){
-        const xg=parseFloat(g(r,"xg"))||0, out=g(r,"outcome"), goal=out==="goal";
-        const on=goal||out==="on target";
-        side[sd].shots++;side[sd].xg+=xg;if(on)side[sd].on++;if(goal)side[sd].goals++;
-        shotList.push({side:sd,x:parseFloat(g(r,"x"))||0,y:parseFloat(g(r,"y"))||0,xg,goal,on,half:parseInt(g(r,"half"))||1});
-      }
+      const sd=g(r,"side")==="away"?"away":"home", team=g(r,"team"), ev=g(r,"event"), pl=g(r,"player");
+      if(!ev)return;if(team)side[sd].name=team;
+      if(ev==="shot"){
+        const xg=parseFloat(g(r,"xg"))||0, out=OUTCODE[g(r,"outcome")]||(g(r,"outcome")==="goal"?"goal":"off"), og=out==="og", goal=out==="goal"||og, on=isOnT2(out);
+        if(!og){side[sd].shots++;side[sd].xg+=xg;if(on)side[sd].on++;const p=P(sd,pl);p.sh++;p.xg+=xg;if(out==="goal")p.g++}
+        if(goal)side[sd].goals++;
+        const ar=byId[g(r,"assist_event_id")];let ast="";
+        if(ar&&!og&&(g(ar,"side")||"home")===g(r,"side")){ast=g(ar,"player");const p=P(sd,ast);p.kp++;p.xa+=xg;side[sd].xa+=xg}
+        shotList.push({side:sd,x:parseFloat(g(r,"x"))||0,y:parseFloat(g(r,"y"))||0,xg,goal,on,out,half:parseInt(g(r,"half"))||1,p:pl,ast,
+          sit:g(r,"situation")||"open",body:g(r,"body_part"),ex:num(g(r,"end_x")),ey:num(g(r,"end_y")),gy:num(g(r,"goal_y")),gz:num(g(r,"goal_z")),gkx:num(g(r,"gk_x")),gky:num(g(r,"gk_y")),
+          t:num(g(r,"video_seconds")),clock:num(g(r,"match_seconds"))});
+      }else if(ev==="pass"||ev==="cross"){
+        const ok=g(r,"outcome")==="complete",p=P(sd,pl),xt=parseFloat(g(r,"xt_added"))||0;p.pa++;if(ok)p.po++;p.xt+=xt;side[sd].xt+=xt;
+        if(g(r,"progressive")==="1")p.prog++;if(g(r,"into_box")==="1")p.box++;
+        const sit=g(r,"situation");if(["corner","fk","throw","gk"].includes(sit))setPieces.push({side:sd,kind:sit,p:pl,ok,x:num(g(r,"x")),y:num(g(r,"y")),ex:num(g(r,"end_x")),ey:num(g(r,"end_y")),half:parseInt(g(r,"half"))||1});
+      }else if(ev==="tackle"){const p=P(sd,pl);p.tk++;if(g(r,"outcome")==="won")p.tw++}
+      else if(ev==="interception")P(sd,pl).int++;else if(ev==="recovery")P(sd,pl).rec++;else if(ev==="clearance")P(sd,pl).clr++;
     });
     if(!shotList.length){toast("No shots found in that CSV");return}
+    const rnd=o=>{Object.values(o).forEach(sd=>Object.values(sd).forEach(p=>{p.xg=Math.round(p.xg*1000)/1000;p.xa=Math.round(p.xa*1000)/1000;p.xt=Math.round(p.xt*10000)/10000}));return o};
     const a={id:matchId,matchName,home:side.home.name||"Home",away:side.away.name||"Away",
       homeShort:resolveShort(side.home.name),awayShort:resolveShort(side.away.name),
       hg:side.home.goals,ag:side.away.goals,homeXg:side.home.xg,awayXg:side.away.xg,
       homeShots:side.home.shots,awayShots:side.away.shots,homeOn:side.home.on,awayOn:side.away.on,
-      shots:side.home.shots+side.away.shots,shotList,importedAt:Date.now()};
+      homeXa:side.home.xa,awayXa:side.away.xa,homeXt:side.home.xt,awayXt:side.away.xt,
+      shots:side.home.shots+side.away.shots,shotList,setPieces,players:rnd(players),importedAt:Date.now()};
     const prev=analyses.find(x=>x.id===a.id)||analyses.find(x=>x.homeShort&&x.homeShort===a.homeShort&&x.awayShort===a.awayShort);
     if(prev?.tracking){a.tracking=prev.tracking;if(prev.id!==a.id)await Store.del(prev.id)}
     await Store.save(a);analyses=await Store.list();
     toast(`Imported ${a.home} ${a.hg}–${a.ag} ${a.away}`);
     view={tab:"analysis",analysis:a.id};render();window.scrollTo(0,0);
-  }catch(err){toast("Could not read that CSV")}
+  }catch(err){console.warn(err);toast("Could not read that CSV")}
 }
 })();
 </script>

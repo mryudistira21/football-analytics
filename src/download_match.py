@@ -105,9 +105,14 @@ def format_selector(min_height: int, height: int, fps: int) -> str:
     return f"bv*{h}+ba/b{h}"
 
 
-# Pick, among streams allowed by the selector: highest resolution, then H.264
-# (so a same-res H.264 beats VP9), then lower fps (smaller files), then AAC/mp4.
-FORMAT_SORT = ["res", "vcodec:h264", "+fps", "acodec:aac", "ext:mp4:m4a"]
+# Pick, among streams allowed by the selector: the resolution closest to the
+# preferred height (the largest at or below it, else the smallest above it), then
+# H.264 (a same-res H.264 beats VP9), then lower fps (smaller files), then AAC/mp4.
+def format_sort(height: int) -> list[str]:
+    return [f"res:{height}", "vcodec:h264", "+fps", "acodec:aac", "ext:mp4:m4a"]
+
+
+FORMAT_SORT = format_sort(720)   # kept for callers that import the old constant
 
 
 def video_heights(info: dict) -> list[int]:
@@ -185,7 +190,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Download a match video for tagging.")
     ap.add_argument("url")
     ap.add_argument("--min-height", type=int, default=480, help="minimum video height (default 480)")
-    ap.add_argument("--height", type=int, default=720, help="maximum video height (default 720)")
+    ap.add_argument("--height", type=int, default=720, help="preferred (and by default maximum) video height (default 720)")
+    ap.add_argument("--max-height", type=int, default=0,
+                    help="accept up to this height when --height isn't offered (e.g. 1080 when a video has no 720p); "
+                         "0 = same as --height. The closest to --height is picked.")
     ap.add_argument("--fps", type=int, default=0, help="max frame rate (0 = no cap; an FPS cap can exclude HD-only 60fps formats)")
     ap.add_argument("--start", help="start time mm:ss or hh:mm:ss (download only a part)")
     ap.add_argument("--end", help="end time mm:ss or hh:mm:ss")
@@ -201,6 +209,7 @@ def main() -> int:
     a = ap.parse_args()
     if a.min_height < 1 or a.min_height > a.height:
         ap.error("--min-height must be positive and <= --height")
+    a.max_height = max(a.height, a.max_height or a.height)
 
     try:
         import yt_dlp
@@ -247,8 +256,8 @@ def main() -> int:
     stem = a.name or "%(title).80B"
     opts = {
         **base_opts,
-        "format": format_selector(a.min_height, a.height, a.fps),
-        "format_sort": FORMAT_SORT,
+        "format": format_selector(a.min_height, a.max_height, a.fps),
+        "format_sort": format_sort(a.height),
         "merge_output_format": "mp4",
         "outtmpl": str(out_dir / f"{stem}.%(ext)s"),
         "restrictfilenames": a.name is None,
@@ -279,11 +288,11 @@ def main() -> int:
             print(f"-> client {label}: {short_error(e)}; trying the next client ...")
             continue
         hs = video_heights(raw)
-        if not any(a.min_height <= h <= a.height for h in hs):
+        if not any(a.min_height <= h <= a.max_height for h in hs):
             tried.append((label, hs, "nothing in range"))
             ydl.close()
             print(f"-> client {label}: heights {', '.join(map(str, hs)) or 'none'} "
-                  f"(none in {a.min_height}-{a.height}p); trying the next client ...")
+                  f"(none in {a.min_height}-{a.max_height}p); trying the next client ...")
             continue
         try:
             info = ydl.process_ie_result(raw, download=False)
@@ -296,7 +305,7 @@ def main() -> int:
         break
 
     if chosen is None:
-        print(f"\nNo YouTube client offered a {a.min_height}p-{a.height}p format for this video. Tried:")
+        print(f"\nNo YouTube client offered a {a.min_height}p-{a.max_height}p format for this video. Tried:")
         for label, hs, why in tried:
             heights = ", ".join(map(str, hs)) if hs else "-"
             print(f"  {label:<16} heights: {heights:<28} {why}")
@@ -334,7 +343,12 @@ def main() -> int:
         print("Download finished but the merged output file could not be located in", out_dir)
         return 1
     fps = info.get("fps")
+    got_h = info.get("height") or 0
     print(f"\nSaved: {path}")
+    if got_h and got_h < a.min_height:
+        print(f"ERROR: the file is {got_h}p, below the {a.min_height}p minimum. Delete it and retry "
+              "(update yt-dlp, check the PO-token provider, or pass --cookies).")
+        return 3
     print(f"{info.get('width')}x{info.get('height')} @ {fps} fps, codec {info.get('vcodec')}, "
           f"{gb(path.stat().st_size)} (client {label})")
     over_fps = a.fps and fps and fps > a.fps + 1

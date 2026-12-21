@@ -41,6 +41,11 @@ hub/scouting_teams.json
 site/scouting_teams.json
 hub/club_recommendations.json
 site/club_recommendations.json
+hub/match_analysis.json
+site/match_analysis.json
+site/data.json
+# the review database lives at the repo root on the laptop
+/football.db
 
 #File
 *.pdf

@@ -37,7 +37,7 @@ For constant-frame-rate files, `video_seconds` is approximately `frame / fps`; f
 ## 4. Event CSV (Track A, Pitchside Tagger export)
 One row per event; coordinates in the **team** frame.
 
-`match_id, match_name, id, half, match_clock, match_seconds, video_seconds, team, side, player, player_name, event, outcome, receiver, receiver_name, x, y, end_x, end_y, body_part, situation, assist_event_id, xg, xt_added, progressive, into_box, review, source, candidate_id, track_id, track_to`
+`match_id, match_name, id, half, match_clock, match_seconds, video_seconds, team, side, player, player_name, event, outcome, receiver, receiver_name, x, y, end_x, end_y, body_part, situation, assist_event_id, xg, xt_added, progressive, into_box, review, source, candidate_id, track_id, track_to, foot_side, goal_y, goal_z, gk_x, gk_y`
 
 - `source`: `manual` (tagged by hand) or `trackb` (an accepted Track B candidate). `candidate_id`, `track_id`, `track_to` link a `trackb` event back to its candidate and Track B tracks. The Tagger downloads this as `<match_id>_events.csv`.
 
@@ -46,7 +46,10 @@ One row per event; coordinates in the **team** frame.
 - `match_id` is the stable id both tracks share (the Tagger's internal match id, e.g. `m8f3k2ab`); `match_name` is the display name only. Join across tracks on `match_id`, never on the name.
 - `team` is the team name; `side` is `home` or `away` (use `side` to join with tracking).
 - `event`: `pass, cross, shot, tackle, interception, recovery, clearance, foul`
-- `outcome`: `complete, incomplete` (pass/cross) · `goal, on target, off target, blocked` (shot) · `won, lost` (tackle) · `complete` (others)
+- `outcome`: `complete, incomplete` (pass/cross) · shot: `goal`, `saved` (by the keeper), `cleared off the line`, `blocked`, `wide`, `over the bar`, `hit the woodwork`, `own goal`, and from older files `on target` (= saved) and `off target` (no detail) · `won, lost` (tackle) · `complete` (others). On target = goal, saved, cleared off the line. Off target = wide, over the bar, hit the woodwork, off target. An `own goal` row is the attack that forced it in: it counts for that side's score but not in shots, xG, xA or the player's goals.
+- `situation`: shots `open, corner` (phase after a corner), `sp` (after another set piece), `fk` (direct free kick), `pen`; passes and crosses `open, corner, fk, throw, gk` (goal kick). Set-piece analysis reads passes/crosses with `corner` or `fk` and shots with `corner`, `sp` or `fk`.
+- Shots: `end_x, end_y` = where the ball ended up (blocked, saved, crossed the line), optional. `goal_y, goal_z` = where it went in the goal mouth, seen from the shooter: metres from the left post (0–7.32 inside the frame, below 0 / above 7.32 = wide) and height (0–2.44 under the bar, above = over). `gk_x, gk_y` = the goalkeeper's position at the shot, team frame. All optional.
+- `xg` on an `own goal` row is filled but must be left out of xG totals. xA = sum of the `xg` of shots whose `assist_event_id` is that pass; `xt_added` is the pass value (expected threat added by a completed pass).
 - `player`, `receiver`: shirt numbers as text; empty when unknown.
 
 ## 5. Tracking CSV (Track B)
@@ -120,6 +123,18 @@ Written when Track B runs with `--read-numbers` (easyocr). One row per track tha
 ## 6d. Database — `<root>/football.db` (SQLite)
 
 Built by `scripts/save_to_db.py` (called by `run_match.py` at the end of a local run). Tables: `matches, tracking, moments, candidates (+ review_status, event_id, priority, linked), team_physical, player_physical, counter_press (+ views v_team_physical, v_counter_press — older databases get the two new columns automatically), track_map, events, team_metrics, team_heatmaps, ingests`; views `v_review_progress, v_player_events, v_team_half`. Re-saving a match replaces that match's rows. Column names follow sections 4–6c.
+
+## 6i. Match analysis — `data/match_analysis.json` (schema `match_analysis_v1`)
+
+Written by `scripts/build_match_analysis.py` from `football.db` (event candidates priority 1–2, `team_metrics`, `team_heatmaps`, `team_physical`) + the config. Read by the hub (match page, Analysis → Match overview, club summary, scouting) and `site/matchday_review.html`.
+
+- `matches.<match_id>`: `round, group, date, home, away, home_short, away_short, fx_key` (the hub's fixture key `<round#>_<HOME>_<AWAY>`), `score, score_source (manual|config|db|ileague), n_candidates, grade (good|partial|weak), grade_why, video_url, periods_video {period: [start_s, end_s]} (video seconds, so a candidate's `t` links to `video_url&t=`), quality, territory_home_view, zone_control_home_view` (3×3 `[third][channel]`, home team's share of passes started there, home attacking →), `teams.home|away` with `passing` (incl. `xt` pass value, `xt_per_pass`, `key_passes`), `possession_area` {zones[third][channel], by_third, by_channel}, attacking {…, shot_list [{x,y,on,p,t,box,xg,ast}], xg, xg_per_shot, xa, key_pass_list [{x,y,ex,ey,xa,t,p,cross}]}, defending {…, ppda_cand, ppda_proxy, def_list}, goalkeeping (incl. `xg_faced`), shape, physical, heatmap, by_period`, and `manual_stats` when the hub has Sofascore stats for that fixture.
+- `clubs.<SHORT>`: `n, record, avg` (per-match means of the keys above), `zones`, `heatmap` (normalised), `matches`.
+- Team frame as §6b: thirds at 35 / 70 m, channels at 22.7 / 45.3 m, `channel 0` = the team's left. Add keys, never rename.
+
+## 6j. Hand-entered match stats (hub → `data/match_events.json`)
+
+`matches.<fx_key>.stats = {level: "full"|"basic"|"", src: "<sofascore link>", home: {…}, away: {…}}`. Keys (numbers only, any may be missing): `possession` (%), `xg`, `big_chances`, `shots`, `saves`, `corners`, `fouls`, `free_kicks`, `yellow`, `red`, `shots_on`, `hit_woodwork`, `shots_off`, `shots_blocked`, `shots_in_box`, `shots_out_box`, `big_chances_scored`, `big_chances_missed`, `through_balls`, `touches_in_box`, `fouled_final_third`, `offsides`, `passes_acc`, `passes`, `throw_ins`, `final_third_entries`, `long_balls_acc`, `long_balls`, `crosses_acc`, `crosses`, `duels_pct`, `dispossessed`, `ground_duels_won`, `ground_duels`, `aerial_won`, `aerial`, `dribbles_won`, `dribbles`, `tackles_won_pct`, `tackles`, `interceptions`, `recoveries`, `clearances`, `errors_shot`, `errors_goal`, `goals_prevented`, `big_saves`, `high_claims`, `punches`, `goal_kicks`. `level: "basic"` = the match has no published stats (events only).
 
 ## 7. Resource rules (both tracks)
 - **Stream, don't hoard:** read video frame by frame, write CSV rows as you go (append mode), never hold the whole match in memory.

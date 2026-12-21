@@ -192,26 +192,40 @@ print(f"fixtures: +{added} from the match config / PERSIBA run-in / schedule ({l
 fixtures.sort(key=lambda f: (_rnum(f.get("round")), f.get("date") or "", f["home"]))
 hub["fixtures"] = fixtures
 
-# ---- status: analysis pipeline (Group B only), rebuilt from config + runs/ ----
+# ---- status: analysis pipeline (all groups), rebuilt from config + runs/ + football.db ----
 # stages use the hub renderer's vocabulary: analysed / queued / ready / needs_times / not_set_up
 tracked = set()
+reported = set()
 for d in RUNS.glob("*/report/*_team_report.json"):
     tracked.add(d.parent.parent.name)
+    reported.add(d.parent.parent.name)
 for d in RUNS.glob("*/"):
     if list(d.glob("*_tracking.csv")):
         tracked.add(d.name)
+# The laptop keeps every processed match in football.db even after runs/ is cleaned up,
+# and the replay index lists matches whose tracking was turned into a 2D replay.
+import os, sqlite3
+_db = Path(os.environ.get("FOOTBALL_DB") or ROOT / "football.db")
+if _db.exists():
+    try:
+        _con = sqlite3.connect(str(_db))
+        for (mid,) in _con.execute("select distinct match_id from team_metrics"):
+            tracked.add(mid); reported.add(mid)
+        _con.close()
+    except sqlite3.Error as e:
+        print(f"  (could not read {_db.name}: {e})")
+for _m in (json.loads((ROOT / "site" / "replay" / "index.json").read_text(encoding="utf-8")).get("matches", [])
+           if (ROOT / "site" / "replay" / "index.json").exists() else []):
+    tracked.add(_m.get("id"))
 
 nm = hub.get("next_match", {})
 next_opp = next((s for s in (nm.get("home"), nm.get("away")) if s and s != "BTL"), None)
 
 status = []
 for m in matches:
-    if m.get("group") != "B":          # the Analysis-status tab is Group B only
-        continue
     mid = m.get("match_id")
     h, a = short_of(m["home"]), short_of(m["away"])
-    has_report = bool(mid and (RUNS / mid / "report").exists() and
-                      list((RUNS / mid / "report").glob("*_team_report.json")))
+    has_report = bool(mid and mid in reported)
     is_tracked = bool(mid and mid in tracked)
     has_video = bool(m.get("video_url") and str(m.get("video_url")).startswith("http"))
     has_periods = bool(m.get("periods", {}).get("1"))
@@ -232,7 +246,7 @@ for m in matches:
     elif next_opp and next_opp in (h, a):
         rel = ["next opponent"] + why
     status.append({
-        "match_id": mid, "date": m.get("date", ""), "round": m.get("round", ""),
+        "match_id": mid, "date": m.get("date", ""), "round": m.get("round", ""), "group": m.get("group", ""),
         "home": h, "away": a,
         "hg": (m["score"][0] if m.get("score") else None),
         "ag": (m["score"][1] if m.get("score") else None),
@@ -322,7 +336,7 @@ hub["note"] = ("Standings: ileague.id table (through Pekan 8, snapshot 2026-12-1
                "(through ~Pekan 4) pending the ileague top-skor page. Status = Track B pipeline.")
 
 HUB.write_text(json.dumps(hub, ensure_ascii=False, indent=1), encoding="utf-8")
-nt = sum(1 for s in status if s["stage"] in ("tracked", "tracking"))
+nt = sum(1 for s in status if s["stage"] in ("analysed", "queued"))
 print(f"standings: A={len(standings['A'])} B={len(standings['B'])} C={len(standings['C'])}")
 print(f"fixtures: {len(fixtures)} (R8 added)")
 print(f"status: {len(status)} rows, {nt} tracked")
