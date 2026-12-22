@@ -145,3 +145,14 @@ Import the Tagger CSV **and** `report/<id>_team_report.json` (one or both, any o
 2. Double-click **`Siapkan Kaggle.bat`** (or `python scripts/sync_schedule.py [--rounds 9,10] [--group B]`). It adds every played match with a link and half times to `matches/persiba_2026-27.json` (existing match_ids are kept; a different link or time is reported, not overwritten — `--update` to take the sheet's), warns about odd half lengths, and prints `MATCHES = [...]` blocks per Kaggle account, newest round and PERSIBA / Group B first, 6 matches per commit. With `D:\Video-Bola-Analis\football.db` present it also skips matches already in the database.
 3. Commit and push the config to `main` — the Kaggle notebook clones `main`.
 4. Kaggle: one block per commit (cell 1 `MATCHES`), *Save Version → Save & Run All (Commit)*. Download `deliverables/*.zip` → **Simpan ke Database.bat** → **Rebuild Data.bat**. Set **Track B** = `Yes` in the sheet and *Ran on* on the hub's Status page.
+
+## Upcoming rounds and other matches (Pitchside Tagger)
+
+- `scripts/sync_schedule.py` also writes `matches/schedule_2026-27.json`: every match in `linus_match.xlsx`,
+  upcoming rounds included. The Tagger lists them in **New match → Prefill from a fixture** (filter by week and
+  group). Track B still runs only from `persiba_2026-27.json`; a match moves there once the sheet has its link and half times.
+- **Other matches** (friendlies, cups, other leagues): in the Tagger choose *＋ Another match*, type the teams, then
+  *Save to Other matches* — it is kept with your Tagger data. To run Track B on one, add it to
+  `matches/other_matches.json` (same fields as the league config); `run_match.py --config matches/other_matches.json`
+  and the Kaggle notebook both read it.
+

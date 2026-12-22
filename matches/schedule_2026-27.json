@@ -1,0 +1,1944 @@
+{
+ "season": "LIGA_NUSANTARA_2026-27",
+ "source": "linus_match.xlsx via scripts/sync_schedule.py",
+ "notes": [
+  "Every match in the schedule sheet, upcoming ones too. Read by the Pitchside Tagger (New match → Prefill from a fixture). Track B does NOT run from this file: it runs from persiba_2026-27.json (status 'ready' = already there)."
+ ],
+ "matches": [
+  {
+   "round": "Pekan 1",
+   "group": "A",
+   "home": "Batavia FC",
+   "away": "Persikotas Nusantara",
+   "stadion": "Kebogiro",
+   "date": "2026-11-13",
+   "score": [
+    3,
+    2
+   ],
+   "match_id": "batavia_persikotas_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Pesik Kuningan",
+   "stadion": "Benteng Reborn",
+   "date": "2026-11-13",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persikota_pesik_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Pekanbaru FC",
+   "stadion": "Wibawa Mukti",
+   "date": "2026-11-13",
+   "score": [
+    0,
+    5
+   ],
+   "status": "played"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Gresik United FC",
+   "stadion": "Sultan Agung",
+   "date": "2026-11-13",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persiba_gresik_20261113",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Persipa Pati",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2026-11-13",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persibo_persipa_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persinga Ngawi",
+   "stadion": "Manahan",
+   "date": "2026-11-13",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "persika_persinga_20261113",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Gelora Soepriadi",
+   "date": "2026-11-14",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "psf_persibangga_20261114",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Pasuruan United",
+   "stadion": "Kebogiro",
+   "date": "2026-11-14",
+   "score": [
+    1,
+    4
+   ],
+   "match_id": "donggala_pasuruan_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Persikutim Patriot United",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2026-11-14",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "perseden_persikutim_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Persinab FC",
+   "stadion": "Pasiran",
+   "date": "2026-11-14",
+   "score": [
+    3,
+    0
+   ],
+   "match_id": "persekabpas_persinab_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 1",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "PS Ngada",
+   "stadion": "Gelora Bangkalan",
+   "date": "2026-11-14",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "persipani_psngada_r1",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Trisanja",
+   "date": "2026-11-17",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "persekat_persikota_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "Pekanbaru FC",
+   "stadion": "Galuh Ciamis",
+   "date": "2026-11-17",
+   "score": [
+    0,
+    2
+   ],
+   "match_id": "persikotas_pekanbaru_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Kebogiro",
+   "date": "2026-11-17",
+   "score": [
+    3,
+    0
+   ],
+   "match_id": "pesik_persitara_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persika Karanganyar",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-11-17",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "gresik_persika_20261117",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "B",
+   "home": "Persipa Pati",
+   "away": "PERSIBA Bantul",
+   "stadion": "Moch. Soebroto",
+   "date": "2026-11-17",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "persipa_persiba_20261117",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Trisanja",
+   "date": "2026-11-18",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persibangga_persibo_20261118",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-11-18",
+   "score": [
+    1,
+    2
+   ],
+   "match_id": "persinga_psf_20261118",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Donggala United FC",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-11-18",
+   "score": [
+    3,
+    3
+   ],
+   "match_id": "psngada_donggala_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Persekabpas",
+   "stadion": "UNS",
+   "date": "2026-11-18",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "pasuruan_persekabpas_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Persipani Paniai",
+   "stadion": "Kudungga Sangatta",
+   "date": "2026-11-18",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persikutim_persipani_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 2",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Perseden Denpasar",
+   "stadion": "Brawijaya",
+   "date": "2026-11-18",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persinab_perseden_r2",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2026-11-21",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "pekanbaru_persikota_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Batavia FC",
+   "stadion": "Wibawa Mukti",
+   "date": "2026-11-21",
+   "score": [
+    0,
+    11
+   ],
+   "match_id": "persitara_batavia_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "Persekat",
+   "stadion": "Kebogiro",
+   "date": "2026-11-21",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "pesik_persekat_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Persika Karanganyar",
+   "stadion": "Sultan Agung",
+   "date": "2026-11-21",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persiba_persika_20261121",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Gresik United FC",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2026-11-22",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persibo_gresik_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-11-22",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persinga_persibangga_20261122",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "B",
+   "home": "Persipa",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Moch. Soebroto",
+   "date": "2026-11-22",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persipa_psf_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Perseden Denpasar",
+   "stadion": "Kebogiro",
+   "date": "2026-11-22",
+   "score": [
+    1,
+    3
+   ],
+   "match_id": "donggala_perseden_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Persinab FC",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-11-22",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "psngada_persinab_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Persipani Paniai",
+   "stadion": "Pasiran",
+   "date": "2026-11-22",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persekabpas_persipani_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 3",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Pasuruan United",
+   "stadion": "Kudungga Sangatta",
+   "date": "2026-11-22",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persikutim_pasuruan_r3",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "A",
+   "home": "Batavia FC",
+   "away": "Pesik Kuningan",
+   "stadion": "Kebogiro",
+   "date": "2026-11-25",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "batavia_pesik_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Persikotas Nusantara",
+   "stadion": "Trisanja",
+   "date": "2026-11-25",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persekat_persikotas_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Banten International Stadium",
+   "date": "2026-11-25",
+   "score": [
+    7,
+    0
+   ],
+   "match_id": "persikota_persitara_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-11-26",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "gresik_persibangga_20261126",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Persinga Ngawi",
+   "stadion": "Sultan Agung",
+   "date": "2026-11-26",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persiba_persinga_20261126",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persipa",
+   "stadion": "Manahan",
+   "date": "2026-11-26",
+   "score": [
+    3,
+    1
+   ],
+   "match_id": "persika_persipa_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Gelora Soepriadi",
+   "date": "2026-11-26",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "psf_persibo_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Persikutim Patriot United",
+   "stadion": "Kebogiro",
+   "date": "2026-11-26",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "donggala_persikutim_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Pasuruan United",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2026-11-26",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "perseden_pasuruan_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "PS Ngada",
+   "stadion": "Pasiran",
+   "date": "2026-11-26",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persekabpas_psngada_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 4",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Persinab FC",
+   "stadion": "Gelora Bangkalan",
+   "date": "2026-11-26",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persipani_persinab_r4",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "Pesik Kuningan",
+   "stadion": "Galuh Ciamis",
+   "date": "2026-11-29",
+   "score": [
+    3,
+    2
+   ],
+   "match_id": "persikotas_pesik_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Batavia FC",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2026-11-30",
+   "score": [
+    3,
+    0
+   ],
+   "match_id": "pekanbaru_batavia_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Trisanja",
+   "date": "2026-11-30",
+   "score": [
+    8,
+    2
+   ],
+   "match_id": "persekat_persitara_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persipa",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-11-30",
+   "score": [
+    3,
+    0
+   ],
+   "match_id": "gresik_persipa_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persiba Bantul",
+   "stadion": "Trisanja",
+   "date": "2026-11-30",
+   "score": [
+    1,
+    3
+   ],
+   "match_id": "persibangga_persiba_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Manahan",
+   "date": "2026-11-30",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persika_psf_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-11-30",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persinga_persibo_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "PS Ngada",
+   "stadion": "UNS",
+   "date": "2026-11-30",
+   "score": [
+    3,
+    2
+   ],
+   "match_id": "pasuruan_psngada_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Persekabpas",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2026-11-30",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "perseden_persekabpas_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Persikutim Patriot United",
+   "stadion": "Brawijaya",
+   "date": "2026-11-30",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persinab_persikutim_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 5",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Donggala United FC",
+   "stadion": "Gelora Bangkalan",
+   "date": "2026-11-30",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persipani_donggala_r5",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Persekat",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2026-12-04",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "pekanbaru_persekat_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Batavia FC",
+   "stadion": "Benteng Reborn",
+   "date": "2026-12-04",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "persikota_batavia_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Persikotas Nusantara",
+   "stadion": "Arcamanik",
+   "date": "2026-12-04",
+   "score": [
+    1,
+    6
+   ],
+   "match_id": "persitara_persikotas_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persika Karanganyar",
+   "stadion": "Goentoer Darjono",
+   "date": "2026-12-04",
+   "score": [
+    3,
+    2
+   ],
+   "match_id": "persibangga_persika_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Persiba Bantul",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2026-12-04",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persibo_persiba_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "B",
+   "home": "Persipa",
+   "away": "Persinga Ngawi",
+   "stadion": "Moch. Soebroto",
+   "date": "2026-12-04",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persipa_persinga_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Gresik United FC",
+   "stadion": "Gelora Soepriadi",
+   "date": "2026-12-04",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "psf_gresik_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Persinab FC",
+   "stadion": "Kebogiro",
+   "date": "2026-12-05",
+   "score": [
+    6,
+    1
+   ],
+   "match_id": "donggala_persinab_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Perseden Denpasar",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-12-05",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "psngada_perseden_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Persipani Paniai",
+   "stadion": "UNS",
+   "date": "2026-12-05",
+   "score": [
+    1,
+    3
+   ],
+   "match_id": "pasuruan_persipani_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 6",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Persekabpas",
+   "stadion": "Kudungga Sangatta",
+   "date": "2026-12-05",
+   "score": [
+    5,
+    1
+   ],
+   "match_id": "persikutim_persekabpas_r6",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "A",
+   "home": "Batavia FC",
+   "away": "Persekat",
+   "stadion": "Kebogiro",
+   "date": "2026-12-08",
+   "score": [
+    1,
+    2
+   ],
+   "match_id": "batavia_persekat_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Galuh Ciamis",
+   "date": "2026-12-08",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persikotas_persikota_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "Pekanbaru FC",
+   "stadion": "Kebogiro",
+   "date": "2026-12-09",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "pesik_pekanbaru_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "B",
+   "home": "Persiba Bantul",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Sultan Agung",
+   "date": "2026-12-08",
+   "score": [
+    5,
+    2
+   ],
+   "match_id": "persiba_psf_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Persika Karanganyar",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2026-12-08",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persibo_persika_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Gresik United FC",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-12-08",
+   "score": [
+    1,
+    3
+   ],
+   "match_id": "persinga_gresik_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "B",
+   "home": "Persipa",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Moch. Soebroto",
+   "date": "2026-12-08",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "persipa_persibangga_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Donggala United FC",
+   "stadion": "Pasiran",
+   "date": "2026-12-09",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persekabpas_donggala_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "PS Ngada",
+   "stadion": "Kudungga Sangatta",
+   "date": "2026-12-09",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persikutim_psngada_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Pasuruan United",
+   "stadion": "Brawijaya",
+   "date": "2026-12-09",
+   "score": [
+    3,
+    0
+   ],
+   "match_id": "persinab_pasuruan_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 7",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Perseden Denpasar",
+   "stadion": "Gelora Bangkalan",
+   "date": "2026-12-09",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "persipani_perseden_r7",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Batavia FC",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Kebogiro",
+   "date": "2026-12-12",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "batavia_persitara_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Pesik Kuningan",
+   "stadion": "Trisanja",
+   "date": "2026-12-13",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "persekat_pesik_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Pekanbaru FC",
+   "stadion": "Benteng Reborn",
+   "date": "2026-12-13",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persikota_pekanbaru_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-12-12",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "gresik_persibo_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persinga Ngawi",
+   "stadion": "Goentoer Darjono",
+   "date": "2026-12-12",
+   "score": [
+    1,
+    1
+   ],
+   "match_id": "persibangga_persinga_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persiba Bantul",
+   "stadion": "Manahan",
+   "date": "2026-12-12",
+   "score": [
+    1,
+    2
+   ],
+   "match_id": "persika_persiba_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persipa",
+   "stadion": "Gelora Soepriadi",
+   "date": "2026-12-13",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "psf_persipa_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Persipani Paniai",
+   "stadion": "Kebogiro",
+   "date": "2026-12-13",
+   "score": [
+    5,
+    2
+   ],
+   "match_id": "donggala_persipani_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Pasuruan United",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-12-13",
+   "score": [
+    0,
+    4
+   ],
+   "match_id": "psngada_pasuruan_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Persinab FC",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2026-12-13",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "perseden_persinab_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 8",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Persikutim Patriot United",
+   "stadion": "Pasiran",
+   "date": "2026-12-13",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "persekabpas_persikutim_r8",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "BATAVIA FC",
+   "stadion": "Galuh Ciamis",
+   "date": "2026-12-16",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "persikotas_batavia_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2026-12-17",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "pekanbaru_persitara_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Mashud Wisnusaputra",
+   "date": "2026-12-17",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "pesik_persikota_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Gresik United FC",
+   "stadion": "Goentoer Darjono",
+   "date": "2026-12-16",
+   "score": [
+    1,
+    3
+   ],
+   "match_id": "persibangga_gresik_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "PERSIBA Bantul",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-12-16",
+   "score": [
+    3,
+    1
+   ],
+   "match_id": "persinga_persiba_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2026-12-17",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persibo_psf_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "B",
+   "home": "Persipa Pati",
+   "away": "Persika Karanganyar",
+   "stadion": "Moch. Soebroto",
+   "date": "2026-12-17",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "persipa_persika_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Persekabpas",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-12-17",
+   "score": [
+    3,
+    9
+   ],
+   "match_id": "psngada_persekabpas_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Persikutim Patriot United",
+   "stadion": "UNS",
+   "date": "2026-12-17",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "pasuruan_persikutim_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Donggala United FC",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2026-12-17",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "perseden_donggala_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 9",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Persipani Paniai",
+   "stadion": "Brawijaya",
+   "date": "2026-12-17",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persinab_persipani_r9",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Persikotas Nusantara",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "pekanbaru_persikotas_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Persekat",
+   "stadion": "Benteng Reborn",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    0
+   ],
+   "match_id": "persikota_persekat_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Pesik Kuningan",
+   "stadion": "Arcamanik",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    2
+   ],
+   "match_id": "persitara_pesik_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2026-12-20",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "gresik_psf_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Sultan Agung",
+   "date": "2026-12-20",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persiba_persibo_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Manahan",
+   "date": "2026-12-20",
+   "score": [
+    2,
+    2
+   ],
+   "match_id": "persika_persibangga_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Persipa Pati",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2026-12-20",
+   "score": [
+    2,
+    0
+   ],
+   "match_id": "persinga_persipa_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Perseden Denpasar",
+   "stadion": "UNS",
+   "date": "2026-12-21",
+   "score": [
+    1,
+    0
+   ],
+   "match_id": "pasuruan_perseden_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Donggala United FC",
+   "stadion": "Kudungga Sangatta",
+   "date": "2026-12-21",
+   "score": [
+    2,
+    1
+   ],
+   "match_id": "persikutim_donggala_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "PS Ngada",
+   "stadion": "Brawijaya",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persinab_psngada_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Persekabpas",
+   "stadion": "Gelora Bangkalan",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    1
+   ],
+   "match_id": "persipani_persekabpas_r10",
+   "status": "ready"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "A",
+   "home": "BATAVIA FC",
+   "away": "Pekanbaru FC",
+   "stadion": "Kebogiro",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Persekat",
+   "stadion": "Arcamanik",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "Persikotas Nusantara",
+   "stadion": "Mashud Wisnusaputra",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Sultan Agung",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Persinga Ngawi",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "B",
+   "home": "Persipa Pati",
+   "away": "Gresik United FC",
+   "stadion": "Moch. Soebroto",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persika Karanganyar",
+   "stadion": "Gelora Soepriadi",
+   "date": "2027-01-06",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "PS Ngada",
+   "stadion": "Kebogiro",
+   "date": "2027-01-07",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Perseden Denpasar",
+   "stadion": "Pasiran",
+   "date": "2027-01-07",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Persinab FC",
+   "stadion": "Kudungga Sangatta",
+   "date": "2027-01-07",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 11",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Pasuruan United",
+   "stadion": "Gelora Bangkalan",
+   "date": "2027-01-07",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "A",
+   "home": "BATAVIA FC",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Kebogiro",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "A",
+   "home": "Persekat",
+   "away": "Pekanbaru FC",
+   "stadion": "Trisanja",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "Persitara Jakarta Utara",
+   "stadion": "Galuh Ciamis",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "Persinga Ngawi",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Manahan",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "PERSIBA Bantul",
+   "stadion": "Gelora Soepriadi",
+   "date": "2027-01-10",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Persipa Pati",
+   "stadion": "Goentoer Darjono",
+   "date": "2027-01-11",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Persikutim Patriot United",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2027-01-11",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Donggala United FC",
+   "stadion": "UNS",
+   "date": "2027-01-11",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "Persipani Paniai",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2027-01-11",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 12",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Persekabpas",
+   "stadion": "Brawijaya",
+   "date": "2027-01-11",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "A",
+   "home": "Persekat",
+   "away": "BATAVIA FC",
+   "stadion": "Trisanja",
+   "date": "2027-01-16",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Persikotas Nusantara",
+   "stadion": "Benteng Reborn",
+   "date": "2027-01-16",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Pesik Kuningan",
+   "stadion": "Mini Gelora Hang Tuah",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "B",
+   "home": "Gresik United FC",
+   "away": "PERSIBA Bantul",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2027-01-16",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "B",
+   "home": "Persinga Ngawi",
+   "away": "Persika Karanganyar",
+   "stadion": "Ketonggo Ngawi",
+   "date": "2027-01-16",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "B",
+   "home": "Persibangga Purbalingga",
+   "away": "Putra Sang Fajar FC",
+   "stadion": "Goentoer Darjono",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "B",
+   "home": "Persipa Pati",
+   "away": "Persibo Bojonegoro",
+   "stadion": "Moch. Soebroto",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "C",
+   "home": "Donggala United FC",
+   "away": "Persekabpas",
+   "stadion": "Kebogiro",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Persinab FC",
+   "stadion": "UNS",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "C",
+   "home": "Perseden Denpasar",
+   "away": "PS Ngada",
+   "stadion": "I Gusti Ngurah Rai",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 13",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Persikutim Patriot United",
+   "stadion": "Gelora Bangkalan",
+   "date": "2027-01-17",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "A",
+   "home": "Persikotas Nusantara",
+   "away": "Persekat",
+   "stadion": "Galuh Ciamis",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Persikota Kota Tangerang",
+   "stadion": "Wibawa Mukti",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "A",
+   "home": "Pesik Kuningan",
+   "away": "BATAVIA FC",
+   "stadion": "Mashud Wisnusaputra",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "B",
+   "home": "PERSIBA Bantul",
+   "away": "Persipa Pati",
+   "stadion": "Sultan Agung",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "B",
+   "home": "Persibo Bojonegoro",
+   "away": "Persibangga Purbalingga",
+   "stadion": "Letjen H. Soedirman",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "B",
+   "home": "Persika Karanganyar",
+   "away": "Gresik United FC",
+   "stadion": "Manahan",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "B",
+   "home": "Putra Sang Fajar FC",
+   "away": "Persinga Ngawi",
+   "stadion": "Gelora Soepriadi",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "C",
+   "home": "PS Ngada",
+   "away": "Persipani Paniai",
+   "stadion": "Gelora Joko Samudro",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "C",
+   "home": "Persekabpas",
+   "away": "Pasuruan United",
+   "stadion": "Pasiran",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Perseden Denpasar",
+   "stadion": "Kudungga Sangatta",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  },
+  {
+   "round": "Pekan 14",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "Donggala United FC",
+   "stadion": "Brawijaya",
+   "date": "2027-01-21",
+   "status": "upcoming"
+  }
+ ]
+}
