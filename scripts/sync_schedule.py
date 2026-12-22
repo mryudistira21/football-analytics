@@ -5,6 +5,8 @@ Reads your schedule spreadsheet (Link, half times, Date, Skor, Track B …), add
 played match that has a YouTube link and half times to matches/persiba_2026-27.json
 (the list Kaggle / Colab / the laptop run from), and prints the matches still marked
 Track B = "Not Yet" split into Kaggle runs per account.
+It also writes matches/schedule_2026-27.json: EVERY match in the sheet (upcoming rounds
+included, no video needed), which the Pitchside Tagger lists under "Prefill from a fixture".
 
     python scripts/sync_schedule.py                       # data/schedule/linus_match.xlsx
     python scripts/sync_schedule.py path/to/linus_match.xlsx
@@ -12,6 +14,7 @@ Track B = "Not Yet" split into Kaggle runs per account.
     python scripts/sync_schedule.py --group B             # only Group B in the run lists
     python scripts/sync_schedule.py --db football.db      # also skip matches already in the database
     python scripts/sync_schedule.py --dry-run             # show what would change, write nothing
+    python scripts/sync_schedule.py --no-schedule         # leave matches/schedule_2026-27.json alone
 
 Existing matches keep their match_id. A link or half time that differs from the config
 is reported, not overwritten (use --update to take the sheet's values).
@@ -30,6 +33,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CFG = ROOT / "matches" / "persiba_2026-27.json"
+SCHEDULE = ROOT / "matches" / "schedule_2026-27.json"
 XLSX = ROOT / "data" / "schedule" / "linus_match.xlsx"
 CLUBS = ROOT / "data" / "clubs.json"
 ALIASES = {"persipa": "PIP", "batavia fc": "BAT", "persiba": "BTL"}
@@ -134,6 +138,8 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--oldest-first", action="store_true", help="run lists from round 1 up (default: newest round first)")
     ap.add_argument("--save-runs", type=pathlib.Path, help="also write the run lists to this text file")
+    ap.add_argument("--schedule", type=pathlib.Path, default=SCHEDULE, help="full fixture list for the Tagger (default %(default)s)")
+    ap.add_argument("--no-schedule", action="store_true", help="don't write the full fixture list")
     a = ap.parse_args()
 
     by_name, names = clubs()
@@ -163,7 +169,7 @@ def main() -> int:
                 pass
         con.close()
 
-    added, updated, warn, todo, notready = [], [], [], [], []
+    added, updated, warn, todo, notready, sched = [], [], [], [], [], []
     for r in read_sheet(a.xlsx):
         hs, as_ = short_of(r["home"], by_name), short_of(r["away"], by_name)
         tag = f"Pekan {r['round']} {r['group']} {r['home']} vs {r['away']}"
@@ -231,6 +237,8 @@ def main() -> int:
             if ch:
                 updated.append(f"{m['match_id']} ({', '.join(ch)})")
 
+        sched.append(schedule_entry(r, m, link, names.get(hs, r["home"]), names.get(as_, r["away"])))
+
         # what still needs Track B
         if r["trackb"].lower() in ("not yet", "belum", "no", ""):
             if not r["score"] and r["trackb"].lower() == "":
@@ -244,6 +252,13 @@ def main() -> int:
     if not a.dry_run and (added or updated):
         CFG.write_text(json.dumps(cfg, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"Config: {len(added)} added, {len(updated)} updated{' (dry run: nothing written)' if a.dry_run else ''} — {CFG.relative_to(ROOT)}")
+    if not a.no_schedule:
+        rounds = sorted({int(x["round"].split()[-1]) for x in sched})
+        up = sum(x["status"] == "upcoming" for x in sched)
+        if not a.dry_run:
+            write_schedule(a.schedule, sched, cfg.get("season", ""))
+        print(f"Schedule: {len(sched)} matches, Pekan {rounds[0] if rounds else '-'}–{rounds[-1] if rounds else '-'}"
+              f" ({up} upcoming){' (dry run)' if a.dry_run else ''} — {_rel(a.schedule)}")
     for x in added:
         print(f"  + {x}")
     for x in updated:
@@ -276,6 +291,46 @@ def main() -> int:
         print(buf.getvalue(), end="")
         print(f"\nRun lists saved to {a.save_runs}")
     return 0
+
+
+def schedule_entry(r: dict, m: dict | None, link: str, home: str, away: str) -> dict:
+    """One sheet row for the Tagger's fixture list. status: ready = in the Track B config,
+    played = has a score but no link/half times yet, upcoming = not played yet."""
+    e = {"round": f"Pekan {r['round']}", "group": r["group"],
+         "home": m["home"] if m else home, "away": m["away"] if m else away}
+    for k in ("stadion", "date"):
+        if r[k]:
+            e[k] = r[k]
+    sc = (m or {}).get("score") or r["score"]
+    if sc:
+        e["score"] = sc
+    if m:
+        e["match_id"] = m["match_id"]
+        e["status"] = "ready"
+    else:
+        e["status"] = "played" if r["score"] else "upcoming"
+        if link:
+            e["video_url"] = link
+    return e
+
+
+def write_schedule(path: pathlib.Path, sched: list[dict], season: str) -> None:
+    rn = lambda e: int(e["round"].split()[-1])
+    sched = sorted(sched, key=lambda e: (rn(e), e["group"], e.get("date", ""), e["home"]))
+    doc = {"season": season, "source": "linus_match.xlsx via scripts/sync_schedule.py",
+           "notes": ["Every match in the schedule sheet, upcoming ones too. Read by the Pitchside Tagger (New match → "
+                     "Prefill from a fixture). Track B does NOT run from this file: it runs from persiba_2026-27.json "
+                     "(status 'ready' = already there)."],
+           "matches": sched}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
+def _rel(p: pathlib.Path) -> str:
+    try:
+        return str(p.resolve().relative_to(ROOT))
+    except ValueError:
+        return str(p)
 
 
 def _print_runs(pick: list, a) -> None:

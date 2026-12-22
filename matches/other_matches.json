@@ -1,0 +1,22 @@
+{
+ "season": "LIGA_NUSANTARA_2026-27",
+ "notes": [
+  "Matches OUTSIDE the Liga Nusantara schedule that you want to analyse: friendlies, cup games, other leagues, trial matches, an opponent's older game.",
+  "Same fields as persiba_2026-27.json; give each a unique match_id and a 'competition'. Track B (laptop): python scripts/run_match.py --config matches/other_matches.json --match <match_id> ... ; Kaggle: put the match_id in MATCHES (the notebook also reads this file).",
+  "The Pitchside Tagger lists these under 'Other matches' in New match → Prefill from a fixture. Matches you add inside the Tagger are kept in the Tagger itself, not here.",
+  "Example: {\"match_id\": \"persiba_pss_friendly_20270103\", \"competition\": \"Friendly\", \"date\": \"2027-01-03\", \"home\": \"PERSIBA Bantul\", \"away\": \"PSS Sleman\", \"video_url\": \"https://www.youtube.com/watch?v=...\", \"periods\": {\"1\": [\"5:10\", \"52:00\"], \"2\": [\"1:05:00\", \"1:52:30\"]}, \"home_dir_1h\": null, \"scope\": \"other\"}"
+ ],
+ "defaults": {
+  "frame_stride": "auto",
+  "imgsz": 960,
+  "pitch_imgsz": 960,
+  "pitch_every": 1,
+  "batch": 0,
+  "chunk_seconds": 600,
+  "team_sample_span_seconds": 1500,
+  "team_sample_interval": 15,
+  "team_sample_max_crops": 600,
+  "team_classify_every": 10
+ },
+ "matches": []
+}

@@ -259,7 +259,7 @@ table.grid th.n{text-align:right}
 </header>
 
 <div class="banner" id="demoBanner" hidden>
-  <span><b>Demo data.</b> A made-up match so you can see every view. Nothing here is saved.</span>
+  <span><b>No match open.</b> Create your match first — pick it from the league fixtures and the teams, colours, kick-off times and line-ups fill in.</span>
   <button class="btn small primary" id="startRealBtn">Set up my match</button>
 </div>
 
@@ -288,7 +288,8 @@ table.grid th.n{text-align:right}
 <section class="panel" id="setupPanel" hidden style="max-width:1500px;margin:0 auto 16px">
   <div class="panel-h"><h2 id="setupTitle">New match</h2><span class="note">Team names, colors and lineups appear in every chart.</span></div>
   <form id="setupForm" class="setup">
-    <div class="field" id="fPrefillField" style="grid-column:1/-1" hidden><label class="label" for="fPrefill">Prefill from a fixture</label><div class="inl" style="flex-wrap:wrap"><select id="fPrefill" style="min-width:320px"><option value="">Choose a match from the league config…</option></select><span class="note">Fills teams, colours, match ID, direction, kick-off times and line-ups from <code>matches/*.json</code> + <code>clubs.json</code>. Edit anything after.</span></div></div>
+    <div class="field" id="fPrefillField" style="grid-column:1/-1" hidden><label class="label" for="fPrefill">Prefill from a fixture</label><div class="inl" style="flex-wrap:wrap"><select id="fpWeek" aria-label="Week"><option value="">All weeks</option></select><select id="fpGroup" aria-label="Group"><option value="">All groups</option></select><select id="fPrefill" style="min-width:340px"><option value="">Choose a match…</option></select><span class="note">League matches fill teams, colours, match ID, direction, kick-off times and line-ups from <code>matches/*.json</code> + <code>clubs.json</code>. Upcoming ones fill the teams only. Edit anything after.</span></div>
+      <div class="inl" id="fpOther" hidden style="flex-wrap:wrap;margin-top:8px"><input type="text" id="foComp" placeholder="Competition, e.g. Friendly" aria-label="Competition" style="max-width:240px"><input type="date" id="foDate" aria-label="Match date"><input type="url" id="foUrl" placeholder="Video link (optional)" aria-label="Video link" style="min-width:260px"><button class="btn small" type="button" id="foSave">Save to Other matches</button><button class="btn small ghost" type="button" id="foDel" hidden style="color:var(--warn)">Remove from list</button><span class="note" id="foNote">Type the teams, kick-off times and line-ups below, then save it here to pick it again later. For Track B, also add it to <code>matches/other_matches.json</code>.</span></div></div>
     <div class="field"><label class="label" for="fName">Match name</label><input type="text" id="fName" placeholder="PERSIBA Bantul vs Gresik United"></div>
     <div class="field"><label class="label" for="fMid">Match ID</label><input type="text" id="fMid" class="mono" placeholder="persiba_gresik_20261113" autocomplete="off" spellcheck="false"><span class="note" id="fMidNote">Optional. Use the match_id from <code>matches/*.json</code> so the Tagger CSV and Track B line up. Blank = automatic. Fixed once the match is created.</span></div>
     <div class="field"><label class="label" for="fHome">Home team</label><div class="inl"><input type="text" id="fHome" placeholder="PERSIBA Bantul"><input type="color" id="fHc" value="#d7263d" aria-label="Home color"></div></div>
@@ -627,7 +628,7 @@ function nextChunk(){
 }
 function storeBadge(state){
   const el=$("#storeState");let cls="",txt="";
-  if(S.match&&S.match.demo){cls="warn";txt="Demo — not saved"}
+  if(S.match&&S.match.demo){cls="warn";txt="No match open"}
   else if(state==="saving"){txt="Saving…"}
   else if(saveErr){cls="warn";txt="Not saved — will retry"}
   else if(Store.mode==="db"){cls="ok";txt="Saved to this page"}
@@ -653,54 +654,8 @@ function inkOn(hex){const h=String(hex).replace("#","");if(h.length<6)return"#00
 function parseLineup(txt){const o={};String(txt||"").split(/\r?\n/).forEach(l=>{const m=l.trim().match(/^(\d{1,3})\s*[.\-:),;]?\s*(.*)$/);if(m&&m[2])o[m[1]]=m[2].replace(/^"|"$/g,"").split(/[,;]/)[0].trim()});return o}
 const lineupText=o=>Object.entries(o||{}).sort((a,b)=>+a[0]-+b[0]).map(([n,v])=>`${n} ${v}`).join("\n");
 
-/* ---------- demo ---------- */
-const DEMO_LU={"1":"GK","2":"RB","3":"LB","4":"CB","5":"CB","6":"DM","8":"CM","10":"AM","7":"RW","11":"LW","9":"ST"};
-const DEMO={id:"demo",demo:true,name:"Demo match",home:"Home FC",away:"Away FC",hc:"#d7263d",ac:"#2b6cb0",dir:"R",offset:0,lu:{h:DEMO_LU,a:DEMO_LU}};
-function demoEvents(){
-  let seed=11;const r=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
-  const base={1:[8,34],2:[36,58],4:[24,44],5:[24,24],3:[36,10],6:[42,34],8:[52,46],10:[62,26],7:[78,58],11:[78,10],9:[86,34]};
-  const outfield=[2,3,4,5,6,8,10,7,11,9];
-  const jit=(v,s)=>v+(r()*2-1)*s;
-  const pos=(n,push)=>{const b=base[n];return[clamp(jit(b[0]+push,7),1,104),clamp(jit(b[1],6),1,67)]};
-  const ev=[];let clock=20,team=0;
-  const add=e=>{e.id=uid();e.c=0;e.t=null;e.half=e.clock>=2700?2:1;ev.push(e);return e};
-  while(clock<5400){
-    const push=team===0?6:0;
-    let holder=[4,5,6,1,2,3][Math.floor(r()*6)];
-    let [x,y]=pos(holder,push);let ended=false;
-    const nP=1+Math.floor(r()*7);
-    for(let k=0;k<nP;k++){
-      clock+=3+Math.floor(r()*6);
-      const cand=outfield.filter(n=>n!==holder),hb=base[holder];
-      const w=cand.map(n=>{const b=base[n],d=Math.hypot(b[0]-hb[0],b[1]-hb[1]);return Math.exp(-d/16)*(b[0]>=hb[0]-8?1.4:0.5)});
-      let acc=r()*w.reduce((a,v)=>a+v,0),rcv=cand[cand.length-1];
-      for(let i=0;i<cand.length;i++){acc-=w[i];if(acc<=0){rcv=cand[i];break}}
-      let [ex,ey]=pos(rcv,push);
-      const cross=(holder===7||holder===11)&&x>70&&r()<0.45;
-      if(cross){rcv=9;ex=clamp(jit(95,4),89,104);ey=clamp(jit(34,9),15,53)}
-      const pOk=cross?0.32:ex>78?0.62:ex>55?0.8:0.91;
-      const ok=r()<pOk;
-      const pe=add({clock,team,type:cross?"cross":"pass",p:String(holder),rcv:ok?String(rcv):"",x,y,ex,ey,out:ok?"ok":"fail"});
-      if(!ok){clock+=1;const opp=1-team;const dn=[4,5,6,2,3,8][Math.floor(r()*6)];
-        add({clock,team:opp,type:r()<0.55?"interception":"recovery",p:String(dn),x:PL-ex,y:PW-ey,ex:null,ey:null,out:"ok"});team=opp;ended=true;break}
-      holder=rcv;x=ex;y=ey;
-      if(cross||(x>80&&r()<0.33)){clock+=2;
-        const sx=cross?ex:clamp(x+r()*8,80,103),sy=cross?ey:clamp(jit(34,12),12,56);
-        const q=r(),out=q<0.13?"goal":q<0.4?"on":q<0.62?"wide":q<0.76?"over":q<0.8?"post":"blocked";
-        const gy=out==="wide"?(r()<0.5?-0.4-r():GOAL_W+0.4+r()):0.3+r()*(GOAL_W-0.6),gz=out==="over"?GOAL_H+0.2+r()*0.8:out==="blocked"?null:r()*GOAL_H*0.95;
-        add({clock,team,type:"shot",p:String(holder),x:sx,y:sy,ex:null,ey:null,body:cross?"head":"foot",sit:"open",ast:pe.id,out,
-          gy:out==="blocked"?null:Math.round(gy*100)/100,gz:gz==null?null:Math.round(gz*100)/100,gkx:out==="blocked"?null:Math.round((102.5+r()*2)*10)/10,gky:out==="blocked"?null:Math.round((34+(r()*2-1)*2)*10)/10});
-        team=1-team;ended=true;break}
-    }
-    if(!ended){clock+=2;const opp=1-team;const dn=[4,5,6,8,2,3][Math.floor(r()*6)];
-      const roll=r();
-      if(roll<0.15)add({clock,team:opp,type:"foul",p:String(dn),x:PL-x,y:PW-y,ex:null,ey:null,out:"ok"});
-      else if(roll<0.3&&x>60){add({clock,team:opp,type:"clearance",p:String(dn),x:PL-x,y:PW-y,ex:null,ey:null,out:"ok"})}
-      else{const won=r()<0.6;add({clock,team:opp,type:"tackle",p:String(dn),x:PL-x,y:PW-y,ex:null,ey:null,out:won?"won":"lost"});if(won)team=opp}}
-    clock+=4+Math.floor(r()*10);
-  }
-  ev.forEach(e=>e.xg=xgOf(e));return ev;
-}
+/* ---------- no match open yet: an empty, unsaved placeholder (guards still use .demo) ---------- */
+const DEMO={id:"none",demo:true,name:"— no match yet —",home:"Home",away:"Away",hc:"#d7263d",ac:"#2b6cb0",dir:"R",offset:0,lu:{h:{},a:{}}};
 
 /* ---------- pitch drawing ---------- */
 function pitchBase(stripes=true){
@@ -1714,7 +1669,7 @@ function fillMatchSel(){
   sel.innerHTML=list.map(m=>`<option value="${esc(m.id)}">${esc(m.name||`${m.home} vs ${m.away}`)}</option>`).join("")||`<option value="">No matches yet</option>`;
   if(S.match)sel.value=S.match.id;
 }
-$("#matchSel").onchange=async e=>{const id=e.target.value;if(S.match&&id===S.match.id)return;if(id==="demo")return loadDemo();const m=S.matches.find(x=>x.id===id);if(m)await openMatch(m)};
+$("#matchSel").onchange=async e=>{const id=e.target.value;if(S.match&&id===S.match.id)return;if(id==="none")return loadDemo();const m=S.matches.find(x=>x.id===id);if(m)await openMatch(m)};
 async function openMatch(m){
   if(dirty.size){clearTimeout(saveTimer);flush();await saveChain}
   S.match=m;S.events=[];S.loadFailed=false;$("#demoBanner").hidden=true;fillMatchSel();resetTag();renderAll();
@@ -1722,7 +1677,7 @@ async function openMatch(m){
   S.cand=[];RV.i=0;try{S.cand=await Store.loadCands(m.id)}catch(err){toast("Could not load the Track B candidates for this match")}
   renderAll();
 }
-function loadDemo(){S.match=DEMO;S.events=demoEvents();S.cand=[];$("#demoBanner").hidden=false;fillMatchSel();renderAll()}
+function loadDemo(){S.match=DEMO;S.events=[];S.cand=[];$("#demoBanner").hidden=false;fillMatchSel();renderAll()}
 
 let editing=null;
 function showSetup(m){
@@ -2668,7 +2623,26 @@ var Timeline=(()=>{
 
 
 /* ---------- league data: one-tap match setup from clubs.json + fixtures ---------- */
-let FIXT=[],HUBEV=null;
+let FIXT=[],HUBEV=null,FX_MAIN=[],FX_SCHED=[],FX_OTHER=[];
+const rnum=m=>parseInt(String(m&&m.round||"").replace(/\D/g,""))||0;
+const isReady=m=>!!(m&&m.match_id&&String(m.video_url||"").startsWith("http")&&m.periods&&m.periods["1"]);
+/* Other matches you add in the Tagger (friendlies, cups, other leagues). Kept with your matches: db or this browser. */
+const Others={list:[],
+  async load(){try{if(Store.mode==="db"){const s=await Store.db.collection("other_matches").get();this.list=s.docs.filter(d=>d.exists).map(d=>{try{return JSON.parse(d.data().json)}catch(e){return null}}).filter(Boolean)}
+    else if(Store.mode==="local")this.list=JSON.parse(localStorage.getItem("pt:others")||"[]")}catch(e){this.list=this.list||[]}},
+  keep(){try{if(Store.mode==="local")localStorage.setItem("pt:others",JSON.stringify(this.list))}catch(e){toast("Could not save the list")}},
+  save(o){const i=this.list.findIndex(x=>x.id===o.id);if(i>=0)this.list[i]=o;else this.list.push(o);
+    if(Store.mode==="db")Store.db.doc("other_matches/"+o.id).set({json:JSON.stringify(o),updated:new Date().toISOString()}).catch(e=>{console.warn(e);toast("Could not save the list")});else this.keep()},
+  del(id){this.list=this.list.filter(x=>x.id!==id);if(Store.mode==="db")Store.db.doc("other_matches/"+id).delete().catch(()=>{});else this.keep()}};
+/* FIXT = Track B config (league + scouting) + the rest of the schedule (upcoming rounds) + other matches */
+function rebuildFixt(){
+  const keyOf=m=>{const h=shortOf(m.home)||String(m.home).toLowerCase(),a=shortOf(m.away)||String(m.away).toLowerCase();return rnum(m)+"|"+h+"|"+a};
+  const main=FX_MAIN.filter(m=>m.scope!=="other"),ids=new Set(main.map(m=>m.match_id).filter(Boolean)),keys=new Set(main.map(keyOf));
+  const sched=FX_SCHED.filter(m=>!(m.match_id&&ids.has(m.match_id))&&!keys.has(keyOf(m))).map(m=>({...m,fromSchedule:true}));
+  const other=[...FX_MAIN.filter(m=>m.scope==="other"),...FX_OTHER].map(m=>({...m,other:true}))
+    .concat(Others.list.map(o=>({...o,other:true,saved:true})));
+  FIXT=[...main,...sched,...other];
+}
 async function tryFetchJSON(paths){for(const p of paths){try{const r=await fetch(p);if(r.ok)return await r.json()}catch(e){}}return null}
 async function loadLeagueData(){
   if(!Squads.clubs().length){
@@ -2676,7 +2650,11 @@ async function loadLeagueData(){
     if(cj&&Array.isArray(cj.clubs)){Squads.save(cj);sqRefresh()}
   }
   const cfg=await tryFetchJSON(["../matches/persiba_2026-27.json","fixtures.json"]);
-  if(cfg){const ms=cfg.matches||cfg;FIXT=Array.isArray(ms)?ms.filter(m=>m.home&&m.away):[]}
+  const arr=j=>{const ms=j&&(j.matches||j);return Array.isArray(ms)?ms.filter(m=>m&&m.home&&m.away):[]};
+  FX_MAIN=arr(cfg);
+  FX_SCHED=arr(await tryFetchJSON(["../matches/schedule_2026-27.json","schedule.json"]));
+  FX_OTHER=arr(await tryFetchJSON(["../matches/other_matches.json","other_matches.json"]));
+  rebuildFixt();
   HUBEV=await tryFetchJSON(["../data/match_events.json","match_events.json"]);
   await loadHubLocal();
   fillPrefill();
@@ -2686,10 +2664,36 @@ function clubBy(name){const n=(name||"").toLowerCase().trim();if(!n)return null;
     ||cs.find(c=>(c.name||"").toLowerCase().startsWith(n+" "))||null}
 function fillPrefill(){
   const sel=$("#fPrefill"),fld=$("#fPrefillField");if(!sel||!fld)return;
-  if(!FIXT.length){fld.hidden=true;return}
   fld.hidden=!!editing;
-  sel.innerHTML=`<option value="">Choose a match from the league config…</option>`+
-    FIXT.map((m,i)=>`<option value="${i}">${esc((m.round?m.round+": ":"")+m.home+" vs "+m.away+(m.score?` (${m.score.join("–")})`:""))}</option>`).join("");
+  const rn=rnum,wk=$("#fpWeek"),gp=$("#fpGroup"),wv=wk.value,gv=gp.value;
+  const league=FIXT.map((m,i)=>i).filter(i=>!FIXT[i].other),other=FIXT.map((m,i)=>i).filter(i=>FIXT[i].other);
+  const weeks=[...new Set(league.map(i=>rn(FIXT[i])))].filter(Boolean).sort((a,b)=>a-b),groups=[...new Set(league.map(i=>FIXT[i].group||"").filter(Boolean))].sort();
+  wk.innerHTML=`<option value="">All weeks</option>`+weeks.map(w=>`<option value="${w}" ${String(w)===wv?"selected":""}>Pekan ${w}</option>`).join("");
+  gp.innerHTML=`<option value="">All groups</option>`+groups.map(g=>`<option value="${esc(g)}" ${g===gv?"selected":""}>Group ${esc(g)}</option>`).join("")
+    +`<option value="__other" ${gv==="__other"?"selected":""}>Other matches (${other.length})</option>`;
+  wk.disabled=gv==="__other";
+  const lg=gv==="__other"?[]:league.filter(i=>(!wv||String(rn(FIXT[i]))===wv)&&(!gv||(FIXT[i].group||"")===gv))
+    .sort((a,b)=>rn(FIXT[a])-rn(FIXT[b])||String(FIXT[a].group||"").localeCompare(String(FIXT[b].group||""))||String(FIXT[a].date||"").localeCompare(String(FIXT[b].date||""))||String(FIXT[a].home).localeCompare(String(FIXT[b].home)));
+  const ot=(gv==="__other"||(!wv&&!gv))?other.slice().sort((a,b)=>String(FIXT[b].date||"").localeCompare(String(FIXT[a].date||""))):[];
+  const dd=d=>{const t=/^(\d{4})-(\d\d)-(\d\d)/.exec(d||"");return t?`${+t[3]} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+t[2]-1]}`:""};
+  const n=lg.length+ot.length;
+  let html=`<option value="">${n?`Choose a match… (${n})`:"No matches for this week / group"}</option><option value="new">＋ Another match — type it in yourself</option>`,cur="";
+  lg.forEach(i=>{const m=FIXT[i],key=`Pekan ${rn(m)}${m.group?" · Group "+m.group:""}`;
+    if(key!==cur){if(cur)html+=`</optgroup>`;html+=`<optgroup label="${esc(key)}">`;cur=key}
+    const mine=/\bpersiba\b/i.test(m.home+" "+m.away);
+    const tail=m.score?` (${m.score.join("–")})`:"",note=m.status==="upcoming"?` — ${dd(m.date)||"upcoming"}, upcoming`:(isReady(m)?"":" — no video yet");
+    html+=`<option value="${i}">${mine?"★ ":""}${esc(m.home+" vs "+m.away+tail+note)}</option>`});
+  if(cur)html+=`</optgroup>`;
+  if(ot.length){html+=`<optgroup label="Other matches">`+ot.map(i=>{const m=FIXT[i];const bits=[m.competition,dd(m.date)].filter(Boolean).join(", ");
+    return`<option value="${i}">${esc(m.home+" vs "+m.away+(m.score?` (${m.score.join("–")})`:"")+(bits?` — ${bits}`:""))}</option>`}).join("")+`</optgroup>`}
+  else if(gv==="__other")html+=`<optgroup label="Other matches"><option value="" disabled>None yet — choose “Another match” to add one</option></optgroup>`;
+  sel.innerHTML=html;
+  $("#fpOther").hidden=true;
+}
+function showOtherRow(m){
+  const row=$("#fpOther");row.hidden=false;
+  $("#foComp").value=m?.competition||"";$("#foDate").value=/^\d{4}-\d\d-\d\d$/.test(m?.date||"")?m.date:"";$("#foUrl").value=m?.video_url||"";
+  $("#foDel").hidden=!(m&&m.saved);$("#foSave").textContent=m&&m.saved?"Update in Other matches":"Save to Other matches";row.dataset.id=m&&m.saved?m.id:"";
 }
 function prefillFrom(m){
   const hc=clubBy(m.home),ac=clubBy(m.away);
@@ -2714,7 +2718,23 @@ function prefillFrom(m){
     if(ac&&hd.xi.away&&hd.xi.away.length){$("#fLuA").value=xiTxt(ac,hd.xi.away);usedXI++}}
   toast(usedXI?`Prefilled ${m.home} vs ${m.away} with the hub's starting XI`:`Prefilled ${m.home} vs ${m.away}`);
 }
-$("#fPrefill").onchange=e=>{const i=e.target.value;if(i==="")return;prefillFrom(FIXT[+i])};
+$("#fPrefill").onchange=e=>{const v=e.target.value;if(v==="")return;
+  if(v==="new"){["#fName","#fMid","#fHome","#fAway","#fK1","#fK2","#fOff","#fLuH","#fLuA"].forEach(q=>$(q).value="");$("#fEtDir").value="";showOtherRow(null);$("#fHome").focus();return}
+  const m=FIXT[+v];["#fMid","#fK1","#fK2","#fOff"].forEach(q=>$(q).value="");prefillFrom(m);if(m.other)showOtherRow(m);else $("#fpOther").hidden=true};
+$("#foSave").onclick=()=>{
+  const home=$("#fHome").value.trim(),away=$("#fAway").value.trim();if(!home||!away){toast("Type the home and away teams first");$("#fHome").focus();return}
+  const row=$("#fpOther"),date=$("#foDate").value,id=row.dataset.id||("o"+Date.now().toString(36));
+  const slug=t=>{const w=t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);return((w[0]||"team").length<=3&&w[1]?w[0]+w[1]:w[0]||"team").slice(0,14)};
+  const mid=$("#fMid").value.trim()||`${slug(home)}_${slug(away)}_${(date||new Date().toISOString().slice(0,10)).replace(/-/g,"")}`;
+  const o={id,match_id:mid,competition:$("#foComp").value.trim(),date,home,away,video_url:$("#foUrl").value.trim(),scope:"other"};
+  const k1=$("#fK1").value.trim(),k2=$("#fK2").value.trim();if(k1||k2){o.periods={};if(k1)o.periods["1"]=[k1];if(k2)o.periods["2"]=[k2]}
+  $("#fMid").value=mid;if(!$("#fName").value.trim())$("#fName").value=`${home} vs ${away}`;
+  Others.save(o);rebuildFixt();fillPrefill();
+  const i=FIXT.findIndex(x=>x.saved&&x.id===id);if(i>=0){$("#fPrefill").value=String(i);showOtherRow(FIXT[i])}
+  toast(`Saved to Other matches: ${home} vs ${away}`)};
+$("#foDel").onclick=async()=>{const id=$("#fpOther").dataset.id;if(!id)return;if(!await ask("Remove this match from Other matches? A match you already created stays."))return;
+  Others.del(id);rebuildFixt();fillPrefill();toast("Removed from Other matches")};
+$("#fpWeek").onchange=fillPrefill;$("#fpGroup").onchange=fillPrefill;
 
 /* ---------- link with the Liga Nusantara Hub ---------- */
 const shortOf=name=>{const c=clubBy(name);return c?c.short:null};
@@ -2809,9 +2829,9 @@ function anBuild(){
     which.innerHTML=real?`For <b>${esc(S.match.name||mid)}</b>. Result lands in your Drive → import the bundle in the Hub or the Review (Track B) tab.`:`Open or create a real match first (use <b>New match → Prefill from a fixture</b>) so the command carries its match id.`;
     return;
   }else{ // whole round, split across 2 Kaggle accounts
-    const rounds=[...new Set(FIXT.map(m=>m.round).filter(Boolean))];
+    const rounds=[...new Set(FIXT.filter(m=>!m.other).sort((a,b)=>rnum(a)-rnum(b)).map(m=>m.round).filter(Boolean))];
     if(!rounds.length){note.textContent="Load the league config first (clubs/fixtures didn't load).";cmd.value="";which.textContent="";return;}
-    if(!anRound||!rounds.includes(anRound))anRound=(real&&S.match.round)||rounds[rounds.length-1];
+    if(!anRound||!rounds.includes(anRound))anRound=(real&&S.match.round&&rounds.includes(S.match.round)&&S.match.round)||[...rounds].reverse().find(r=>FIXT.some(m=>m.round===r&&isReady(m)))||rounds[rounds.length-1];
     note.innerHTML=`Pick a round — its ready matches are split across 2 Kaggle accounts. Paste each MATCHES into the notebook's first cell. `+
       `<select id="anRound" class="btn small">${rounds.map(r=>`<option value="${esc(r)}" ${r===anRound?"selected":""}>${esc(r)}</option>`).join("")}</select>`;
     const ready=FIXT.filter(m=>m.round===anRound&&m.match_id&&String(m.video_url||"").startsWith("http")&&m.periods&&m.periods["1"]);
@@ -2834,6 +2854,7 @@ Squads.load();loadDemo();numFocus();loadLeagueData();
 (async()=>{
   await Store.init();
   try{await Studio.load();await TB.load()}catch(e){console.warn(e)}
+  try{await Others.load();rebuildFixt();fillPrefill()}catch(e){console.warn(e)}
   try{S.matches=(await Store.listMatches()).sort((a,b)=>String(a.created).localeCompare(String(b.created)))}catch(e){S.matches=[]}
   if(S.matches.length)await openMatch(S.matches[S.matches.length-1]);
   else{fillMatchSel();storeBadge()}
