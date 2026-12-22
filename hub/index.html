@@ -1093,7 +1093,11 @@ async function exportMatches(){
   // dates for rounds the snapshot has no date for (Pekan 11-14 …) come from matches/schedule_2026-27.json (sync_schedule.py)
   for(const u of ["schedule.json","../matches/schedule_2026-27.json"]){try{const j=await (await fetch(u)).json();if(j&&Array.isArray(j.matches)){SCHED=j.matches;break}}catch(e){}}
   if(SCHED.length){const idx={};SCHED.forEach(m=>{const h=resolveShort(m.home),a=resolveShort(m.away);if(h&&a)idx[`${rnumOf(m.round)}_${h}_${a}`]=m});
-    DATA.fixtures.forEach(f=>{const m=idx[`${rnumOf(f.round)}_${f.home}_${f.away}`];if(m&&!f.date&&m.date){f.date=m.date;f.date_src="schedule"}})}
+    DATA.fixtures.forEach(f=>{const m=idx[`${rnumOf(f.round)}_${f.home}_${f.away}`];if(!m)return;
+      if(!f.date&&m.date){f.date=m.date;f.date_src="schedule"}
+      // a result the snapshot doesn't have yet (e.g. Pekan 10) — from your schedule sheet (linus_match.xlsx)
+      if(f.hg==null&&f.ag==null&&Array.isArray(m.score)&&m.score.length===2&&m.score.every(v=>Number.isFinite(+v))){
+        f.hg=+m.score[0];f.ag=+m.score[1];f.score_src="schedule";delete f.score_unknown}})}
   DATA.fixtures.forEach(f=>{FXBASE[fxKey(f)]=JSON.parse(JSON.stringify(f));if(f.events)applyFixtureEdit(f,f.events)});
   try{FX_DB=await FxEdits.load();Object.entries(FX_DB).forEach(([k,ed])=>{if(ed&&ed.fx)addUserFixture(k,ed.fx)});Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
   try{await PipeStore.load()}catch(e){console.warn(e)}
@@ -1319,10 +1323,16 @@ const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${
 
 /* ---------- standings ---------- */
 function nextMatchCard(){
-  const n=DATA.next_match;if(!n)return"";
+  let n=DATA.next_match;
+  // the snapshot's "next match" goes stale between rebuilds: use PERSIBA's next unplayed fixture instead
+  const today=todayLocal();
+  if(!n||!n.date||n.date<today){const up=DATA.fixtures.filter(f=>[f.home,f.away].includes(MYCLUB)&&f.hg==null&&f.date&&f.date>=today)
+      .sort((a,b)=>a.date.localeCompare(b.date))[0];
+    n=up?{date:up.date,time:up.time||"",home:up.home,away:up.away,venue:up.venue||"",round:up.round}:null}
+  if(!n)return"";
   const dfmt=d=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
   return `<div class="card nextm"><span class="badge">Next · ${esc(n.round)}</span>${teamCell(n.home)}<span class="mono">vs</span>${teamCell(n.away)}
-    <span class="note">${dfmt(n.date)} · ${esc(n.time||"")} · ${esc(n.venue||"")}</span></div>`;
+    <span class="note">${[dfmt(n.date),n.time,n.venue].filter(Boolean).map(esc).join(" · ")}</span></div>`;
 }
 // Live table: start from the ileague snapshot (through DATA.standings_round) and
 // apply only what it can't already contain: a changed score of a match the hub
