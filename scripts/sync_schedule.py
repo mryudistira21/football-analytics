@@ -93,7 +93,11 @@ def date_of(v) -> str:
 
 def read_sheet(path: pathlib.Path) -> list[dict]:
     import openpyxl
-    ws = openpyxl.load_workbook(path, data_only=True).worksheets[0]
+    wb = openpyxl.load_workbook(path, data_only=True)
+    # the match list is the sheet whose header has "Pertandingan_ke" (other tabs, e.g. a recap, are skipped)
+    ws = next((w for w in wb.worksheets
+               if any(norm(c.value) == "Pertandingan_ke" for c in next(w.iter_rows(min_row=1, max_row=1), []))),
+              wb.worksheets[0])
     rows = list(ws.iter_rows(values_only=True))
     head = [norm(h) for h in rows[0]]
     col = {h: i for i, h in enumerate(head) if h}
@@ -128,6 +132,8 @@ def main() -> int:
     ap.add_argument("--db", type=pathlib.Path, help="football.db: skip matches already tracked there")
     ap.add_argument("--update", action="store_true", help="overwrite config links/half times that differ from the sheet")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--oldest-first", action="store_true", help="run lists from round 1 up (default: newest round first)")
+    ap.add_argument("--save-runs", type=pathlib.Path, help="also write the run lists to this text file")
     a = ap.parse_args()
 
     by_name, names = clubs()
@@ -249,7 +255,7 @@ def main() -> int:
 
     want = None if not a.rounds else {int(x) for x in re.findall(r"\d+", a.rounds)}
     pick = [t for t in todo if (want is None or t["r"]["round"] in want) and (not a.group or t["r"]["group"] == a.group)]
-    pick.sort(key=lambda t: (-t["r"]["round"], 0 if FOCUS in (t["hs"], t["as"]) else 1,
+    pick.sort(key=lambda t: ((t["r"]["round"] if a.oldest_first else -t["r"]["round"]), 0 if FOCUS in (t["hs"], t["as"]) else 1,
                              0 if t["r"]["group"] == "B" else 1, t["r"]["group"]))
     nr = [t for t in notready if (want is None or t["r"]["round"] in want) and (not a.group or t["r"]["group"] == a.group)]
     print(f"\nStill to track (sheet says Track B = Not Yet{', not in the database' if a.db else ''}): {len(pick)} ready"
@@ -259,6 +265,20 @@ def main() -> int:
             print(f"  - Pekan {t['r']['round']} {t['r']['group']} {t['r']['home']} vs {t['r']['away']}: needs the YouTube link and half times")
     if not pick:
         return 0
+    import contextlib
+    import io
+    buf = io.StringIO()
+    tee = contextlib.redirect_stdout(buf) if a.save_runs else contextlib.nullcontext()
+    with tee:
+        _print_runs(pick, a)
+    if a.save_runs:
+        a.save_runs.write_text(buf.getvalue(), encoding="utf-8")
+        print(buf.getvalue(), end="")
+        print(f"\nRun lists saved to {a.save_runs}")
+    return 0
+
+
+def _print_runs(pick: list, a) -> None:
     n, per = max(1, a.accounts), max(1, a.per_run)
     acc = [[] for _ in range(n)]
     for i, t in enumerate(pick):
@@ -275,7 +295,6 @@ def main() -> int:
                 print(f'    "{t["m"]["match_id"]}",   # Pekan {t["r"]["round"]} {t["r"]["group"]}  '
                       f'{t["r"]["home"]} {"-".join(map(str, sc)) if sc else "vs"} {t["r"]["away"]}')
             print("]")
-    return 0
 
 
 if __name__ == "__main__":
