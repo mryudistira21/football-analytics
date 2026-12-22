@@ -2682,6 +2682,188 @@
     1,
     0
    ]
+  },
+  {
+   "match_id": "pekanbaru_persikotas_r10",
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Pekanbaru FC",
+   "away": "Persikotas Nusantara",
+   "stadion": "Mini Gelora Hang Tuah",
+   "video_url": "https://www.youtube.com/watch?v=J0GCdXuz77I",
+   "periods": {
+    "1": [
+     "12:50",
+     "59:30"
+    ],
+    "2": [
+     "74:25",
+     "122:35"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    0
+   ]
+  },
+  {
+   "match_id": "persikota_persekat_r10",
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Persikota Kota Tangerang",
+   "away": "Persekat",
+   "stadion": "Benteng Reborn",
+   "video_url": "https://www.youtube.com/watch?v=ALbujScA0VM",
+   "periods": {
+    "1": [
+     "06:56",
+     "41:35"
+    ],
+    "2": [
+     "56:35",
+     "104:00"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    0
+   ]
+  },
+  {
+   "match_id": "persitara_pesik_r10",
+   "round": "Pekan 10",
+   "group": "A",
+   "home": "Persitara Jakarta Utara",
+   "away": "Pesik Kuningan",
+   "stadion": "Arcamanik",
+   "video_url": "https://www.youtube.com/watch?v=4KIdLtceQ-E",
+   "periods": {
+    "1": [
+     "08:25",
+     "53:25"
+    ],
+    "2": [
+     "66:35",
+     "113:15"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    2
+   ]
+  },
+  {
+   "match_id": "pasuruan_perseden_r10",
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Pasuruan United",
+   "away": "Perseden Denpasar",
+   "stadion": "UNS",
+   "video_url": "https://www.youtube.com/watch?v=6i-zaGjHMz8",
+   "periods": {
+    "1": [
+     "10:10",
+     "56:45"
+    ],
+    "2": [
+     "71:30",
+     "122:10"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    1,
+    0
+   ]
+  },
+  {
+   "match_id": "persinab_psngada_r10",
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persinab FC",
+   "away": "PS Ngada",
+   "stadion": "Brawijaya",
+   "video_url": "https://www.youtube.com/watch?v=9Jek5_JwqrY",
+   "periods": {
+    "1": [
+     "07:50",
+     "54:45"
+    ],
+    "2": [
+     "69:30",
+     "121:55"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    1
+   ]
+  },
+  {
+   "match_id": "persipani_persekabpas_r10",
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persipani Paniai",
+   "away": "Persekabpas",
+   "stadion": "Gelora Bangkalan",
+   "video_url": "https://www.youtube.com/watch?v=-VWwR2qCkqg",
+   "periods": {
+    "1": [
+     "11:00",
+     "58:50"
+    ],
+    "2": [
+     "76:00",
+     "128:35"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    0,
+    1
+   ]
+  },
+  {
+   "match_id": "persikutim_donggala_r10",
+   "round": "Pekan 10",
+   "group": "C",
+   "home": "Persikutim Patriot United",
+   "away": "Donggala United FC",
+   "stadion": "Kudungga Sangatta",
+   "video_url": "https://www.youtube.com/watch?v=aSbLUOdHItg",
+   "periods": {
+    "1": [
+     "27:20",
+     "77:05"
+    ],
+    "2": [
+     "91:50",
+     "141:05"
+    ]
+   },
+   "home_dir_1h": null,
+   "scope": "league",
+   "date": "2026-12-21",
+   "score": [
+    2,
+    1
+   ]
   }
  ]
 }
