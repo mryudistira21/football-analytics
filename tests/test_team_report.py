@@ -85,3 +85,31 @@ def test_press_share_uses_opponent_possession_in_own_third_and_five_metre_holder
     assert result["home"]["pressing_samples"] == 1
     assert result["home"]["press_share"] == 0.333
     assert result["away"]["press_share"] is None
+
+
+def test_phases_of_play_from_ball_third(tmp_path):
+    """Home owns the ball in the middle third throughout -> progression; away sits in a mid block."""
+    p = tmp_path / "t.csv"
+    _synthetic(p, home_right_1h=True)
+    rep = build(p, {"match_id": "t", "home": "H", "away": "A", "home_dir_1h": "R"}, {"fps": 30, "frame_stride": 3})
+    h, a = rep["periods"]["all"]["home"], rep["periods"]["all"]["away"]
+    assert h["phase_progression_share"] == 1.0 and h["phase_build_up_share"] == 0.0
+    assert a["phase_mid_block_share"] == 1.0 and a["phase_low_block_share"] == 0.0
+    assert h["phase_high_block_share"] is None                 # home never out of possession
+    assert 20 < a["phase_mid_block_line_m"] < 30 and h["phase_progression_width_m"] > 40
+    assert rep["method"]["phases"]["transition_s"] > 0
+
+
+def test_transition_after_a_change_of_possession():
+    import pandas as pd
+    from scripts.team_report import phase_labels, PHASE_TRANS_S
+    frames = list(range(0, 200))
+    t = [f * 0.1 for f in frames]                                 # 20 s at 10 Hz
+    df = pd.DataFrame({"frame": frames, "video_seconds": t, "role": "ball", "tx": 20.0})
+    owner = ["home"] * 100 + ["away"] * 100                       # away wins it at 10 s
+    lab = phase_labels(df, pd.DataFrame({"frame": frames, "owner": owner}))
+    assert lab.loc[50, "home"] == "build_up" and lab.loc[50, "away"] == "high_block"
+    assert lab.loc[105, "away"] == "att_transition" and lab.loc[105, "home"] == "def_transition"
+    after = 100 + int(PHASE_TRANS_S * 10) + 5
+    assert lab.loc[after, "away"] == "final_third"                # ball at home-frame 20 m = away's final third
+    assert lab.loc[after, "home"] == "low_block"

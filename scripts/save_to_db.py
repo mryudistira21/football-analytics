@@ -251,6 +251,10 @@ def save_report(con: sqlite3.Connection, src: Sources) -> None:
                     hrows.append((src.mid, period, side, json.dumps(v)))
                 elif isinstance(v, (int, float)) or v is None:
                     mrows.append((src.mid, period, side, k, v))
+    # FIFA speed-zone distances (a list in the physical totals) as metrics, so no schema change
+    for side, d in (((rep.get("physical") or {}).get("team_totals")) or {}).items():
+        for i, v in enumerate(d.get("zones_km") or [], start=1):
+            mrows.append((src.mid, "all", side, f"phys_z{i}_km", v))
     con.executemany("INSERT OR REPLACE INTO team_metrics VALUES (?,?,?,?,?)", mrows)
     con.executemany("INSERT OR REPLACE INTO team_heatmaps VALUES (?,?,?,?)", hrows)
     log_ingest(con, src.mid, "team_report", name, len(mrows))

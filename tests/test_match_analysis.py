@@ -105,3 +105,23 @@ def test_quality_grade():
     assert bma.quality_grade(80, 0.65, 0.4)[0] == "partial"
     assert bma.quality_grade(20, 0.9, 0.9)[0] == "weak"
     assert bma.hms_s("1:04:41") == 3881 and bma.hms_s("17:00") == 1020
+
+
+def test_phases_block_from_flat_metrics():
+    from scripts.build_match_analysis import phases_block
+    assert phases_block({"possession_share": 0.5}) is None
+    m = {"phase_build_up_share": 0.33, "phase_build_up_line_m": 19.04, "phase_low_block_share": 0.38}
+    b = phases_block(m)
+    assert b["in"]["build_up"] == {"share": 0.33, "line_m": 19.0, "length_m": None, "width_m": None}
+    assert b["out"]["low_block"]["share"] == 0.38 and b["out"]["high_block"]["share"] is None
+
+
+def test_per30_rates_normalise_for_possession_and_camera():
+    from scripts.build_match_analysis import per30_block
+    blk = {"shape": {"possession": 0.6}, "passing": {"passes": 216, "box_entries": 9},
+           "attacking": {"shots": 6}, "defending": {"actions": 40, "high_regains": 4}}
+    r = per30_block(blk, wide_share=0.8)                 # 72 seen minutes -> 43.2 in, 28.8 out
+    assert r["min_in"] == 43.2 and r["min_out"] == 28.8
+    assert r["passes"] == 150.0 and r["shots"] == 4.17
+    assert r["def_actions"] == 41.7
+    assert per30_block({"shape": {"possession": None}}, 0.8) is None

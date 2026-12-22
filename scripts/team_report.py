@@ -19,6 +19,13 @@ Metrics per period (1, 2, [3, 4], all) and team:
   def_line_m            median x of the deepest outfield player (after dropping the single
                         deepest one per frame, which is often a keeper detected as 'player')
   width_m / length_m    median spread of the outfield players
+  phase_<name>_*        FIFA-style phases of play (as in FIFA post-match reports), from tracking:
+                        in possession  build_up (ball in own third) / progression (middle third) /
+                                       final_third / att_transition (first PHASE_TRANS_S s after winning it);
+                        out of poss.   high_block (opponent building up in its own third) / mid_block /
+                                       low_block (ball in our own third) / def_transition.
+                        _share = share of in- or out-of-possession time; _width_m, _length_m and
+                        _line_m (defensive line height from own goal) = team shape in that phase.
   in/out of possession  block height split by the possession owner above
   heatmap               21 x 14 grid (5 m cells), team attacking left -> right
 
@@ -42,6 +49,9 @@ NEAR_BALL_M = 3.0
 MIN_OUTFIELD = 7          # a frame counts for team shape only if this many outfield players are mapped
 HOLDER_M = 2.0            # ball holder: nearest known-team player within this distance
 CONFIRM_SAMPLES = 3       # the opponent must hold the ball this many samples in a row to win it
+PHASE_TRANS_S = 5.0       # seconds after a change of possession that count as transition
+IN_PHASES = ("build_up", "progression", "final_third", "att_transition")
+OUT_PHASES = ("high_block", "mid_block", "low_block", "def_transition")
 LOOSE_RESET_S = 5.0       # no holder for this long (or a camera cut/gap this long) -> nobody owns it
 USECOLS = ["frame", "video_seconds", "period", "track_id", "role", "team", "x", "y", "camera_state"]
 
@@ -352,6 +362,64 @@ def shape_stats(out: pd.DataFrame) -> dict[str, Any]:
     }
 
 
+def phase_labels(df: pd.DataFrame, poss: pd.DataFrame) -> pd.DataFrame:
+    """Per possession frame: each team's phase of play (FIFA-style), indexed by frame.
+
+    df must be in team frame (team_frame); the ball's tx is in the home team's frame.
+    A change of possession starts a transition only if the previous owner was the other
+    team and the ball was owned within LOOSE_RESET_S (not after a cut or a long loose spell).
+    """
+    cols = ["home", "away"]
+    if poss.empty or "owner" not in poss:
+        return pd.DataFrame(columns=cols)
+    t = df[["frame", "video_seconds"]].drop_duplicates("frame").set_index("frame").video_seconds
+    ball = df[(df.role == "ball") & df.tx.notna()][["frame", "tx"]].drop_duplicates("frame").set_index("frame").tx
+    pf = poss[["frame", "owner"]].dropna(subset=["owner"]).copy()
+    pf = pf[pf.frame.isin(t.index)].sort_values("frame")
+    if pf.empty:
+        return pd.DataFrame(columns=cols)
+    pf["t"] = pf.frame.map(t).astype(float)
+    pf["bx"] = pf.frame.map(ball)
+    out_h, out_a = [], []
+    prev, prev_t, change_t = None, -1e9, -1e9
+    for own, tt, bx in zip(pf.owner.to_numpy(), pf.t.to_numpy(), pf.bx.to_numpy(dtype=float)):
+        if prev is not None and own != prev and tt - prev_t <= LOOSE_RESET_S:
+            change_t = tt
+        if prev is not None and tt - prev_t > LOOSE_RESET_S:
+            change_t = -1e9
+        prev, prev_t = own, tt
+        if tt - change_t < PHASE_TRANS_S:
+            lab_own, lab_opp = "att_transition", "def_transition"
+        elif np.isnan(bx):
+            lab_own = lab_opp = None
+        else:
+            x_own = bx if own == "home" else PL - bx        # ball in the owner's attacking frame
+            lab_own = "build_up" if x_own < 35 else ("progression" if x_own < 70 else "final_third")
+            lab_opp = "high_block" if x_own < 35 else ("mid_block" if x_own < 70 else "low_block")
+        out_h.append(lab_own if own == "home" else lab_opp)
+        out_a.append(lab_own if own == "away" else lab_opp)
+    return pd.DataFrame({"home": out_h, "away": out_a}, index=pf.frame.to_numpy())
+
+
+def phase_stats(o: pd.DataFrame, labels: pd.Series) -> dict[str, Any]:
+    """Shares of in/out-of-possession time per phase + team shape per phase, as flat keys."""
+    res: dict[str, Any] = {}
+    lab = labels.dropna()
+    for group in (IN_PHASES, OUT_PHASES):
+        g = lab[lab.isin(group)]
+        tot = len(g)
+        for name in group:
+            n = int((g == name).sum())
+            res[f"phase_{name}_share"] = round(n / tot, 3) if tot else None
+            frames = g.index[g == name]
+            st = shape_stats(o[o.frame.isin(frames)]) if n else {"frames": 0}
+            res[f"phase_{name}_frames"] = st.get("frames", 0)
+            res[f"phase_{name}_line_m"] = st.get("def_line_m")
+            res[f"phase_{name}_length_m"] = st.get("length_m")
+            res[f"phase_{name}_width_m"] = st.get("width_m")
+    return res
+
+
 def heat(rows: pd.DataFrame) -> list[list[float]]:
     if rows.empty:
         return [[0.0] * GRID[1] for _ in range(GRID[0])]
@@ -501,6 +569,7 @@ def period_block(df: pd.DataFrame, poss: pd.DataFrame, cp: pd.DataFrame | None =
 
     owner = pf.set_index("frame").owner
     press = pressing_stats(df, poss)
+    labels = phase_labels(mapped, pf)
     res: dict[str, Any] = {
         "quality": {
             "sampled_frames": int(frames_all),
@@ -526,6 +595,7 @@ def period_block(df: pd.DataFrame, poss: pd.DataFrame, cp: pd.DataFrame | None =
             "block_height_out_of_possession_m": shape_stats(o[(own != side) & pd.notna(own)]).get("block_height_m"),
             **press[side],
             **(counter_press_agg(cp, side) if cp is not None else {}),
+            **phase_stats(o, labels[side] if side in labels else pd.Series(dtype=object)),
             "heatmap": heat(mapped[(mapped.role == "player") & (mapped.team == side)]),
         }
     return res
@@ -601,6 +671,10 @@ def build(csv_path: Path, match: dict[str, Any], meta: dict[str, Any], home_dir:
                          "definition": "opponent-owned wide samples in the opponent's own third "
                                        "with an outfield presser within 5 m of the current holder",
                          "caveat": "Tracking proxy; not event-data PPDA."},
+            "phases": {"transition_s": PHASE_TRANS_S, "thirds_m": [35.0, 70.0],
+                       "in_possession": list(IN_PHASES), "out_of_possession": list(OUT_PHASES),
+                       "definition": "phase from the ball's third in the owning team's attacking direction; "
+                                     "line = deepest outfield player (keeper-robust) from own goal"},
             "caveat": "Broadcast-tracking proxies. Only wide-camera frames are used for positions; "
                       "replays/close-ups are excluded. Compare halves and matches, not with official stats.",
         },
