@@ -3001,7 +3001,7 @@ const Dict={on:false,rec:null,t0:null,SR:window.SpeechRecognition||window.webkit
       if(res.isFinal){const txt=res[0].transcript.trim();$("#dictLive").textContent=`Heard: “${txt}”`;if(txt)Notes.add(txt,this.t0,"voice");this.t0=null}
       else $("#dictLive").textContent=`… ${res[0].transcript}`}};
     r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){this.stop();
-        $("#dictLive").textContent=e.error==="audio-capture"?"No microphone found. Type the note instead.":"The microphone is blocked on this page. Allow it in the browser (address bar → microphone), or open the Tagger from your laptop (Buka Tagger.bat) — or type the note.";}
+        $("#dictLive").textContent=e.error==="audio-capture"?"No microphone found. Type the note instead.":"The microphone is blocked on this page. Allow it in the browser (address bar → microphone), or open the Tagger on your laptop (Lihat Web.bat) — or type the note.";}
       else if(e.error==="network"){$("#dictLive").textContent="Speech-to-text needs the internet (Chrome sends the audio to Google). Type the note instead."}};
     r.onend=()=>{if(this.on){try{r.start()}catch(e){}}else this.ui()};
     try{r.start();this.rec=r;this.on=true;this.t0=null;$("#dictLive").textContent="Listening… say the number, then the note.";this.ui()}catch(e){toast("Could not start the microphone")}},
