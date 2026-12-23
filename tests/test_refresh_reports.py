@@ -32,3 +32,13 @@ def test_refresh_skips_without_direction(tmp_path):
     csv.parent.mkdir(parents=True)
     _synthetic(csv)
     assert "direction unknown" in refresh(Source(tmp_path, "u", []), {"match_id": "u", "home": "H", "away": "A"})
+
+
+def test_bundle_found_in_inbox_subfolder(tmp_path):
+    inbox = tmp_path / "football-video" / "Pekan 1"
+    inbox.mkdir(parents=True)
+    (inbox / "t_trackb_bundle (1).zip").write_bytes(b"PK\x05\x06" + b"\0" * 18)   # empty zip
+    (tmp_path / "runs").mkdir()
+    src = Source(tmp_path, "t", [tmp_path / "football-video"])
+    assert src.bundle is not None and src.bundle.name == "t_trackb_bundle (1).zip"
+    assert Source(tmp_path, "tx", [tmp_path / "football-video"]).bundle is None
