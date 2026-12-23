@@ -52,6 +52,20 @@ input[type=text],input[type=search]{border:1px solid var(--line);background:var(
 .st.ready{color:var(--ink);border-color:var(--ink)}
 .st.needs_times,.st.needs_video{color:var(--warn);border-color:var(--warn)}
 .stsum{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.phrow{display:grid;grid-template-columns:42px 1fr 150px 1fr 42px;gap:6px;align-items:center;margin:3px 0;font-size:13px}
+.phrow .mono{font-size:12px;text-align:center}.phl{text-align:center;font-size:12px}
+.phb{height:14px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}.phb.l{justify-content:flex-end}.phb i{display:block;height:100%}
+.phk{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 4px}
+.lhgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lhgrid figure{margin:0;text-align:center}.lhgrid figcaption{font-size:11px;color:var(--muted)}
+.lhs{width:100%;max-width:120px;height:auto}
+.zbar{display:flex;height:18px;border-radius:4px;overflow:hidden;background:var(--line);margin-top:3px}.zbar i{display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-style:normal}
+.ntw{display:grid;grid-template-columns:92px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.ntw:first-child{border-top:0}.ntw .why{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ntw .why .badge{text-transform:none;letter-spacing:0;font-size:11px}
+.ntw .why .badge.hot{border-color:var(--accent,#d7263d);color:var(--accent,#d7263d)}
+.ntw .why .badge.gap{border-color:#b7791f;color:#8a5a00;background:#fff6e5}
+.covbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}.covbar i{display:block;height:100%;background:var(--ok)}
+.cov0 td{background:#fff6e5}
 .stsum .card{padding:8px 12px;min-width:110px}.stsum b{font-family:var(--fd);font-size:22px;display:block}
 .ptw{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .ptw .card{padding:10px 12px}.ptw .num{font-family:var(--fm);color:var(--muted);margin-right:6px}
@@ -173,6 +187,7 @@ let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;cl
 let DATA=null, byShort={}, byName={}, view={tab:"standings"}, analyses=[], anPeriod="all";
 let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis tab state
 let SCT={}, scoutH=null, scoutA=null;                // scouting: per-team data + picked matchup
+let SCHED=[];                                         // full schedule incl. upcoming rounds (schedule.json)
 let MA={matches:{},clubs:{}}, MAX={};                // Track B match analysis (match_analysis.json), MAX by fixture key
 let anRound="", anGroup="", stGroup="", stRound="";  // filters: Analysis overview + Status
 
@@ -1075,6 +1090,14 @@ async function exportMatches(){
   try{const ed=await Edits.load();
     for(const [short,club] of Object.entries(ed)){const base=BASE[short];if(!base||!club)continue;
       applyClub({...club,short,group:base.group,players:Array.isArray(club.players)?club.players:base.players,_edited:true})}}catch(e){console.warn(e)}
+  // dates for rounds the snapshot has no date for (Pekan 11-14 …) come from matches/schedule_2026-27.json (sync_schedule.py)
+  for(const u of ["schedule.json","../matches/schedule_2026-27.json"]){try{const j=await (await fetch(u)).json();if(j&&Array.isArray(j.matches)){SCHED=j.matches;break}}catch(e){}}
+  if(SCHED.length){const idx={};SCHED.forEach(m=>{const h=resolveShort(m.home),a=resolveShort(m.away);if(h&&a)idx[`${rnumOf(m.round)}_${h}_${a}`]=m});
+    DATA.fixtures.forEach(f=>{const m=idx[`${rnumOf(f.round)}_${f.home}_${f.away}`];if(!m)return;
+      if(!f.date&&m.date){f.date=m.date;f.date_src="schedule"}
+      // a result the snapshot doesn't have yet (e.g. Pekan 10) — from your schedule sheet (linus_match.xlsx)
+      if(f.hg==null&&f.ag==null&&Array.isArray(m.score)&&m.score.length===2&&m.score.every(v=>Number.isFinite(+v))){
+        f.hg=+m.score[0];f.ag=+m.score[1];f.score_src="schedule";delete f.score_unknown}})}
   DATA.fixtures.forEach(f=>{FXBASE[fxKey(f)]=JSON.parse(JSON.stringify(f));if(f.events)applyFixtureEdit(f,f.events)});
   try{FX_DB=await FxEdits.load();Object.entries(FX_DB).forEach(([k,ed])=>{if(ed&&ed.fx)addUserFixture(k,ed.fx)});Object.keys(FX_DB).forEach(rebuildFixture)}catch(e){console.warn(e)}
   try{await PipeStore.load()}catch(e){console.warn(e)}
@@ -1136,6 +1159,7 @@ function wire(){
   const rpc=$("#rpClub");if(rpc)rpc.onchange=()=>{view={tab:"scouting",report:rpc.value};render()};
   document.querySelectorAll("[data-rplang]").forEach(el=>el.onclick=()=>{RPLANG=el.dataset.rplang;try{localStorage.setItem("hub:rplang",RPLANG)}catch(e){}render()});
   const rdl=$("#rpDl");if(rdl)rdl.onclick=()=>downloadReport(view.report);
+  const cvt=$("#covToggle");if(cvt)cvt.onclick=()=>{covOpen=!covOpen;render()};
   const sgp=$("#styleGroup");if(sgp)sgp.onchange=()=>{styleGroup=sgp.value;render()};
   const smt=$("#styleMetric");if(smt)smt.onchange=()=>{styleMetric=smt.value;render()};
   document.querySelectorAll("[data-pipe]").forEach(el=>{el.onclick=ev=>ev.stopPropagation();el.onchange=async()=>{const [k,f]=el.dataset.pipe.split("|");
@@ -1299,10 +1323,16 @@ const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${
 
 /* ---------- standings ---------- */
 function nextMatchCard(){
-  const n=DATA.next_match;if(!n)return"";
+  let n=DATA.next_match;
+  // the snapshot's "next match" goes stale between rebuilds: use PERSIBA's next unplayed fixture instead
+  const today=todayLocal();
+  if(!n||!n.date||n.date<today){const up=DATA.fixtures.filter(f=>[f.home,f.away].includes(MYCLUB)&&f.hg==null&&f.date&&f.date>=today)
+      .sort((a,b)=>a.date.localeCompare(b.date))[0];
+    n=up?{date:up.date,time:up.time||"",home:up.home,away:up.away,venue:up.venue||"",round:up.round}:null}
+  if(!n)return"";
   const dfmt=d=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
   return `<div class="card nextm"><span class="badge">Next · ${esc(n.round)}</span>${teamCell(n.home)}<span class="mono">vs</span>${teamCell(n.away)}
-    <span class="note">${dfmt(n.date)} · ${esc(n.time||"")} · ${esc(n.venue||"")}</span></div>`;
+    <span class="note">${[dfmt(n.date),n.time,n.venue].filter(Boolean).map(esc).join(" · ")}</span></div>`;
 }
 // Live table: start from the ileague snapshot (through DATA.standings_round) and
 // apply only what it can't already contain: a changed score of a match the hub
@@ -1401,6 +1431,54 @@ function statusRows(){
     if(!played&&stage==="not_set_up"){stage="upcoming";label="Upcoming"}
     return{f,k,stage,label,notes:st?.notes||"",ma,an,ed,played,focus:[f.home,f.away].includes(MYCLUB)||(!!nextOpp&&[f.home,f.away].includes(nextOpp))}});
 }
+/* ---------- next to watch + coverage (which matches and teams still need analysis) ---------- */
+let covOpen=false;
+function coverageData(){
+  const rows=statusRows(),done=r=>["analysed","reviewed"].includes(r.stage)||!!r.ma;
+  const played=rows.filter(r=>r.played);
+  const team={};DATA.clubs.forEach(c=>team[c.short]={c,played:0,tb:0,tag:0,man:0,any:0,last:null});
+  played.forEach(r=>[r.f.home,r.f.away].forEach(t=>{const o=team[t];if(!o)return;o.played++;const d=done(r),a=!!r.an,m=!!r.ed;
+    if(d)o.tb++;if(a)o.tag++;if(m)o.man++;if(d||a){o.any++;if(!o.last||rnumOf(r.f.round)>rnumOf(o.last))o.last=r.f.round}}));
+  const anyDone=r=>done(r)||!!r.an;
+  return{rows,played,done,anyDone,team:Object.values(team),
+    n:played.length,nTB:played.filter(done).length,nTag:played.filter(r=>r.an).length,nAny:played.filter(anyDone).length,nMan:played.filter(r=>r.ed).length}}
+function nextToWatch(cv){
+  const today=todayLocal(),gap=new Set(cv.team.filter(t=>t.played&&!t.any).map(t=>t.c.short)),thin=new Set(cv.team.filter(t=>t.played&&t.any===1).map(t=>t.c.short));
+  const up=cv.rows.filter(r=>!r.played).sort((a,b)=>rnumOf(a.f.round)-rnumOf(b.f.round)||String(a.f.date||"9").localeCompare(String(b.f.date||"9")));
+  const mine=up.filter(r=>[r.f.home,r.f.away].includes(MYCLUB)).slice(0,3),opps=new Map();
+  mine.forEach(r=>{const o=r.f.home===MYCLUB?r.f.away:r.f.home;if(!opps.has(o))opps.set(o,r.f.round)});
+  const myGroup=byShort[MYCLUB]?.group;
+  const firstR=up.length?rnumOf(up[0].f.round):0;
+  return up.filter(r=>rnumOf(r.f.round)<=firstR+1).map(r=>{const why=[];let score=0;const ts=[r.f.home,r.f.away];
+    if(ts.includes(MYCLUB)){why.push(["hot","★ PERSIBA match"]);score+=10}
+    ts.forEach(t=>{if(t!==MYCLUB&&opps.has(t)){why.push(["hot",`${byShort[t]?.name||t} — PERSIBA's opponent ${opps.get(t)}`]);score+=6}});
+    ts.forEach(t=>{if(gap.has(t)){why.push(["gap",`${byShort[t]?.name||t}: never analysed`]);score+=4}else if(thin.has(t)){why.push(["",`${byShort[t]?.name||t}: only 1 match analysed`]);score+=2}});
+    if(r.f.group===myGroup&&!ts.includes(MYCLUB)){why.push(["","Same group as PERSIBA"]);score+=1}
+    return{...r,why,score}}).sort((a,b)=>b.score-a.score||rnumOf(a.f.round)-rnumOf(b.f.round)||String(a.f.date||"9").localeCompare(String(b.f.date||"9")))}
+function renderNextAndCoverage(){
+  const cv=coverageData(),ntw=nextToWatch(cv),pct=(a,b)=>b?Math.round(100*a/b):0;
+  const dfmt=d=>d?new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}):"Date TBC";
+  const never=cv.team.filter(t=>t.played&&!t.any),stars=n=>n>=10?"★★★":n>=6?"★★":n>=3?"★":"";
+  const list=ntw.slice(0,8).sort((a,b)=>rnumOf(a.f.round)-rnumOf(b.f.round)||String(a.f.date||"9").localeCompare(String(b.f.date||"9"))||b.score-a.score);
+  let s=`<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;margin:8px 0 14px">
+  <div class="card"><h3 style="margin:0 0 2px">Next to watch</h3><p class="note" style="margin:0 0 6px">Upcoming matches ranked by why they matter: PERSIBA, PERSIBA's next opponents, and teams you have no analysis of yet.</p>
+    ${list.length?list.map(r=>`<div class="ntw clickable" data-match="${esc(r.k)}"><div><b class="mono" style="font-size:12px">${esc(dfmt(r.f.date))}</b><div class="muted" style="font-size:11px">${esc(r.f.round||"")}${r.f.group?" · Grp "+esc(r.f.group):""}</div></div>
+      <div>${teamCell(r.f.home)} <span class="mono">vs</span> ${teamCell(r.f.away)}<div class="why">${r.why.map(([c,t])=>`<span class="badge ${c}">${esc(t)}</span>`).join("")||`<span class="badge">League match</span>`}</div></div>
+      <div class="mono" style="color:var(--accent,#d7263d)" title="Priority">${stars(r.score)}</div></div>`).join(""):`<p class="note">No upcoming matches in the fixture list.</p>`}
+    ${ntw.length>list.length?`<p class="note" style="margin:6px 0 0">+ ${ntw.length-list.length} more in the next two rounds — see Fixtures.</p>`:""}</div>
+  <div class="card"><h3 style="margin:0 0 2px">Coverage</h3><p class="note" style="margin:0 0 6px">How much of the league you have analysed so far (played matches only).</p>
+    <div class="stsum" style="margin:4px 0 8px">
+      <div class="card"><b>${cv.nAny}<span class="muted" style="font-size:14px">/${cv.n}</span></b><span class="st">matches analysed (${pct(cv.nAny,cv.n)}%)</span></div>
+      <div class="card"><b>${cv.nTB}</b><span class="st">Track B</span></div><div class="card"><b>${cv.nTag}</b><span class="st">Tagger</span></div>
+      <div class="card"><b style="color:${never.length?"#b7791f":"var(--ok)"}">${never.length}<span class="muted" style="font-size:14px">/${cv.team.filter(t=>t.played).length}</span></b><span class="st">teams never analysed</span></div></div>
+    ${["A","B","C"].map(g=>{const ps=cv.played.filter(r=>r.f.group===g),d=ps.filter(cv.anyDone).length;return ps.length?`<div style="display:grid;grid-template-columns:64px 1fr 70px;gap:8px;align-items:center;margin:3px 0"><span>Group ${g}</span><div class="covbar"><i style="width:${pct(d,ps.length)}%"></i></div><span class="mono" style="font-size:12px">${d}/${ps.length}</span></div>`:""}).join("")}
+    ${never.length?`<p class="note" style="margin:8px 0 0"><b>Never analysed:</b> ${never.map(t=>`<span class="clickable" data-club="${esc(t.c.short)}" style="text-decoration:underline dotted">${esc(t.c.name)}</span>`).join(", ")}</p>`:""}
+    <button class="btn small" id="covToggle" style="margin-top:8px">${covOpen?"Hide":"Show"} coverage by team</button></div></div>`;
+  if(covOpen){const ts=cv.team.filter(t=>t.played).sort((a,b)=>String(a.c.group).localeCompare(String(b.c.group))||a.any-b.any||a.c.name.localeCompare(b.c.name));
+    s+=`<div class="card" style="margin-bottom:14px"><div class="tablewrap"><table class="tb"><thead><tr><th>Team</th><th>Grp</th><th>Played</th><th>Analysed</th><th></th><th title="Automatic tracking">Track B</th><th title="Tagger file">Tagger</th><th title="Score, line-ups, scorers entered">Manual</th><th>Last analysed</th></tr></thead><tbody>
+    ${ts.map(t=>`<tr class="${t.any?"":"cov0"} clickable" data-club="${esc(t.c.short)}"><td>${teamCell(t.c.short)}</td><td>${esc(t.c.group||"")}</td><td class="mono">${t.played}</td><td class="mono">${t.any}</td><td><div class="covbar"><i style="width:${pct(t.any,t.played)}%"></i></div></td><td class="mono">${t.tb}</td><td class="mono">${t.tag}</td><td class="mono">${t.man}</td><td>${esc(t.last||"—")}</td></tr>`).join("")}
+    </tbody></table></div><p class="note" style="margin-top:6px">A match counts as analysed when it has a Track B report or a Tagger file. Highlighted rows: no analysis yet.</p></div>`}
+  return s}
 function renderStatus(){
   const all=statusRows(),rounds=[...new Set(DATA.fixtures.map(f=>f.round).filter(Boolean))].sort((a,b)=>rnumOf(a)-rnumOf(b));
   const pick=all.filter(r=>(statusFilter!=="persiba"||r.focus)&&(!stGroup||r.f.group===stGroup)&&(!stRound||r.f.round===stRound));
@@ -1412,7 +1490,7 @@ function renderStatus(){
   const dfmt=d=>d?new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"}):"—";
   const sorted=pick.slice().sort((a,b)=>rnumOf(a.f.round)-rnumOf(b.f.round)||String(a.f.group).localeCompare(String(b.f.group))||String(a.f.date).localeCompare(String(b.f.date)));
   const tick=(on,t)=>on?`<span class="badge on" title="${esc(t)}">✓</span>`:`<span class="muted">·</span>`;
-  return `${nextMatchCard()}<h2 style="font-size:18px;text-transform:uppercase;margin:4px 0">Analysis status — ${stGroup?"Group "+esc(stGroup):"all groups"}</h2>
+  return `${nextMatchCard()}${renderNextAndCoverage()}<h2 style="font-size:18px;text-transform:uppercase;margin:4px 0">Analysis status — ${stGroup?"Group "+esc(stGroup):"all groups"}</h2>
   <p class="note">Every fixture and where its data stands: Track B (automatic tracking), your manual details and Sofascore stats, and Track A (Tagger file).</p>
   <div class="stsum">${sum.map(([k,l,n])=>`<div class="card"><b>${n}</b><span class="st ${k}">${l}</span></div>`).join("")}
     <div class="card"><b>${man}</b><span class="st">Manual details</span></div><div class="card"><b>${stats}</b><span class="st">Sofascore stats</span></div><div class="card"><b>${ta}</b><span class="st">Tagger (Track A)</span></div>
@@ -1867,6 +1945,46 @@ function defSvg(H,A,hc,ac){const sh={t:"▲",i:"◆",r:"●",c:"■"};
   return pitchSvg((H.defending.def_list||[]).map(p=>d(p,hc,false)).join("")+(A.defending.def_list||[]).map(p=>d(p,ac,true)).join(""),"Defensive actions")}
 const sec=t=>`<h3 class="mh">${t}</h3>`;
 function legend(hn,an,hc,ac){return`<div class="note" style="margin:0 0 4px"><span style="color:${hc};font-weight:700">■ ${esc(hn)}</span> &nbsp; <span style="color:${ac};font-weight:700">■ ${esc(an)}</span></div>`}
+/* ----- FIFA-style blocks (as in FIFA post-match reports): phases of play, line height & team length, speed zones ----- */
+const PH_IN=[["build_up","Build-up"],["progression","Progression"],["final_third","Final third"],["att_transition","Attacking transition"]];
+const PH_OUT=[["high_block","High block / press"],["mid_block","Mid block"],["low_block","Low block"],["def_transition","Defensive transition"]];
+function phasesCard(ma,hc,ac,hn,an){
+  const H=ma.teams.home.phases,A=ma.teams.away.phases;if(!H||!A)return"";
+  const bar=(lab,h,a)=>{const hv=h?.share,av=a?.share,w=v=>v==null?0:Math.max(0,Math.min(100,v*100));
+    return`<div class="phrow"><span class="mono">${hv==null?"—":Math.round(hv*100)+"%"}</span><div class="phb l"><i style="width:${w(hv)}%;background:${hc}"></i></div><span class="phl">${esc(lab)}</span><div class="phb"><i style="width:${w(av)}%;background:${ac}"></i></div><span class="mono">${av==null?"—":Math.round(av*100)+"%"}</span></div>`};
+  return`${sec("Phases of play — Track B")}<div class="card">${legend(hn,an,hc,ac)}
+    <div class="k phk">In possession <span class="note">share of each team's possession time</span></div>${PH_IN.map(([k,l])=>bar(l,H.in[k],A.in[k])).join("")}
+    <div class="k phk">Out of possession <span class="note">share of time without the ball</span></div>${PH_OUT.map(([k,l])=>bar(l,H.out[k],A.out[k])).join("")}
+    <p class="note" style="margin-top:6px">Phase from where the ball is: build-up = in your own third, progression = middle third, final third = the opponent's third; transition = the first 5 s after the ball changes team. Out of possession mirrors it: the opponent building up in its third = your high block / press. Tracking estimate, like FIFA's phases of play.</p></div>`}
+function lineSvg(ph,col){
+  const L=ph&&ph.line_m,Ln=ph&&ph.length_m,W=ph&&ph.width_m;
+  const pitch=`<rect x="0" y="0" width="68" height="105" fill="#eef1ef" stroke="#b9c2bd" stroke-width=".6"/><line x1="0" y1="52.5" x2="68" y2="52.5" stroke="#b9c2bd" stroke-width=".5"/><circle cx="34" cy="52.5" r="9.15" fill="none" stroke="#b9c2bd" stroke-width=".5"/>
+    <rect x="13.84" y="0" width="40.32" height="16.5" fill="none" stroke="#b9c2bd" stroke-width=".5"/><rect x="13.84" y="88.5" width="40.32" height="16.5" fill="none" stroke="#b9c2bd" stroke-width=".5"/>`;
+  if(L==null||Ln==null||W==null)return`<svg viewBox="-2 -9 72 124" class="lhs">${pitch}<text x="34" y="56" text-anchor="middle" font-size="6" fill="#7b858e">no data</text></svg>`;
+  const y0=105-(L+Ln),x0=(68-W)/2;
+  return`<svg viewBox="-2 -9 72 124" class="lhs" role="img" aria-label="Line ${L} m, length ${Ln} m, width ${W} m">${pitch}
+    <rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${W.toFixed(1)}" height="${Ln.toFixed(1)}" fill="${col}" fill-opacity=".28" stroke="${col}" stroke-width=".8"/>
+    <text x="34" y="${(y0-2).toFixed(1)}" text-anchor="middle" font-size="6" fill="#1f2a24">${Math.round(W)} m</text>
+    <text x="${(x0+W+1.5).toFixed(1)}" y="${(y0+Ln/2+2).toFixed(1)}" font-size="6" fill="#1f2a24">${Math.round(Ln)}</text>
+    <line x1="4" y1="105" x2="4" y2="${(105-L).toFixed(1)}" stroke="#1f2a24" stroke-width=".6" marker-end="url(#lha)"/>
+    <text x="6" y="${(105-L/2+2).toFixed(1)}" font-size="6" fill="#1f2a24">${Math.round(L)} m</text>
+    <text x="34" y="114" text-anchor="middle" font-size="5.5" fill="#7b858e">own goal ↑ attacking</text></svg>`}
+function lineHeightCard(ma,hc,ac,hn,an){
+  const H=ma.teams.home.phases,A=ma.teams.away.phases;if(!H||!A)return"";
+  const team=(T,nm,col)=>`<div class="card"><b style="color:${col}">${esc(nm)}</b>
+    <div class="note" style="margin:4px 0 2px">In possession</div><div class="lhgrid">${PH_IN.slice(0,3).map(([k,l])=>`<figure><figcaption>${esc(l)}</figcaption>${lineSvg(T.in[k],col)}</figure>`).join("")}</div>
+    <div class="note" style="margin:6px 0 2px">Out of possession</div><div class="lhgrid">${PH_OUT.slice(0,3).map(([k,l])=>`<figure><figcaption>${esc(l)}</figcaption>${lineSvg(T.out[k],col)}</figure>`).join("")}</div></div>`;
+  return`${sec("Line height &amp; team length by phase — Track B")}<svg width="0" height="0" style="position:absolute"><defs><marker id="lha" markerWidth="4" markerHeight="4" refX="2" refY="2" orient="auto"><path d="M0,0 L4,2 L0,4 z" fill="#1f2a24"/></marker></defs></svg>
+    <div class="heat2">${team(H,hn,hc)}${team(A,an,ac)}</div>
+    <p class="note" style="margin-top:6px">Shaded block = where the outfield players were (median). Left arrow = defensive line height from the team's own goal; side number = team length (back line to front line); top = width. Same layout as FIFA's line height &amp; team length pages.</p>`}
+function zonesCard(ma,hc,ac,hn,an){
+  const zh=ma.teams.home.physical?.zones_km,za=ma.teams.away.physical?.zones_km;if(!zh||!za)return"";
+  const Z=["Z1 0–7","Z2 7–15","Z3 15–20","Z4 20–25","Z5 25+"],shade=[.18,.35,.55,.78,1];
+  const one=(z,nm,col)=>{const t=z.reduce((a,b)=>a+(+b||0),0)||1,hi=((+z[3]||0)+(+z[4]||0))/t;
+    return`<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><b style="color:${col}">${esc(nm)}</b><span class="note">${(Math.round(t*10)/10)} km tracked · <b>${Math.round(hi*100)}%</b> in zones 4–5</span></div>
+      <div class="zbar">${z.map((v,i)=>{const w=100*(+v||0)/t;return w>0?`<i style="flex:${w};background:${col};opacity:${shade[i]}" title="${Z[i]} km/h: ${v} km"><b style="font-weight:600;color:${i<2?"#1f2a24":"#fff"};opacity:${i<2?1/shade[i]*.9:1}">${w>9?Z[i].split(" ")[0]:""}</b></i>`:""}).join("")}</div></div>`};
+  return`<div class="card" style="margin-top:10px"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Distance by speed zone (km/h, FIFA zones)</div>
+    ${one(zh,hn,hc)}${one(za,an,ac)}<p class="note" style="margin-top:4px">${Z.map(z=>z+" km/h").join(" · ")}. On-camera running only, so compare the two teams and matches, not with FIFA's totals.</p></div>`}
 function maSection(ma,hc,ac,{compact=false}={}){
   if(!ma||!ma.teams)return"";
   const H=ma.teams.home,A=ma.teams.away,hn=byShort[ma.home_short]?.name||ma.home,an=byShort[ma.away_short]?.name||ma.away,q=ma.quality||{};
@@ -1892,7 +2010,11 @@ function maSection(ma,hc,ac,{compact=false}={}){
   ${sec("Passing — Track B")}<div class="card">${legend(hn,an,hc,ac)}
     ${r("Passes seen",P("passes"),fmtN)}${r("Completed",P("completed"),fmtN)}${r("Pass accuracy",P("accuracy"),fmtP)}
     ${r("Average pass length",P("avg_length_m"),fmtM,{sub:"longer = more direct"})}${r("Long balls (30 m+)",P("long"),fmtN)}${r("Forward passes",P("forward_share"),fmtP)}
-    ${r("Progressive passes",P("progressive"),fmtN)}${r("Into the final third",P("final_third_entries"),fmtN)}${r("Into the box",P("box_entries"),fmtN)}${r("Crosses",P("crosses"),fmtN)}</div>
+    ${r("Progressive passes",P("progressive"),fmtN)}${r("Into the final third",P("final_third_entries"),fmtN)}${r("Into the box",P("box_entries"),fmtN)}${r("Crosses",P("crosses"),fmtN)}
+    ${H.per30&&A.per30?`<div class="k phk">Per 30 minutes in possession <span class="note">FIFA-style rate — fair to the team with less of the ball</span></div>
+      ${r("Passes",[H.per30.passes,A.per30.passes],fmtN)}${r("Into the final third",[H.per30.final_third_entries,A.per30.final_third_entries],fmtN)}${r("Into the box",[H.per30.box_entries,A.per30.box_entries],fmtN)}${r("Shots",[H.per30.shots,A.per30.shots],v=>v==null?"—":(+v).toFixed(1))}
+      ${r("Defensive actions (per 30 min out of possession)",[H.per30.def_actions,A.per30.def_actions],fmtN)}
+      <p class="note" style="margin:4px 0 0">Minutes = camera-visible minutes split by possession (${esc(String(H.per30.min_in))} / ${esc(String(A.per30.min_in))} min in possession).</p>`:""}</div>
   ${sec("Attacking — Track B")}<div class="heat2"><div class="card">${legend(hn,an,hc,ac)}
     ${r("Shots seen",AT("shots"),fmtN)}${r("On target (seen)",AT("on_target"),fmtN)}${r("Inside the box",AT("inside_box"),fmtN)}${r("Outside the box",AT("outside_box"),fmtN)}
     ${r("Average shot distance",AT("avg_shot_dist_m"),fmtM,{lower:true})}${r("Fast breaks",AT("fast_breaks"),fmtN,{sub:"shot ≤15 s after an own-half regain"})}</div>
@@ -1912,8 +2034,9 @@ function maSection(ma,hc,ac,{compact=false}={}){
     ${r("Passes from own box (keeper &amp; build-up)",G("distribution"),fmtN)}${r("…completed",G("distribution_completed"),fmtN)}${r("…played long (30 m+)",G("distribution_long_share"),fmtP)}${r("…average length",G("distribution_avg_m"),fmtM)}
     ${r("Actions in own box",G("box_actions"),fmtN)}
     <p class="note" style="margin-top:6px">Passes from own box = goal kicks, keeper passes and the first build-up passes (the wide camera rarely shows the keeper on his own). "Played long" shows whether a team goes short or long from the back. Track B rarely marks a shot "on target", so saves are an estimate — use the Sofascore keeper stats where you have them.</p></div>
+  ${phasesCard(ma,hc,ac,hn,an)}${compact?"":lineHeightCard(ma,hc,ac,hn,an)}
   ${phys?`${sec("Shape &amp; running — Track B")}<div class="card">${legend(hn,an,hc,ac)}${r("Width",S("width_m"),fmtM)}${r("Length",S("length_m"),fmtM)}
-    ${r("Distance (tracked)",[H.physical.distance_km,A.physical.distance_km],v=>v==null?"—":v+" km")}${r("High-intensity",[H.physical.hi_distance_km,A.physical.hi_distance_km],v=>v==null?"—":v+" km")}${r("Sprint",[H.physical.sprint_distance_km,A.physical.sprint_distance_km],v=>v==null?"—":v+" km")}</div>`:""}
+    ${r("Distance (tracked)",[H.physical.distance_km,A.physical.distance_km],v=>v==null?"—":v+" km")}${r("High-intensity",[H.physical.hi_distance_km,A.physical.hi_distance_km],v=>v==null?"—":v+" km")}${r("Sprint",[H.physical.sprint_distance_km,A.physical.sprint_distance_km],v=>v==null?"—":v+" km")}</div>${zonesCard(ma,hc,ac,hn,an)}`:""}
   <p class="note" style="margin-top:8px">Track B data quality: wide camera ${fmtP(q.wide_share)} · team known ${fmtP(q.known_team_share)} · ball visible ${fmtP(q.ball_visible_share)} · ${ma.n_candidates} automatic events (unreviewed). ${esc(MA.method?.caveat||"")}</p>`;
 }
 // ----- manual (Sofascore) vs Track B vs Tagger -----
@@ -2302,7 +2425,10 @@ const STYLE_METRICS=[["possession","Possession",fmtP,false,"Keeps the ball"],["a
   ["long","Long balls a match",fmtN,false,""],["crosses","Crosses a match",fmtN,false,"Most crosses"],["progressive","Progressive passes",fmtN,false,""],["box_entries","Passes into the box",fmtN,false,""],
   ["xt","Pass value (xT)",v=>v==null?"—":(+v).toFixed(2),false,""],["shots","Shots seen",fmtN,false,""],["xg","xG a match",v=>v==null?"—":(+v).toFixed(2),false,""],["xa","xA a match",v=>v==null?"—":(+v).toFixed(2),false,""],
   ["fast_breaks","Fast-break shots",fmtN,false,""],["ppda_cand","PPDA (lower = presses more)",fmtN,true,"Presses hardest"],["def_height_m","Defensive action height",fmtM,false,"Defends highest"],
-  ["high_regains","High regains",fmtN,false,""],["block_height_m","Block height",fmtM,false,""],["def_line_m","Back line height",fmtM,false,""],["xg_faced","xG against a match",v=>v==null?"—":(+v).toFixed(2),true,"Allows least"],["opp_box_entries","Box entries allowed",fmtN,true,""]];
+  ["high_regains","High regains",fmtN,false,""],["block_height_m","Block height",fmtM,false,""],["def_line_m","Back line height",fmtM,false,""],["xg_faced","xG against a match",v=>v==null?"—":(+v).toFixed(2),true,"Allows least"],["opp_box_entries","Box entries allowed",fmtN,true,""],
+  ["passes_p30","Passes per 30 min in possession",fmtN,false,"FIFA-style rate"],["final_third_entries_p30","Final-third entries per 30 min in possession",fmtN,false,""],
+  ["box_entries_p30","Box entries per 30 min in possession",fmtN,false,""],["shots_p30","Shots per 30 min in possession",v=>v==null?"—":(+v).toFixed(1),false,""],
+  ["def_actions_p30","Defensive actions per 30 min out of possession",fmtN,false,"Most active without the ball"],["high_regains_p30","High regains per 30 min out of possession",v=>v==null?"—":(+v).toFixed(1),false,""]];
 let styleGroup="",styleMetric="";
 function renderStyles(){
   const C=Object.entries(MA.clubs||{}).filter(([s])=>!styleGroup||byShort[s]?.group===styleGroup);
@@ -2317,7 +2443,7 @@ function renderStyles(){
     <select id="styleMetric" class="btn small"><option value="">All metrics</option>${STYLE_METRICS.map(m=>`<option value="${m[0]}" ${m[0]===styleMetric?"selected":""}>${esc(m[1])}</option>`).join("")}</select>
     <span class="note">${C.length} tracked clubs · ${esc(byShort[MYCLUB]?.name||MYCLUB)} highlighted · tap a club to open it</span></div>
   <div class="stylegrid">${ms.map(card).join("")}</div>
-  <p class="note" style="margin-top:8px">Averages of each club's tracked matches (Track B, unreviewed). Clubs with only 1–2 tracked matches move a lot — see the club page for how many matches each average uses.</p>`;
+  <p class="note" style="margin-top:8px">Averages of each club's tracked matches (Track B, unreviewed). Clubs with only 1–2 tracked matches move a lot — see the club page for how many matches each average uses. "Per 30 min in possession" rates (as FIFA reports them) remove the advantage of simply having more of the ball.</p>`;
 }
 
 // ---- pipeline status per fixture (download → track → import → review)

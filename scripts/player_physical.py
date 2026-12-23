@@ -26,6 +26,8 @@ Method (per track, wide-camera samples sorted by time):
     python scripts/player_physical.py --input runs/<id>/<id>_tracking.csv \
         [--track-map runs/<id>/<id>_track_map.csv] --output-dir runs/<id>
 Thresholds follow common sports-tracking conventions (HI 19.8 km/h, sprint 25.2 km/h).
+Distance is also split into FIFA's five speed zones (as in FIFA match reports):
+Z1 0-7, Z2 7-15, Z3 15-20, Z4 20-25, Z5 25+ km/h (`z1_m` … `z5_m`, team `zones_km`).
 """
 from __future__ import annotations
 
@@ -44,6 +46,7 @@ VEL_HALF_WINDOW = 5       # speed = displacement over +/- this many samples (~1 
 MAX_SPEED_MS = 9.0        # ~32 km/h; faster is id-swap jitter, not a run — clipped
 HI_MS = 5.5               # 19.8 km/h — high-intensity running
 SPRINT_MS = 7.0           # 25.2 km/h — sprint
+ZONES_KMH = (7.0, 15.0, 20.0, 25.0)   # FIFA speed zones: Z1 <7, Z2 7-15, Z3 15-20, Z4 20-25, Z5 25+
 MIN_SAMPLES = 8           # a track shorter than this (~0.8 s) is not measured
 USECOLS = ["video_seconds", "period", "track_id", "role", "team", "x", "y", "camera_state"]
 
@@ -71,6 +74,7 @@ def _track_metric(times: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> dict[str
     brk = np.flatnonzero(np.diff(t) > GAP_S) + 1       # break where the sampling gap is too big
     bounds = [0, *brk.tolist(), len(t)]
     dist = hi_dist = sprint_dist = moving_s = 0.0
+    zones = np.zeros(len(ZONES_KMH) + 1)
     tops: list[float] = []
     for a, b in zip(bounds, bounds[1:]):
         if b - a < 3:
@@ -87,6 +91,8 @@ def _track_metric(times: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> dict[str
         dist += float(step[keep].sum())
         hi_dist += float(step[keep & (vstep >= HI_MS)].sum())
         sprint_dist += float(step[keep & (vstep >= SPRINT_MS)].sum())
+        zi = np.digitize(vstep * 3.6, ZONES_KMH)        # 0..4 = Z1..Z5
+        zones += np.bincount(zi[keep], weights=step[keep], minlength=len(zones))[:len(zones)]
         moving_s += float(dt[keep].sum())
         tops.append(float(np.percentile(v, 99)))
     top = max(tops) if tops else 0.0
@@ -96,6 +102,7 @@ def _track_metric(times: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> dict[str
         "hi_distance_m": round(hi_dist, 1),
         "sprint_distance_m": round(sprint_dist, 1),
         "top_speed_kmh": round(top * 3.6, 1),
+        **{f"z{i + 1}_m": round(float(z), 1) for i, z in enumerate(zones)},
     }
 
 
@@ -149,6 +156,8 @@ def team_totals(pt: pd.DataFrame) -> dict[str, dict[str, Any]]:
             "top_speed_kmh": round(float(s.top_speed_kmh.max()), 1) if len(s) else None,
             "tracked_player_seconds": int(round(float(s.minutes.sum()) * 60)),
             "touches": int(s.touches.sum()) if "touches" in s else 0,
+            "zones_km": [round(float(s[f"z{i}_m"].sum()) / 1000.0, 2) if f"z{i}_m" in s else 0.0
+                         for i in range(1, len(ZONES_KMH) + 2)],
         }
     return out
 
@@ -171,7 +180,8 @@ def by_player(pt: pd.DataFrame, track_map: Path | None) -> pd.DataFrame:
         minutes=("minutes", "sum"), distance_m=("distance_m", "sum"),
         hi_distance_m=("hi_distance_m", "sum"), sprint_distance_m=("sprint_distance_m", "sum"),
         top_speed_kmh=("top_speed_kmh", "max"), touches=("touches", "sum"),
-        tracks=("track_id", "nunique")).reset_index()
+        tracks=("track_id", "nunique"),
+        **{f"z{i}_m": (f"z{i}_m", "sum") for i in range(1, len(ZONES_KMH) + 2) if f"z{i}_m" in j}).reset_index()
     agg["dist_per_min"] = (agg.distance_m / agg.minutes.where(agg.minutes > 0)).round(0)
     return agg.sort_values(["team", "distance_m"], ascending=[True, False]).reset_index(drop=True)
 
@@ -186,6 +196,7 @@ def build(csv_path: Path, track_map: Path | None = None) -> dict[str, Any]:
     return {
         "schema": "trackb_player_physical_v1",
         "thresholds": {"hi_kmh": round(HI_MS * 3.6, 1), "sprint_kmh": round(SPRINT_MS * 3.6, 1),
+                       "zones_kmh": list(ZONES_KMH),
                        "max_speed_kmh": round(MAX_SPEED_MS * 3.6, 1)},
         "caveat": "Broadcast-tracking proxy: on-camera running only; Track B ids restart each "
                   "10-min chunk, so team totals are reliable but per-track rows are fragments. "

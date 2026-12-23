@@ -241,6 +241,19 @@ table.grid th.n{text-align:right}
 .askbg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
 .askbox{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:480px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .askbox p{margin:0 0 14px;white-space:pre-wrap;line-height:1.5}.askrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.dictbar{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px;background:var(--card,#fff);display:flex;flex-direction:column;gap:6px}
+.dictbar .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#dictBtn.rec{background:#e5484d;color:#fff;border-color:#e5484d}
+#dictBtn.rec::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;animation:dictp 1s infinite}
+@keyframes dictp{50%{opacity:.25}}
+.nlast{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.nchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;font-size:12px;background:var(--bg,#f6f7f6)}
+.nchip.warn{border-color:#f5a524;color:#8a5a00;background:#fff6e5;cursor:pointer}
+.ngroup{border-top:1px solid var(--line);padding:8px 0}
+.ngroup h4{margin:0 0 4px;font-size:14px;display:flex;gap:8px;align-items:center}
+.nrow{display:grid;grid-template-columns:86px 1fr auto;gap:8px;align-items:start;padding:3px 0;font-size:13px}
+.nrow .mono{color:var(--muted,#5d6863)}
+.nrow input{width:100%}
 </style>
 
 <header class="top">
@@ -336,7 +349,17 @@ table.grid th.n{text-align:right}
           </div>
           <label class="chip"><input type="checkbox" id="autoPause" checked> Pause while tagging</label>
           <button class="btn small" id="teleBtn" disabled title="Pause and draw on the current frame">✎ Telestrate</button>
+          <button class="btn small" id="dictBtn" title="Speak notes while you watch: say the shirt number, then the note">🎤 Dictate</button>
+          <button class="btn small" id="noteBtn" title="Type a note at this moment of the video">＋ Note</button>
           <span class="now" id="nowV">--:--</span>
+        </div>
+        <div class="dictbar" id="dictBar" hidden>
+          <div class="row"><b id="dictState">Player notes</b>
+            <select id="dictLang" aria-label="Speech language"><option value="id-ID">Bahasa Indonesia</option><option value="en-US">English</option></select>
+            <input type="text" id="noteIn" placeholder="Type: 27 terlibat build-up · away 9 kalah duel · catatan: mereka press tinggi" style="flex:1;min-width:240px" autocomplete="off">
+            <button class="btn small" id="noteAdd" type="button">Add</button><button class="btn small ghost" id="dictClose" type="button">Close</button></div>
+          <div class="note" id="dictLive">Say or type the shirt number, then the note — “dua puluh tujuh, terlibat build-up”. Add “home”/“away” or the team name when both teams have that number; start with “catatan” / “note” for a team note.</div>
+          <div class="nlast" id="dictLast"></div>
         </div>
         <div class="tl" id="tlBox" hidden><canvas id="tlCv" class="tlcv" aria-label="Match timeline — click to jump"></canvas>
           <div class="row tlleg"><span><i class="sw" style="background:var(--home,#d7263d)"></i>possession</span><span><i class="dot" style="background:#969f9b"></i>pass</span><span><i class="dot" style="background:#e5484d"></i>lost</span><span><i class="dia"></i>shot</span><span><i class="dia" style="background:#ffd23f"></i>goal</span><span><i class="sw" style="background:var(--ink)"></i>player on screen</span>
@@ -417,6 +440,7 @@ table.grid th.n{text-align:right}
         <button role="tab" data-tab="network" aria-selected="false">Network</button>
         <button role="tab" data-tab="heat" aria-selected="false">Hot areas</button>
         <button role="tab" data-tab="moments" aria-selected="false">Moments</button>
+        <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
         <button role="tab" data-tab="clips" aria-selected="false">Clips</button>
         <button role="tab" data-tab="board" aria-selected="false">Board</button>
         <button role="tab" data-tab="review" aria-selected="false">Review (Track B)</button>
@@ -1628,6 +1652,7 @@ function renderTab(){
   if(t==="replay"){if(!b.querySelector("iframe.replayframe"))b.innerHTML=renderReplayTab();return}
   if(t==="clips"){b.innerHTML=Studio.render();Studio.bind();return}
   if(t==="board"){b.innerHTML=TB.render();TB.bind();return}
+  if(t==="notes"){b.innerHTML=Notes.render();Notes.bind();return}
   b.innerHTML={summary:renderSummary,players:renderPlayers,shots:renderShots,passes:renderPasses,network:renderNetwork,heat:renderHeat,moments:renderMoments,review:renderReview,log:renderLog}[t]();
   if(t==="review")bindReview();
   const bind=pairs=>pairs.forEach(([s,k,reset])=>{const el=$(s);if(!el)return;el.value=S.f[k];el.onchange=()=>{S.f[k]=el.value;if(reset)S.f[reset]="all";renderTab()}});
@@ -1671,13 +1696,15 @@ function fillMatchSel(){
 }
 $("#matchSel").onchange=async e=>{const id=e.target.value;if(S.match&&id===S.match.id)return;if(id==="none")return loadDemo();const m=S.matches.find(x=>x.id===id);if(m)await openMatch(m)};
 async function openMatch(m){
+  Notes.flush();if(Dict.on)Dict.stop();
   if(dirty.size){clearTimeout(saveTimer);flush();await saveChain}
   S.match=m;S.events=[];S.loadFailed=false;$("#demoBanner").hidden=true;fillMatchSel();resetTag();renderAll();
   try{S.events=(await Store.loadEvents(m.id)).map(e=>({...e,xg:xgOf(e)}))}catch(err){S.loadFailed=true;toast("Could not load this match's events — not shown, and not overwritten. Export a backup.");}
   S.cand=[];RV.i=0;try{S.cand=await Store.loadCands(m.id)}catch(err){toast("Could not load the Track B candidates for this match")}
+  await Notes.load(m.id);
   renderAll();
 }
-function loadDemo(){S.match=DEMO;S.events=[];S.cand=[];$("#demoBanner").hidden=false;fillMatchSel();renderAll()}
+function loadDemo(){S.match=DEMO;S.events=[];S.cand=[];Notes.list=[];Notes.mid=null;$("#demoBanner").hidden=false;fillMatchSel();renderAll()}
 
 let editing=null;
 function showSetup(m){
@@ -2849,6 +2876,147 @@ document.querySelectorAll("[data-anmode]").forEach(b=>b.onclick=()=>{anMode=b.da
 $("#anClose").onclick=()=>{$("#analysisPanel").hidden=true};
 $("#anCopy").onclick=()=>{const t=$("#anCmd");t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast("Command copied"),()=>toast("Select and copy the text"))}catch(e){toast("Select and copy the text")}};
 
+/* ---------- player notes + dictate (speech to text) ---------- */
+/* "27, terlibat build-up" → a note on #27 at the video time you started speaking.
+   Notes live beside the match (db or this browser), never inside the event log, so stats are unchanged. */
+const NoteParse=(()=>{
+  const ID={nol:0,kosong:0,satu:1,se:1,dua:2,tiga:3,empat:4,lima:5,enam:6,tujuh:7,delapan:8,sembilan:9},
+    EN={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19},
+    TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+  const HOME=["home","kandang","tuan"],AWAY=["away","tamu","lawan","visitor"],TEAMNOTE=["catatan","note","notes","tim","team","umum"],SKIP=["nomor","number","no","nomer","pemain","player","#"];
+  /* read a number from tokens[i..]; returns [value, tokensUsed] or null */
+  function num(tk,i){
+    const w=tk[i];if(w==null)return null;
+    const d=w.replace(/^#/,"");if(/^\d{1,3}$/.test(d))return[+d,1];
+    if(w==="sepuluh")return[10,1];if(w==="sebelas")return[11,1];if(w==="seratus")return null;
+    if(w in ID&&w!=="se"){const a=ID[w],n1=tk[i+1];
+      if(n1==="belas")return[10+a,2];
+      if(n1==="puluh"){const u=tk[i+2];if(u in ID&&u!=="se"&&ID[u]>0)return[a*10+ID[u],3];return[a*10,2]}
+      return[a,1]}
+    if(w in EN)return[EN[w],1];
+    if(w in TENS){const u=tk[i+1];if(u in EN&&EN[u]>0&&EN[u]<10)return[TENS[w]+EN[u],2];return[TENS[w],1]}
+    const m=w.match(/^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(one|two|three|four|five|six|seven|eight|nine)$/);if(m)return[TENS[m[1]]+EN[m[2]],1];
+    return null}
+  /* text → {team:0|1|null, p:"27"|"", text, teamNote, explicitTeam} */
+  return function(raw,homeName,awayName){
+    const clean=String(raw||"").trim();if(!clean)return null;
+    const words=clean.split(/\s+/),low=words.map(w=>w.toLowerCase().replace(/[.,;:!?]+$/,""));
+    const hn=String(homeName||"").toLowerCase().split(/\s+/).filter(w=>w.length>2),an=String(awayName||"").toLowerCase().split(/\s+/).filter(w=>w.length>2);
+    let i=0,team=null,explicit=false,teamNote=false;
+    const take=()=>{const w=low[i];
+      if(HOME.includes(w)){team=0;explicit=true;i+=w==="tuan"&&low[i+1]==="rumah"?2:1;return true}
+      if(AWAY.includes(w)){team=1;explicit=true;i++;return true}
+      if(hn.includes(w)&&!an.includes(w)){team=0;explicit=true;i++;return true}
+      if(an.includes(w)&&!hn.includes(w)){team=1;explicit=true;i++;return true}
+      return false};
+    take();
+    if(TEAMNOTE.includes(low[i])){teamNote=true;i++;take()}
+    while(SKIP.includes(low[i]))i++;
+    let p="";if(!teamNote){const r=num(low,i);if(r&&r[0]>0&&r[0]<100){p=String(r[0]);i+=r[1];if(team==null)take()}}
+    const text=words.slice(i).join(" ").replace(/^[\s,.:;\-–—]+/,"").trim();
+    return{team,p,text,teamNote:teamNote||!p,explicitTeam:explicit}};
+})();
+const Notes={list:[],mid:null,lastTeam:0,timer:null,typedT:undefined,f:{team:"all",q:""},edit:null,
+  async load(id){this.mid=id;this.list=[];this.edit=null;
+    try{if(Store.mode==="db"){const s=await Store.db.collection(`matches/${id}/notes`).get();s.docs.forEach(d=>{const b=d.data();if(b&&b.json)try{this.list.push(...JSON.parse(b.json))}catch(e){}})}
+      else if(Store.mode==="local")this.list=JSON.parse(localStorage.getItem("pt:notes:"+id)||"[]")}catch(e){toast("Could not load this match's notes")}},
+  save(){if(!S.match||S.match.demo)return;const id=S.match.id,data=JSON.stringify(this.list);clearTimeout(this.timer);this.pending={id,data};
+    this.timer=setTimeout(()=>{this.timer=null;this.pending=null;
+      try{if(Store.mode==="db")Store.db.doc(`matches/${id}/notes/n0`).set({json:data,updated:new Date().toISOString()}).catch(e=>toast("Could not save the notes"));
+        else if(Store.mode==="local")localStorage.setItem("pt:notes:"+id,data)}catch(e){toast("Could not save the notes — storage may be full")}},350)},
+  flush(){if(this.timer&&this.pending){clearTimeout(this.timer);this.timer=null;const {id,data}=this.pending;this.pending=null;
+    try{if(Store.mode==="local")localStorage.setItem("pt:notes:"+id,data);else if(Store.mode==="db")Store.db.doc(`matches/${id}/notes/n0`).set({json:data,updated:new Date().toISOString()}).catch(()=>{})}catch(e){}}},
+  inLu(t,p){const lu=S.match?.lu?.[t===0?"h":"a"]||{};return!!lu[p]},
+  add(raw,t,src){
+    if(!S.match||S.match.demo){toast("Create or open a match first — notes are saved with the match");return null}
+    const r=NoteParse(raw,S.match.home,S.match.away);if(!r||(!r.text&&!r.p)){toast("Didn't catch a note — say the number, then the note");return null}
+    let team=r.team,amb=false;
+    if(r.p&&team==null){const h=this.inLu(0,r.p),a=this.inLu(1,r.p);if(h&&!a)team=0;else if(a&&!h)team=1;else{team=this.lastTeam;amb=true}}
+    if(r.explicitTeam)this.lastTeam=team;
+    const tt=t==null||isNaN(t)?null:Math.round(t*10)/10;
+    const n={id:uid(),t:tt,half:tt!=null?halfAt(tt):null,clock:tt!=null?Math.round(matchClockAt(tt)):null,team:r.teamNote&&!r.p?team:team,p:r.p||"",text:r.text||"",src:src||"typed",amb:amb||undefined,ts:Date.now()};
+    this.list.push(n);this.save();this.showLast(n);
+    if(S.tab==="notes")renderTab();return n},
+  who(n){if(!n.p)return n.team==null?"Match note":`${teamName(n.team)} — team note`;const nm=pName(n.team,n.p);return`#${n.p}${nm?" "+nm:""} · ${teamName(n.team)}`},
+  when(n){return n.clock==null?"—":`${n.half?n.half+"H ":""}${fmt(n.clock)}`},
+  showLast(n){const el=$("#dictLast");if(!el)return;
+    el.innerHTML=`<span class="nchip">${esc(this.when(n))}</span><b>${esc(this.who(n))}</b><span>${esc(n.text)||'<i class="muted">(no text)</i>'}</span>
+      ${n.amb?`<span class="nchip warn" id="nlSwap" title="Both or neither team list #${esc(n.p)} — tap to switch team">check team ⇄</span>`:""}
+      <button class="btn small ghost" id="nlUndo" type="button">Undo</button>`;
+    const u=$("#nlUndo");if(u)u.onclick=()=>{this.list=this.list.filter(x=>x.id!==n.id);this.save();el.innerHTML=`<span class="muted">Removed.</span>`;if(S.tab==="notes")renderTab()};
+    const w=$("#nlSwap");if(w)w.onclick=()=>{n.team=n.team===0?1:0;delete n.amb;this.lastTeam=n.team;this.save();this.showLast(n);if(S.tab==="notes")renderTab()};
+    toast(`Note · ${this.who(n)}`)},
+  filtered(){const q=this.f.q.trim().toLowerCase();return this.list.filter(n=>(this.f.team==="all"||String(n.team)===this.f.team)&&(!q||(n.text+" "+n.p+" "+pName(n.team,n.p)).toLowerCase().includes(q)))},
+  groups(){const g={};this.filtered().forEach(n=>{const k=n.p?`${n.team}|${n.p}`:`${n.team}|`;(g[k]=g[k]||[]).push(n)});
+    return Object.entries(g).map(([k,arr])=>({k,arr:arr.sort((a,b)=>(a.clock??1e9)-(b.clock??1e9)),team:arr[0].team,p:arr[0].p}))
+      .sort((a,b)=>(!!b.p-!!a.p)||(a.team??9)-(b.team??9)||b.arr.length-a.arr.length||(+a.p||0)-(+b.p||0))},
+  render(){
+    if(!S.match||S.match.demo)return`<div class="empty">Open or create a match to keep player notes.</div>`;
+    const gs=this.groups(),n=this.list.length;
+    const row=x=>this.edit===x.id?`<div class="nrow"><span class="mono">${esc(this.when(x))}</span><input type="text" id="neIn" value="${esc(x.text)}"><span class="row"><button class="btn small" data-nsave="${x.id}">Save</button><button class="btn small ghost" data-ncancel="1">Cancel</button></span></div>`
+      :`<div class="nrow"><span class="mono">${esc(this.when(x))}${x.src==="voice"?" 🎤":""}</span><span>${esc(x.text)||'<i class="muted">(no text)</i>'}${x.amb?` <span class="nchip warn" data-nswap="${x.id}">check team ⇄</span>`:""}</span>
+        <span class="row">${x.t!=null&&videoLoaded?`<button class="btn small ghost" data-njump="${x.t}" title="Jump the video here">▶</button>`:""}<button class="btn small ghost" data-nedit="${x.id}" title="Edit">✎</button><button class="btn small ghost" data-ndel="${x.id}" title="Delete" style="color:var(--warn)">✕</button></span></div>`;
+    return`<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
+      <select id="nfTeamSel"><option value="all">Both teams</option><option value="0" ${this.f.team==="0"?"selected":""}>${esc(teamName(0))}</option><option value="1" ${this.f.team==="1"?"selected":""}>${esc(teamName(1))}</option></select>
+      <input type="search" id="nfQ" placeholder="Search notes or players" value="${esc(this.f.q)}">
+      <button class="btn small" id="nOpen">🎤 / ＋ Add notes</button>
+      <span style="flex:1"></span>
+      <button class="btn small" id="nCopy" ${n?"":"disabled"} title="Plain text grouped by player — paste into a report or ask Claude for a brief">Copy as text</button>
+      <button class="btn small" id="nCsv" ${n?"":"disabled"}>Export notes CSV</button></div>
+      <p class="note" style="margin:0 0 6px">${n?`${n} note${n>1?"s":""} on ${gs.filter(g=>g.p).length} player${gs.filter(g=>g.p).length===1?"":"s"}.`:"No notes yet. Press 🎤 Dictate under the video and talk while you watch, or ＋ Note to type."} Notes stay with this match and are not part of the event stats.</p>
+      ${gs.map(g=>`<div class="ngroup"><h4>${g.p?`<span class="nchip" style="background:${g.team===0?"var(--home,#d7263d)":"var(--away,#2b6cb0)"};color:#fff;border:0">#${esc(g.p)}</span>${esc(pName(g.team,g.p)||"Player")} <span class="muted" style="font-weight:400">${esc(teamName(g.team))}</span>`:`${esc(g.team==null?"Match notes":teamName(g.team)+" — team notes")}`}<span class="muted" style="font-weight:400">${g.arr.length}</span></h4>${g.arr.map(row).join("")}</div>`).join("")}`},
+  bind(){
+    const ts=$("#nfTeamSel");if(ts)ts.onchange=()=>{this.f.team=ts.value;renderTab()};
+    const q=$("#nfQ");if(q)q.oninput=()=>{this.f.q=q.value;const pos=q.selectionStart;renderTab();const q2=$("#nfQ");if(q2){q2.focus();q2.setSelectionRange(pos,pos)}};
+    const o=$("#nOpen");if(o)o.onclick=()=>Dict.open(true);
+    const c=$("#nCopy");if(c)c.onclick=()=>{const txt=this.asText();try{navigator.clipboard.writeText(txt).then(()=>toast("Notes copied"),()=>Dict.showText(txt))}catch(e){Dict.showText(txt)}};
+    const v=$("#nCsv");if(v)v.onclick=()=>this.exportCsv();
+    document.querySelectorAll("[data-njump]").forEach(b=>b.onclick=()=>{video.currentTime=Math.max(0,+b.dataset.njump-2);toast("Jumped 2 s before the note")});
+    document.querySelectorAll("[data-nedit]").forEach(b=>b.onclick=()=>{this.edit=b.dataset.nedit;renderTab();const i=$("#neIn");if(i){i.focus();i.onkeydown=e=>{if(e.key==="Enter")$("[data-nsave]").click();if(e.key==="Escape"){this.edit=null;renderTab()}}}});
+    document.querySelectorAll("[data-ncancel]").forEach(b=>b.onclick=()=>{this.edit=null;renderTab()});
+    document.querySelectorAll("[data-nsave]").forEach(b=>b.onclick=()=>{const x=this.list.find(n=>n.id===b.dataset.nsave);if(x){x.text=$("#neIn").value.trim();this.save()}this.edit=null;renderTab()});
+    document.querySelectorAll("[data-ndel]").forEach(b=>b.onclick=async()=>{if(!await ask("Delete this note?"))return;this.list=this.list.filter(n=>n.id!==b.dataset.ndel);this.save();renderTab()});
+    document.querySelectorAll("[data-nswap]").forEach(b=>b.onclick=()=>{const x=this.list.find(n=>n.id===b.dataset.nswap);if(x){x.team=x.team===0?1:0;delete x.amb;this.save()}renderTab()})},
+  asText(){const m=S.match||{};let out=`${m.name||"Match"} — player notes\n`;
+    this.groups().forEach(g=>{out+=`\n${g.p?`#${g.p} ${pName(g.team,g.p)||""} (${teamName(g.team)})`:(g.team==null?"Match notes":teamName(g.team)+" — team notes")}\n`;g.arr.forEach(n=>{out+=`  [${this.when(n)}] ${n.text}\n`})});return out},
+  csv(){const q=v=>{v=v==null?"":String(v);return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+    const cols=["match_id","match_name","id","half","match_clock","match_seconds","video_seconds","team","side","player","player_name","note","source"];
+    const rows=this.list.slice().sort((a,b)=>(a.clock??1e9)-(b.clock??1e9)).map(n=>[S.match?.id||"",S.match?.name||"",n.id,n.half??"",n.clock==null?"":fmt(n.clock),n.clock??"",n.t??"",n.team==null?"":teamName(n.team),n.team==null?"":n.team===0?"home":"away",n.p,pName(n.team,n.p),n.text,n.src].map(q).join(","));
+    return cols.join(",")+"\n"+rows.join("\n")+"\n"},
+  async exportCsv(){const name=(S.match?.id||"match")+"_notes.csv";let dl=null;try{if(window.claude&&window.claude.use)dl=await window.claude.use("downloads")}catch(e){}
+    if(dl){try{await dl.save({filename:name,data:this.csv()});toast("Notes CSV saved");return}catch(err){if(err&&err.code==="declined")return}}
+    try{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([this.csv()],{type:"text/csv"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){Dict.showText(this.csv())}}
+};
+const Dict={on:false,rec:null,t0:null,SR:window.SpeechRecognition||window.webkitSpeechRecognition||null,
+  open(focus){$("#dictBar").hidden=false;try{$("#dictLang").value=localStorage.getItem("pt:dictLang")||"id-ID"}catch(e){}if(focus){const i=$("#noteIn");i.focus()}},
+  close(){this.stop();$("#dictBar").hidden=true},
+  showText(t){const o=$("#csvOut");if(o){o.value=t;o.hidden=false;o.focus();o.select();toast("Copy the text below")}},
+  start(){
+    if(!S.match||S.match.demo){toast("Create or open a match first — notes are saved with the match");return}
+    this.open(false);
+    if(!this.SR){$("#dictLive").textContent="Speech-to-text needs Chrome or Edge. Type the note in the box instead.";$("#noteIn").focus();return}
+    const r=new this.SR();r.lang=$("#dictLang").value||"id-ID";r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+    r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
+      if(this.t0==null)this.t0=videoLoaded?video.currentTime:null;
+      if(res.isFinal){const txt=res[0].transcript.trim();$("#dictLive").textContent=`Heard: “${txt}”`;if(txt)Notes.add(txt,this.t0,"voice");this.t0=null}
+      else $("#dictLive").textContent=`… ${res[0].transcript}`}};
+    r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){this.stop();
+        $("#dictLive").textContent=e.error==="audio-capture"?"No microphone found. Type the note instead.":"The microphone is blocked on this page. Allow it in the browser (address bar → microphone), or open the Tagger on your laptop (Lihat Web.bat) — or type the note.";}
+      else if(e.error==="network"){$("#dictLive").textContent="Speech-to-text needs the internet (Chrome sends the audio to Google). Type the note instead."}};
+    r.onend=()=>{if(this.on){try{r.start()}catch(e){}}else this.ui()};
+    try{r.start();this.rec=r;this.on=true;this.t0=null;$("#dictLive").textContent="Listening… say the number, then the note.";this.ui()}catch(e){toast("Could not start the microphone")}},
+  stop(){this.on=false;try{this.rec&&this.rec.stop()}catch(e){}this.rec=null;this.ui()},
+  ui(){const b=$("#dictBtn");if(b){b.classList.toggle("rec",this.on);b.innerHTML=this.on?"Listening — stop":"🎤 Dictate"}const st=$("#dictState");if(st)st.textContent=this.on?"Listening":"Player notes"}
+};
+$("#dictBtn").onclick=()=>Dict.on?Dict.stop():Dict.start();
+$("#noteBtn").onclick=()=>{Dict.open(true);Notes.typedT=videoLoaded?video.currentTime:null};
+$("#dictClose").onclick=()=>Dict.close();
+$("#dictLang").onchange=e=>{try{localStorage.setItem("pt:dictLang",e.target.value)}catch(x){}if(Dict.on){Dict.stop();Dict.start()}};
+$("#noteIn").addEventListener("input",e=>{if(e.target.value&&Notes.typedT===undefined)Notes.typedT=videoLoaded?video.currentTime:null;if(!e.target.value)Notes.typedT=undefined});
+const addTyped=()=>{const i=$("#noteIn"),v=i.value.trim();if(!v)return;const t=Notes.typedT!==undefined?Notes.typedT:(videoLoaded?video.currentTime:null);if(Notes.add(v,t,"typed")){i.value="";Notes.typedT=undefined}};
+$("#noteAdd").onclick=addTyped;
+$("#noteIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addTyped()}if(e.key==="Escape"){e.target.blur()}});
+
 /* ---------- boot ---------- */
 Squads.load();loadDemo();numFocus();loadLeagueData();
 (async()=>{
@@ -2859,7 +3027,7 @@ Squads.load();loadDemo();numFocus();loadLeagueData();
   if(S.matches.length)await openMatch(S.matches[S.matches.length-1]);
   else{fillMatchSel();storeBadge()}
 })();
-window.addEventListener("beforeunload",()=>{if(dirty.size){clearTimeout(saveTimer);flush()}
+window.addEventListener("beforeunload",()=>{Notes.flush();if(dirty.size){clearTimeout(saveTimer);flush()}
   if(RV.saveT&&S.match&&!S.match.demo&&Store.mode==="local"){clearTimeout(RV.saveT);try{localStorage.setItem("pt:cand:"+S.match.id,JSON.stringify(S.cand));Store.saveMatch(S.match)}catch(e){}}});
 })();
 </script>

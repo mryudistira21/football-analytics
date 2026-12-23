@@ -156,3 +156,21 @@ Import the Tagger CSV **and** `report/<id>_team_report.json` (one or both, any o
   `matches/other_matches.json` (same fields as the league config); `run_match.py --config matches/other_matches.json`
   and the Kaggle notebook both read it.
 
+## FIFA-style report numbers for matches you already tracked
+
+After an update adds report metrics (phases of play, line height & team length per phase, speed zones,
+per-30-minutes rates), refresh old matches without Kaggle or a GPU:
+
+    double-click "Refresh Laporan.bat"      (= python scripts/refresh_reports.py --all, then rebuild_all.py)
+
+It reads each match's tracking CSV straight from its bundle zip (nothing is unzipped, so no extra disk
+space), rewrites `runs/<id>/report/`, saves to football.db and rebuilds the Hub data.
+
+## Player notes in the Tagger
+
+🎤 **Dictate** under the video: say the shirt number, then the note ("dua puluh tujuh, terlibat build-up").
+Add "home"/"away" or the team name when both teams use that number; start with "catatan"/"note" for a team note.
+**＋ Note** types one instead. Notes appear in the **Notes** tab (grouped by player, ▶ jumps the video there),
+export as `<match_id>_notes.csv`, and never change the event stats. Speech needs Chrome/Edge and the internet
+(Chrome sends the audio to Google); typing works everywhere.
+

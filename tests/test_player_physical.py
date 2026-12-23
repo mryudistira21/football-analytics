@@ -74,3 +74,19 @@ def test_by_player_aggregates_with_track_map(tmp_path):
     # #9's distance is the sum of both home tracks
     pt = res["per_track"]
     assert abs(nine["distance_m"] - pt[pt.team == "home"].distance_m.sum()) < 0.1
+
+
+def test_fifa_speed_zones_split_the_distance():
+    t, x, y = _straight_track(6.0, seconds=12)            # 21.6 km/h -> FIFA zone 4 (20-25)
+    m = _track_metric(t, x, y)
+    zones = [m[f"z{i}_m"] for i in range(1, 6)]
+    assert abs(sum(zones) - m["distance_m"]) < 0.5         # zones add up to the distance
+    assert m["z4_m"] > 0.7 * m["distance_m"]
+    t, x, y = _straight_track(1.5, seconds=12)            # 5.4 km/h -> zone 1
+    assert _track_metric(t, x, y)["z1_m"] > 0.9 * _track_metric(t, x, y)["distance_m"]
+
+
+def test_team_totals_carry_zone_km():
+    tt = team_totals(per_track(_match_df()))
+    assert len(tt["home"]["zones_km"]) == 5
+    assert abs(sum(tt["home"]["zones_km"]) - tt["home"]["distance_km"]) < 0.02

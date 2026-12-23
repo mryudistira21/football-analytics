@@ -113,11 +113,19 @@ Team report (`trackb_team_report_v1`, additive keys only): per side `possession_
 
 ## 6g. Physical running — `<match_id>_player_physical.{csv,json}` (+ report keys)
 
-Written by `scripts/player_physical.py`. Per-track CSV columns: `track_id, team, role, minutes, distance_m, hi_distance_m, sprint_distance_m, top_speed_kmh, touches, dist_per_min`. The JSON (`trackb_player_physical_v1`) holds `thresholds`, `caveat`, `team_totals` (per side: `distance_km, hi_distance_km, sprint_distance_km, top_speed_kmh, touches, tracked_player_seconds`) and `by_player` (only when a `track_map.csv` is present: per shirt number, tracks summed). Intensity is distance at speed, not effort counts; team totals are reliable, per-track rows are chunk-length fragments, per-player needs OCR numbers. The team report embeds `physical` (team_totals + by_player) and a `summary` block (one row per team: possession, press, counter-press regain, width, length, + the physical totals).
+Written by `scripts/player_physical.py`. Per-track CSV columns: `track_id, team, role, minutes, distance_m, hi_distance_m, sprint_distance_m, top_speed_kmh, touches, dist_per_min`. The JSON (`trackb_player_physical_v1`) holds `thresholds`, `caveat`, `team_totals` (per side: `distance_km, hi_distance_km, sprint_distance_km, top_speed_kmh, touches, tracked_player_seconds`) and `by_player` (only when a `track_map.csv` is present: per shirt number, tracks summed). Since v1.2 each track/player also has FIFA speed-zone distances `z1_m … z5_m` (Z1 0–7, Z2 7–15, Z3 15–20, Z4 20–25, Z5 25+ km/h; `thresholds.zones_kmh`) and `team_totals.<side>.zones_km` (5 numbers); `save_to_db` stores them as `team_metrics` rows `phys_z1_km … phys_z5_km` (period `all`). Intensity is distance at speed, not effort counts; team totals are reliable, per-track rows are chunk-length fragments, per-player needs OCR numbers. The team report embeds `physical` (team_totals + by_player) and a `summary` block (one row per team: possession, press, counter-press regain, width, length, + the physical totals).
 
 ## 6h. Counter-press — `<match_id>_counterpress.csv` (+ report keys)
 
 Written by `scripts/team_report.py`. Columns: `period, t, side, pressers, regained, regain_s`. One row per turnover; `side` is the team that lost the ball, `pressers` = its distinct players within 5 m of the ball in the next 3 s, `regained`/`regain_s` = whether/when it won the ball back within 5 s. Each period block also carries `counter_press_losses, counter_press_regain_share, counter_press_avg_pressers`. The report's `counter_press_events` array mirrors the CSV.
+
+## 6k. Phases of play — team report keys (FIFA-style, v1.2)
+
+Written by `scripts/team_report.py` into every period block, per side (flat numbers, so they land in `team_metrics`):
+`phase_<name>_share, phase_<name>_frames, phase_<name>_line_m, phase_<name>_length_m, phase_<name>_width_m` for
+in possession `build_up` (ball in own third), `progression` (middle third), `final_third`, `att_transition` (first `PHASE_TRANS_S` = 5 s after winning the ball), and
+out of possession `high_block` (opponent in its own third), `mid_block`, `low_block`, `def_transition`.
+`_share` is the share of in- or out-of-possession time; `_line_m` = defensive line height from own goal (deepest outfield player, keeper-robust), `_length_m` / `_width_m` = team shape in that phase. `method.phases` documents the rules. `build_match_analysis.py` turns them into `teams.<side>.phases = {in: {build_up: {share, line_m, length_m, width_m}, …}, out: {…}}` and adds `teams.<side>.per30` (counts per 30 min in / out of possession; minutes = 90 × wide_share × possession) plus club averages `*_p30`. `scripts/refresh_reports.py` recomputes these for already-tracked matches from the tracking CSV (folder or bundle zip, read without unzipping).
 
 ## 6e. Shirt-number map (Track B OCR, optional) — `<match_id>_track_map.csv`
 

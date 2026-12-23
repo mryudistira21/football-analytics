@@ -300,6 +300,48 @@ def hms_s(v: Any) -> float | None:
     return sec
 
 
+PHASES_IN = ("build_up", "progression", "final_third", "att_transition")
+PHASES_OUT = ("high_block", "mid_block", "low_block", "def_transition")
+
+
+def phases_block(m: dict[str, Any]) -> dict[str, Any] | None:
+    """FIFA-style phases of play from the team report's flat phase_* metrics (None if absent)."""
+    if not any(k.startswith("phase_") for k in m):
+        return None
+    def one(n: str) -> dict[str, Any]:
+        return {"share": r1(m.get(f"phase_{n}_share"), 3), "line_m": r1(m.get(f"phase_{n}_line_m")),
+                "length_m": r1(m.get(f"phase_{n}_length_m")), "width_m": r1(m.get(f"phase_{n}_width_m"))}
+    return {"in": {n: one(n) for n in PHASES_IN}, "out": {n: one(n) for n in PHASES_OUT}}
+
+
+P30_IN = ("passes", "progressive", "final_third_entries", "box_entries", "crosses")
+P30_OUT = ("actions", "high_regains", "interceptions")
+
+
+def per30_block(blk: dict[str, Any], wide_share: float | None, match_min: float = 90.0) -> dict[str, Any] | None:
+    """FIFA-style rates: counts per 30 minutes IN possession (attacking) / OUT of possession (defending).
+
+    Track B counts only what the wide camera saw, so the minutes are the camera-visible minutes
+    split by possession: 90 x wide_share x possession (or 1 - possession). Raw counts favour
+    teams with more of the ball and matches with better footage; these rates don't.
+    """
+    poss = (blk.get("shape") or {}).get("possession")
+    if poss is None or not wide_share:
+        return None
+    seen = match_min * float(wide_share)
+    m_in, m_out = seen * poss, seen * (1 - poss)
+    out: dict[str, Any] = {"min_in": r1(m_in), "min_out": r1(m_out)}
+    for k in P30_IN:
+        v = (blk.get("passing") or {}).get(k)
+        out[k] = r1(v * 30 / m_in) if v is not None and m_in >= 5 else None
+    v = (blk.get("attacking") or {}).get("shots")
+    out["shots"] = r1(v * 30 / m_in, 2) if v is not None and m_in >= 5 else None
+    for k in P30_OUT:
+        v = (blk.get("defending") or {}).get(k)
+        out[f"def_{k}"] = r1(v * 30 / m_out) if v is not None and m_out >= 5 else None
+    return out
+
+
 def quality_grade(n_cand: int, wide: float | None, known: float | None) -> tuple[str, str]:
     """good / partial / weak — how far a match's Track B numbers can be trusted."""
     bits = [f"{n_cand} events"]
@@ -426,6 +468,11 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
             if ph:
                 blk["physical"] = {k: ph.get(k) for k in ("distance_km", "hi_distance_km", "sprint_distance_km",
                                                          "top_speed_kmh", "touches")}
+                zk = [m_all.get(f"phys_z{i}_km") for i in range(1, 6)]
+                if any(v is not None for v in zk):
+                    blk["physical"]["zones_km"] = [r1(v, 2) for v in zk]
+            blk["phases"] = phases_block(m_all)
+            blk["per30"] = per30_block(blk, mm.get("all", {}).get("match", {}).get("quality_wide_share"))
             blk["heatmap"] = heat.get(mid, {}).get(s)
             blk["by_period"] = by_period(sides[s])
             if score:
@@ -478,6 +525,11 @@ AVG_KEYS = {
     "gk_long_share": ("goalkeeping", "distribution_long_share"), "distance_km": ("physical", "distance_km"),
     "xg": ("attacking", "xg"), "xa": ("attacking", "xa"), "xt": ("passing", "xt"), "key_passes": ("passing", "key_passes"),
     "xg_faced": ("goalkeeping", "xg_faced"), "block_in_m": ("shape", "block_in_m"), "block_out_m": ("shape", "block_out_m"),
+    # FIFA-style rates: per 30 minutes in / out of possession
+    "passes_p30": ("per30", "passes"), "progressive_p30": ("per30", "progressive"),
+    "final_third_entries_p30": ("per30", "final_third_entries"), "box_entries_p30": ("per30", "box_entries"),
+    "crosses_p30": ("per30", "crosses"), "shots_p30": ("per30", "shots"),
+    "def_actions_p30": ("per30", "def_actions"), "high_regains_p30": ("per30", "def_high_regains"),
 }
 
 
