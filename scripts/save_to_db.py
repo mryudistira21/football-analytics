@@ -137,16 +137,31 @@ def batched(it: Iterable[tuple], n: int = 50_000) -> Iterator[list[tuple]]:
         yield buf
 
 
+def find_in_inboxes(inboxes: list[Path], name: str) -> list[Path]:
+    """<id>_trackb_bundle.zip anywhere under the inbox folders (subfolders too), incl. browser
+    copies like '<id>_trackb_bundle (1).zip'."""
+    stem = name[:-4]
+    out: list[Path] = []
+    for d in inboxes:
+        if d.is_dir():
+            out += [p for p in d.rglob(f"{stem}*.zip") if p.is_file()
+                    and (p.stem == stem or p.stem.startswith(stem + " ("))]
+    return out
+
+
 class Sources:
     """Find the files for one match in the run folder, an extracted bundle, or inbox folders."""
 
     def __init__(self, root: Path, mid: str, inboxes: list[Path]):
         self.mid, self.run = mid, root / "runs" / mid
         self.dirs = [self.run, self.run / "tagger", *inboxes]
+        self.inboxes = list(inboxes)
         self.bundle = self._find(f"{mid}_trackb_bundle.zip")
 
     def _find(self, name: str) -> Path | None:
         hits = [d / name for d in self.dirs if (d / name).is_file()]
+        if not hits and name.endswith(".zip"):
+            hits = find_in_inboxes(self.inboxes, name)
         return max(hits, key=lambda p: p.stat().st_mtime) if hits else None
 
     def file(self, rel: str) -> Path | None:

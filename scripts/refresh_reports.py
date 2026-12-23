@@ -18,6 +18,7 @@ to refresh the Hub data.
     python scripts/refresh_reports.py --all
     python scripts/refresh_reports.py --match persiba_gresik_20261113,persipa_persiba_20261117
     python scripts/refresh_reports.py --all --inbox "%USERPROFILE%/Downloads"
+    python scripts/refresh_reports.py --all --inbox "D:/Codingan/football-video"   (subfolders searched too)
 
 The attack direction is taken from the match's previous report (direction_check.used), then
 from home_dir_1h in the config; if neither is known the match is skipped (set home_dir_1h).
@@ -39,6 +40,7 @@ import pandas as pd
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 from scripts import player_physical, team_report  # noqa: E402
+from scripts.save_to_db import find_in_inboxes  # noqa: E402
 
 CFG = REPO / "matches" / "persiba_2026-27.json"
 OTHER = REPO / "matches" / "other_matches.json"
@@ -60,7 +62,7 @@ class Source:
     def __init__(self, root: Path, mid: str, inboxes: list[Path]):
         self.mid, self.run = mid, root / "runs" / mid
         hits = [d / f"{mid}_trackb_bundle.zip" for d in (self.run, self.run / "tagger", *inboxes)]
-        hits = [h for h in hits if h.is_file()]
+        hits = [h for h in hits if h.is_file()] or find_in_inboxes(inboxes, f"{mid}_trackb_bundle.zip")
         self.bundle = max(hits, key=lambda p: p.stat().st_mtime) if hits else None
 
     def _member(self, name: str) -> str | None:
