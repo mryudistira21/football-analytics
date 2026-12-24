@@ -245,7 +245,7 @@ const tell=msg=>ask(msg,{cancel:""});
 const CLUB_FIELDS=[["name","Club name","text"],["color","Home kit colour","color"],["away_color","Away kit colour","color"],["third_color","Third kit colour","color"],
   ["nickname","Nickname","text"],["city","City","text"],["stadium","Stadium","text"],["founded","Founded","text"],
   ["coach","Head coach (current)","text"],["coach_history","Head coach history — one per line: coach | from (YYYY-MM-DD) | to (YYYY-MM-DD or now)","history"],
-  ["website","Website","url"],["notes","Notes","textarea"]];
+  ["website","Website","url"],["instagram","Instagram (link or @handle)","text"],["source","Squad source — where the player list comes from (site name or link)","text"],["notes","Notes","textarea"]];
 // positions as on the official e-start list
 const POS_ID={GK:"Penjaga Gawang",LB:"Bek Kiri",CB:"Bek Tengah",RB:"Bek Kanan",LM:"Gelandang Sayap Kiri",RM:"Gelandang Sayap Kanan",
   DM:"Gelandang Bertahan",CM:"Gelandang Tengah",AM:"Gelandang Serang",LWF:"Penyerang Sayap Kiri",CF:"Penyerang Tengah",RWF:"Penyerang Sayap Kanan"};
@@ -290,6 +290,15 @@ function ageOf(dob){if(!dob)return null;const d=new Date(dob);if(isNaN(d))return
 const histToText=h=>(h||[]).map(x=>[x.club,x.from,x.to].filter(v=>v!=null&&v!=="").join(" | ")).join("\n");
 const textToHist=t=>t.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(p=>p[0]).map(p=>({club:p[0],from:p[1]||"",to:p[2]||""}));
 const safeUrl=u=>/^https:\/\//i.test(u||"")?u:"";
+/* Instagram: "@persiba_bantul", "persiba_bantul" or any instagram.com link -> {url, handle} */
+function igLink(v){v=String(v||"").trim();if(!v)return null;
+  const m=/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/([A-Za-z0-9._]{1,30})/i.exec(v)||/^@?([A-Za-z0-9._]{1,30})$/.exec(v);
+  return m?{url:`https://www.instagram.com/${m[1]}/`,handle:"@"+m[1]}:null}
+/* a player's source (his own, else the club's squad source), shown short: site name, link when it's a URL */
+function sourceCell(p,club){const own=String(p.source||"").trim(),v=own||String(club&&club.source||"").trim();if(!v)return"";
+  const u=safeUrl(v);let label=v;if(u){try{label=new URL(u).hostname.replace(/^www\./,"")}catch(e){}}
+  const t=own?"":` title="From the club's squad list"`,cls=own?"":` style="opacity:.6"`;
+  return u?`<a href="${esc(u)}" target="_blank" rel="noopener"${t}${cls}>${esc(label)}</a>`:`<span${t}${cls}>${esc(label)}</span>`}
 function fieldInput(id,label,type,val){
   const v=val==null?"":val;
   if(type==="textarea"||type==="history"){
@@ -1137,7 +1146,7 @@ function render(){
   wire();
 }
 function wire(){
-  document.querySelectorAll("[data-club]").forEach(el=>el.onclick=()=>{view={tab:view.tab||"clubs",club:el.dataset.club};render();window.scrollTo(0,0)});
+  document.querySelectorAll("[data-club]").forEach(el=>el.onclick=e=>{if(e.target.closest("a[href]"))return;view={tab:view.tab||"clubs",club:el.dataset.club};render();window.scrollTo(0,0)});
   document.querySelectorAll("[data-back]").forEach(el=>el.onclick=()=>{view={tab:el.dataset.back};render()});
   const ps=$("#playerSearch");if(ps){ps.oninput=()=>{PF.page=1;renderPlayerRows(ps.value)};renderPlayerRows(ps.value);
     [["#pfClub","club"],["#pfPos","pos"],["#pfFoot","foot"],["#pfAge","age"]].forEach(([s,k])=>{const e=$(s);if(e)e.onchange=()=>{PF[k]=e.value;PF.page=1;renderPlayerRows(ps.value)}});
@@ -1530,7 +1539,8 @@ function renderClubs(){
   <div class="grid-cards">${order.map(c=>`<div class="card clubcard" data-club="${esc(c.short)}">
     <span class="bar" style="background:${esc(c.color)}"></span>
     <div><h3 class="${c.short===MYCLUB?"me":""}">${esc(c.name)}</h3>
-      <div class="note">Group ${esc(c.group)} · ${activePlayers(c).length} players${c._edited?" · <b>edited</b>":""}</div></div></div>`).join("")}</div>`;
+      <div class="note">Group ${esc(c.group)} · ${activePlayers(c).length} players${c._edited?" · <b>edited</b>":""}</div>
+      ${igLink(c.instagram)?`<div class="note"><a href="${esc(igLink(c.instagram).url)}" target="_blank" rel="noopener">${esc(igLink(c.instagram).handle)}</a></div>`:""}</div></div>`).join("")}</div>`;
 }
 function renderClub(short){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
@@ -1554,7 +1564,9 @@ function renderClub(short){
         let w=0,d=0,l=0;ms.forEach(f=>{const gf=f.home===short?f.hg:f.ag,ga=f.home===short?f.ag:f.hg;if(gf>ga)w++;else if(gf<ga)l++;else d++;});
         return `${esc(h.club)} (${esc(h.from||"?")} → ${esc(h.to||"now")}${ms.length?`: <b>${w}W-${d}D-${l}L</b>`:""})`;
       }).join(" · ")}</div>`:""}
-      ${safeUrl(c.website)?`<p class="note"><a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a></p>`:""}
+      ${safeUrl(c.website)||igLink(c.instagram)?`<p class="note">${[safeUrl(c.website)?`<a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>`:"",
+        igLink(c.instagram)?`Instagram <a href="${esc(igLink(c.instagram).url)}" target="_blank" rel="noopener">${esc(igLink(c.instagram).handle)}</a>`:""].filter(Boolean).join(" · ")}</p>`:""}
+      ${c.source?`<p class="note">Squad source: ${sourceCell({},c)}</p>`:""}
       ${c.notes?`<p class="note" style="white-space:pre-wrap">${esc(c.notes)}</p>`:""}
       ${st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""}
       ${fx.filter(f=>f.hg!=null).length?`<p class="note">Results: ${fx.filter(f=>f.hg!=null).map(f=>`${esc(byShort[f.home].name)} ${f.hg}–${f.ag} ${esc(byShort[f.away].name)}`).join(" · ")}</p>`:""}
@@ -1710,7 +1722,7 @@ function renderPlayers(){
     <select id="pfAge" style="${fs}"><option value="">Any age</option>${[["u21","U-21"],["u23","U-23"],["23-29","23–29"],["30+","30+"]].map(([v,l])=>`<option value="${v}" ${PF.age===v?"selected":""}>${l}</option>`).join("")}</select>
     <select id="pfPageSize" style="${fs}" title="Players per page">${[25,50,100,9999].map(n=>`<option value="${n}" ${(PF.pageSize||50)===n?"selected":""}>${n===9999?"All":n+" / page"}</option>`).join("")}</select>
     <button class="btn small" type="button" id="pfReset">Clear</button><span class="note" id="pfCount"></span></div>
-    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${k.pos?"<th>Pos</th>":""}${k.age?'<th class="n">Age</th>':""}${k.foot?"<th>Foot</th>":""}${k.ht?'<th class="n">Height</th>':""}<th>Club</th></tr></thead><tbody id="playerRows"></tbody></table></div>
+    <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${k.pos?"<th>Pos</th>":""}${k.age?'<th class="n">Age</th>':""}${k.foot?"<th>Foot</th>":""}${k.ht?'<th class="n">Height</th>':""}<th>Club</th><th>Source</th></tr></thead><tbody id="playerRows"></tbody></table></div>
     <div class="row" id="pfPager" style="gap:8px;align-items:center;justify-content:center;margin-top:10px;flex-wrap:wrap"></div>
     <p class="note" style="margin-top:8px">Tap a player for their profile (DOB, foot, height, weight, club history, match-by-match XI/bench status &amp; Track B physicals) and to edit it. Club pages carry the team's <b>Track B form</b>; per-player tracking stats appear in <b>Analysis → Physical</b> once shirt numbers are resolved.</p>`;
 }
@@ -1729,9 +1741,9 @@ function renderPlayerRows(q){
   if((PF.page||1)>pages)PF.page=pages;if((PF.page||1)<1)PF.page=1;
   const start=(PF.page-1)*pageSize,pageRows=rows.slice(start,start+pageSize);
   const cnt=$("#pfCount");if(cnt)cnt.textContent=`${total} player${total===1?"":"s"}${pages>1?` · showing ${start+1}–${Math.min(total,start+pageSize)}`:""}`;
-  const ncol=3+k.pos+k.age+k.foot+k.ht;
+  const ncol=4+k.pos+k.age+k.foot+k.ht;
   $("#playerRows").innerHTML=pageRows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td${posTitle(p.position)}>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
-    <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td></tr>`}).join("")
+    <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td><td class="note">${sourceCell(p,byShort[p.club])}</td></tr>`}).join("")
     ||`<tr><td colspan="${ncol}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
   const pager=$("#pfPager");
   if(pager){
