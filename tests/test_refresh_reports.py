@@ -25,6 +25,7 @@ def test_refresh_from_bundle_zip(tmp_path):
     phys = json.loads((run / "report" / "t_player_physical.json").read_text())
     assert len(phys["team_totals"]["home"]["zones_km"]) == 5
     assert not (run / "t_tracking.csv").exists()          # nothing was unzipped
+    assert (run / "report" / "t_player_physical.csv").is_file()   # build_fmcards.py needs it
 
 
 def test_refresh_skips_without_direction(tmp_path):

@@ -8,7 +8,8 @@ It reads each match's tracking CSV from runs/<id>/<id>_tracking.csv, or straight
 its bundle zip (runs/<id>/<id>_trackb_bundle.zip, runs/<id>/tagger/ or an --inbox folder)
 WITHOUT unzipping it to disk, and writes two small files:
 
-    runs/<id>/report/<id>_player_physical.json
+    runs/<id>/report/<id>_player_physical.json (+ .csv, _byplayer.csv)
+    runs/<id>/<id>_track_map.csv               (shirt numbers, copied from the bundle if missing)
     runs/<id>/report/<id>_team_report.json   (+ .md and _counterpress.csv)
 
 Then it saves them into football.db (save_to_db.py), unless --no-db. Afterwards run
@@ -118,15 +119,22 @@ def refresh(src: Source, match: dict[str, Any]) -> str:
     out.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as td:
-        tmap = None
+        tmap, tm_bytes = None, None
         tm_open = src.opener(f"{mid}_track_map.csv")
         if tm_open:                                  # tiny file; player_physical wants a path
             tmap = Path(td) / "track_map.csv"
             with tm_open() as fh:
-                tmap.write_bytes(fh.read())
+                tm_bytes = fh.read()
+            tmap.write_bytes(tm_bytes)
         with csv_open() as fh:
             phys = player_physical.build(fh, tmap)
     pt, players = phys.pop("per_track"), phys.pop("by_player")
+    # same small side files player_physical.py writes — build_fmcards.py (physical cards) needs them
+    pt.to_csv(out / f"{mid}_player_physical.csv", index=False)
+    if len(players):
+        players.to_csv(out / f"{mid}_player_physical_byplayer.csv", index=False)
+    if tm_bytes is not None and not (src.run / f"{mid}_track_map.csv").is_file():
+        (src.run / f"{mid}_track_map.csv").write_bytes(tm_bytes)      # shirt numbers (a few KB)
     phys["per_track_rows"] = int(len(pt))
     phys["by_player"] = players.to_dict("records")
     (out / f"{mid}_player_physical.json").write_text(json.dumps(phys, indent=2), encoding="utf-8")
