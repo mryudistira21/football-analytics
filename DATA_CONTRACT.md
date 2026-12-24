@@ -136,6 +136,23 @@ Written when Track B runs with `--read-numbers` (easyocr). One row per track tha
 - `number` is the most-voted shirt number for that anonymous `track_id`; `confidence` = votes / reads. A track spans one chunk only (ids are `chunk × 100000 + n`), so a player appears under several track ids.
 - Suggestions, not ground truth: broadcast numbers are small and often hidden, so coverage and accuracy vary. The Tagger review uses `confidence ≥ 0.5, votes ≥ 2` as a pre-fill; the human always confirms. In the DB these land in `track_map` with `source='ocr'`; confirmed numbers from review are `source='review'`.
 
+### 6e-bis. Shirt-number fixes (Tagger "Fix numbers" tab) — `<match_id>_number_fixes.json`
+
+The OCR file is never edited. The Tagger's **Fix numbers** tab lists each OCR number per team with its on-screen minutes and whether it is in the Track A squad (XI + bench + subs from the Hub's match details; the club list on the match date when no line-up is entered), and downloads the corrections:
+
+```json
+{"schema": "number_fixes_v1", "match_id": "...", "exported": "...",
+ "numbers": [{"team": "home", "number": "6", "set": "16", "team_to": "home"},
+             {"team": "away", "number": "3", "drop": true}],
+ "tracks":  [{"track_id": 412, "set": "8", "team": "home"},
+             {"track_id": 977, "drop": true, "reason": "not a player"}]}
+```
+
+- `numbers` = option 1 (per match, per number): rename every track with that OCR number, move it to the other team (`team_to`), or drop it. Each track keeps its OCR confidence/votes.
+- `tracks` = option 2 (per track, checked on its clip): set one track's number/team, or drop it (referee, wrong person). A set track counts as certain (confidence 1.0, 99 votes); a track the OCR never read can be added.
+- Precedence: track rule > number rule > OCR. `scripts/number_fixes.py` applies it wherever the OCR map is read: `player_physical.py` / `refresh_reports.py` (per-player running; a moved track also changes team there), `build_player_ids.py`, `build_fmcards.py`, `build_event_candidates.py` and `save_to_db.py` (`track_map` rows with `source='ocr'` are stored with the fixes applied). Team totals are not changed.
+- Looked for in `runs/<id>/` (also `tagger/`, `report/`), then the `--inbox` folders including subfolders and browser copies (`… (1).json`); a newer inbox copy is copied into `runs/<id>/`.
+
 ## 6c. Tagger review export — `<match_id>_review.json`
 
 `{"schema": "tagger_review_v1", "match_id": ..., "track_map": {"<track_id>": {"team": 0|1, "p": "<shirt>"}}, "candidates": [{"cand_id", "status": "accepted|rejected|pending", "event_id"}]}` — `team` 0 = home, 1 = away.

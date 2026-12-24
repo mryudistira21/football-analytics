@@ -37,6 +37,11 @@ import zipfile
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
+try:
+    from scripts import number_fixes
+except ImportError:   # run as a plain script from scripts/
+    import number_fixes  # type: ignore[no-redef]
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS matches (
   match_id TEXT PRIMARY KEY, season TEXT, scope TEXT, round TEXT, date TEXT,
@@ -341,15 +346,18 @@ def save_track_map(con: sqlite3.Connection, src: Sources, review: dict[str, Any]
 
 
 def save_track_numbers(con: sqlite3.Connection, src: Sources) -> None:
-    """The automatic shirt-number OCR map (source='ocr')."""
+    """The automatic shirt-number OCR map (source='ocr'), with the Tagger's number fixes applied."""
     opened = src.open_text(f"{src.mid}_track_map.csv")
     if not opened:
         return
     fh, name = opened
     con.execute("DELETE FROM track_map WHERE match_id=? AND source='ocr'", (src.mid,))
     rows = []
+    fixes = number_fixes.load(src.run, src.mid, src.inboxes)    # Tagger "Fix numbers", on top of the OCR
+    if fixes:
+        name += f" + {Path(fixes['_path']).name}"
     with fh:
-        for r in csv.DictReader(fh):
+        for r in number_fixes.apply(csv.DictReader(fh), fixes):
             rows.append((src.mid, str(r["track_id"]), r.get("team"), str(r.get("number", "")), "ocr",
                          num(r.get("confidence")), num(r.get("votes"))))
     con.executemany("INSERT OR REPLACE INTO track_map VALUES (?,?,?,?,?,?,?)", rows)

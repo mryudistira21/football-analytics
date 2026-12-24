@@ -43,6 +43,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts import number_fixes
+except ImportError:   # run as a plain script from scripts/
+    import number_fixes  # type: ignore[no-redef]
+
 import numpy as np
 import pandas as pd
 
@@ -271,7 +276,8 @@ def main() -> int:
     tmap_path = a.track_map or a.input.with_name(f"{a.match}_track_map.csv")
     if tmap_path.is_file():
         with tmap_path.open(newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
+            fixes = number_fixes.load(tmap_path.parent, a.match)        # Tagger fixes on top of OCR
+            for r in number_fixes.apply(csv.DictReader(fh), fixes):
                 # keep only reasonably confident reads as a suggestion
                 if float(r.get("confidence") or 0) >= 0.5 and int(float(r.get("votes") or 0)) >= 2:
                     numbers[str(r["track_id"])] = r["number"]

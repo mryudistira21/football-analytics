@@ -12,6 +12,9 @@ WITHOUT unzipping it to disk, and writes two small files:
     runs/<id>/<id>_track_map.csv               (shirt numbers, copied from the bundle if missing)
     runs/<id>/report/<id>_team_report.json   (+ .md and _counterpress.csv)
 
+Shirt-number fixes from the Tagger (<id>_number_fixes.json, in runs/<id>/ or an --inbox folder)
+are applied to the per-player numbers; see scripts/number_fixes.py.
+
 Then it saves them into football.db (save_to_db.py), unless --no-db. Afterwards run
     python scripts/rebuild_all.py
 to refresh the Hub data.
@@ -40,7 +43,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
-from scripts import player_physical, team_report  # noqa: E402
+from scripts import number_fixes, player_physical, team_report  # noqa: E402
 from scripts.save_to_db import find_in_inboxes  # noqa: E402
 
 CFG = REPO / "matches" / "persiba_2026-27.json"
@@ -62,6 +65,7 @@ class Source:
 
     def __init__(self, root: Path, mid: str, inboxes: list[Path]):
         self.mid, self.run = mid, root / "runs" / mid
+        self.inboxes = list(inboxes)
         hits = [d / f"{mid}_trackb_bundle.zip" for d in (self.run, self.run / "tagger", *inboxes)]
         hits = [h for h in hits if h.is_file()] or find_in_inboxes(inboxes, f"{mid}_trackb_bundle.zip")
         self.bundle = max(hits, key=lambda p: p.stat().st_mtime) if hits else None
@@ -126,8 +130,9 @@ def refresh(src: Source, match: dict[str, Any]) -> str:
             with tm_open() as fh:
                 tm_bytes = fh.read()
             tmap.write_bytes(tm_bytes)
+        fixes = number_fixes.load(src.run, mid, src.inboxes) if src.run.is_dir() else None
         with csv_open() as fh:
-            phys = player_physical.build(fh, tmap)
+            phys = player_physical.build(fh, tmap, fixes)
     pt, players = phys.pop("per_track"), phys.pop("by_player")
     # same small side files player_physical.py writes — build_fmcards.py (physical cards) needs them
     pt.to_csv(out / f"{mid}_player_physical.csv", index=False)
@@ -150,6 +155,7 @@ def refresh(src: Source, match: dict[str, Any]) -> str:
     ph = a.get("home", {}).get("phase_build_up_share")
     return (f"ok — direction {used}{' (from previous report)' if (old.get('direction_check') or {}).get('used') else ''}"
             f"{'' if ph is None else f', home build-up {ph:.0%} of possession'}"
+            + (f"; {number_fixes.describe(fixes)}" if fixes else "")
             + "".join(f"; WARNING {w}" for w in rep.get("warnings") or []))
 
 
