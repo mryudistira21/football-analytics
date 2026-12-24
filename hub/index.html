@@ -373,8 +373,8 @@ function renderPlayerProfile(short,idx){
     </tbody></table></div>
     ${p.notes?`<p style="margin-top:10px;white-space:pre-wrap">${esc(p.notes)}</p>`:""}
     ${moved}
-    ${playerSeasonBox(short,p.number,links.length?c.name:"")}
-    ${links.map(l=>playerSeasonBox(l.c.short,l.x.number,l.c.name)).join("")}
+    ${playerSeasonBox(short,p,links.length?c.name:"")}
+    ${links.map(l=>playerSeasonBox(l.c.short,l.x,l.c.name)).join("")}
     ${hist}
     ${!(p.dob||p.foot||p.height_cm||p.weight_kg||(p.history||[]).length)?`<p class="note" style="margin-top:10px">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`:""}
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-editplayer="${esc(short)}|${idx}">Edit player</button>${p.left?"":`<button class="btn" data-transfer="${esc(short)}|${idx}">Transfer to another club…</button>`}</div></div>`;
@@ -506,10 +506,16 @@ function renderTransfer(short,idx){
       <button class="btn" data-pview="${esc(short)}|${idx}">Cancel</button></div>
     <p class="note" style="margin-top:10px">${esc(c.name)} keeps him under <b>Former players</b>, so his goals, minutes and line-ups in their matches before the date still show his name. The new club gets a copy of his profile with the new number, and both clubs are added to his club history. ${saveWhere()}</p></div>`;
 }
-function playerSeasonBox(short,no,clubLabel){
-  const s=seasonStats().stats[short+"|"+String(no)]||{apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]};
+function fixtureForTrackB(m,short,side){
+  const opp=byName[(side==="home"?m.away_name:m.home_name||"").toUpperCase()]?.short;
+  return DATA.fixtures.find(f=>(side==="home"?f.home===short&&f.away===opp:f.away===short&&f.home===opp)&&(!m.round||f.round===m.round))
+    ||DATA.status&&(()=>{const st=DATA.status.find(x=>x.match_id===m.match_id);return st?{date:st.date}:null})()||null}
+function playerSeasonBox(short,pl,clubLabel){
+  const no=pl.number,s=statsFor(short,pl)||{apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]};
   const noStr=String(no);
-  const clubFx=DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short))
+  // only matches where THIS player held the number (joined / left dates)
+  const mine=date=>playerAt(short,no,date)===pl;
+  const clubFx=DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)&&mine(f.date))
     .sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
   if(!s.apps&&!s.g&&!clubFx.length)return"";
   const lab=f=>{const opp=f.home===short?f.away:f.home,ha=f.home===short?"vs":"at";
@@ -532,8 +538,11 @@ function playerSeasonBox(short,no,clubLabel){
   Object.values(FM||{}).forEach(m=>{
     const side=byName[(m.home_name||"").toUpperCase()]?.short===short?"home":(byName[(m.away_name||"").toUpperCase()]?.short===short?"away":null);
     if(!side)return;
-    const hit=(m.teams?.[side]?.players||[]).find(pl=>String(pl.number)===noStr);
-    if(hit)physRows.push({mid:m.match_id,round:m.round||"",opp:side==="home"?m.away_name:m.home_name,...hit});
+    const hit=(m.teams?.[side]?.players||[]).find(x=>String(x.number)===noStr);
+    if(!hit)return;
+    const fx=fixtureForTrackB(m,short,side);
+    if(!mine(fx?fx.date:m.date))return;                     // another player wore #no on that date
+    physRows.push({mid:m.match_id,round:m.round||"",opp:side==="home"?m.away_name:m.home_name,...hit});
   });
   const physBox=physRows.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Track B physical (OCR #${esc(noStr)})</h3>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th class="n">Dist (m)</th><th class="n">m/min</th><th class="n">Sprint (m)</th></tr></thead><tbody>
@@ -1230,7 +1239,7 @@ function wire(){
     if(await saveClubEdit(short,oc)){toastHub("Transfer undone");go({player:{short,idx}})}});
   document.querySelectorAll("[data-delplayer]").forEach(el=>el.onclick=async()=>{
     const [short,idx]=sp(el.dataset.delplayer),c=byShort[short],p=c.players[idx];
-    const st=seasonStats().stats[short+"|"+String(p.number)];
+    const st=statsFor(short,p);
     const used=st&&(st.apps||st.g||st.a||st.yc||st.rc);
     if(!await ask(used?`#${p.number} ${p.name} has ${st.apps} appearance(s) and ${st.g} goal(s) in ${c.name}'s match details. Deleting him leaves those as just "#${p.number}".\n\nIf he moved club, use "Transfer to another club…" instead.\n\nDelete anyway?`:`Delete #${p.number} ${p.name} from ${c.name}?`))return;
     const players=c.players.filter((_,i)=>i!==idx);
@@ -1597,7 +1606,7 @@ function clubSummary(short){
   const rec=xs=>{const w=xs.filter(r=>r.res==="W").length,d=xs.filter(r=>r.res==="D").length;return`${w}W ${d}D ${xs.length-w-d}L`};
   // from the hub's match details
   const S=Object.values(seasonStats().stats).filter(p=>p.team===short);
-  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,3);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p[k]}`).join(", ")}</div>`:""};
+  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,3);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(p.name)}</b> ${p[k]}`).join(", ")}</div>`:""};
   const mins=S.filter(p=>p.min>0).sort((a,b)=>b.min-a.min).slice(0,3);
   // Sofascore stats averaged over the matches that have them
   const withSt=DATA.fixtures.filter(f=>(f.home===short||f.away===short)&&hasStats(f.ed?.stats));
@@ -1620,7 +1629,7 @@ function clubSummary(short){
       ${n?`<div><div class="k" style="font-size:11px;text-transform:uppercase;color:var(--muted)">Scores known (${n})</div><div class="mono">${rec(res)} · ${gf}–${ga} · ${(gf/n).toFixed(1)} / ${(ga/n).toFixed(1)} a game · ${cs} clean sheet${cs===1?"":"s"}</div>
         <div class="note">Home ${rec(res.filter(r=>r.h))} · Away ${rec(res.filter(r=>!r.h))}</div></div>`:""}
     </div>
-    ${S.length?`<div style="margin-top:10px;display:grid;gap:3px;font-size:13px">${best("g","Goals")}${best("a","Assists")}${mins.length?`<div><span class="muted">Most minutes:</span> ${mins.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p.min}'`).join(", ")}</div>`:""}${best("yc","Yellow cards")}</div>`:""}
+    ${S.length?`<div style="margin-top:10px;display:grid;gap:3px;font-size:13px">${best("g","Goals")}${best("a","Assists")}${mins.length?`<div><span class="muted">Most minutes:</span> ${mins.map(p=>`<b>${esc(p.name)}</b> ${p.min}'`).join(", ")}</div>`:""}${best("yc","Yellow cards")}</div>`:""}
     ${ss}${tb}
     <p class="note" style="margin-top:8px">Table from ileague + your results; players from match details; Sofascore numbers you entered; Track B ranks are among the ${Object.keys(MA.clubs||{}).length} tracked clubs (proxies — read trends).</p></div>`;
 }
@@ -1849,10 +1858,15 @@ function renderReplay(){
 
 /* ---------- scorers (a sub-view of Analysis) ---------- */
 let scSrc="official",scBoard="goals",scClub="";
+/* Season stats are per PERSON, not per shirt number: a number is resolved to whoever wore it
+   on that match's date (joined / left dates), so a new #8 doesn't inherit the old #8's games. */
+const personKey=(t,no,pl)=>{const c=byShort[t];return`${t}|${no}|${pl?(pl.pid||("i"+(c?c.players.indexOf(pl):""))):""}`};
+function statsFor(short,pl){const S=seasonStats().stats;return S[personKey(short,String(pl.number),pl)]||null}
 function seasonStats(){
-  const S={},P=(t,n)=>{const k=t+"|"+n;return S[k]||(S[k]={team:t,no:String(n),apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]})};
-  let n=0;
-  DATA.fixtures.forEach(f=>{const ed=f.ed;if(!ed)return;n++;const key=fxKey(f);
+  let n=0,f=null;
+  const S={},P=(t,no)=>{const pl=playerAt(t,no,f&&f.date),k=personKey(t,String(no),pl);
+    return S[k]||(S[k]={team:t,no:String(no),pl,name:pl?pl.name:`#${no}`,apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]})};
+  DATA.fixtures.forEach(fx=>{f=fx;const ed=f.ed;if(!ed)return;n++;const key=fxKey(f);
     ["home","away"].forEach(side=>{const t=sideTeam(f,side);
       minutesPlayed(ed,side).forEach(x=>{const p=P(t,x.no);p.apps++;if(x.starter)p.starts++;p.min+=x.mins;p.log.push({key,mins:x.mins,starter:x.starter})})});
     (ed.goals||[]).forEach(g=>{if(g.scorer===""||g.scorer==null)return;
@@ -1892,7 +1906,7 @@ function renderScorers(){
   return tog+bar+`<div class="card" style="padding:4px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th>${bd.cols.map(([h])=>`<th class="n">${h}</th>`).join("")}</tr></thead><tbody>
     ${rows.map((p,i)=>{const key=bd.cols[0][1](p);if(key!==prev){rank=i+1;prev=key}const ix=pIdx(p.team,p.no),c=byShort[p.team];
       return`<tr class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><td class="n">${rank}</td>
-      <td><span class="muted mono">#${esc(p.no)}</span> ${esc(playerName(p.team,p.no))}</td><td><span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:p.team)}</td>
+      <td><span class="muted mono">#${esc(p.no)}</span> ${esc(p.name)}</td><td><span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:p.team)}</td>
       ${bd.cols.map(([,fn])=>`<td class="n">${fn(p)}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>
   <p class="note" style="margin-top:8px">From the match details entered for ${matches} match${matches===1?"":"es"}, so it only counts those. Apps and minutes need line-ups; per-90 figures show from 90 minutes. Own goals aren't counted as goals.</p>`;
 
@@ -2154,7 +2168,7 @@ function renderMatchupCompare(h,a,hp){
   const ptw=s=>{const c=(DATA.players_to_watch||{})[s],S=Object.values(seasonStats().stats).filter(p=>p.team===s&&(p.g||p.a)).sort((x,y)=>(y.g*2+y.a)-(x.g*2+x.a)).slice(0,3);
     const pk=(c?.players||[]).slice(0,3).map(p=>`<li><b>#${esc(p.no)} ${esc(p.name)}</b> <span class="note">${esc(p.role||"")}</span><div style="font-size:12.5px">${esc(p.why||"")}</div></li>`).join("");
     const picked=new Set((c?.players||[]).slice(0,3).map(p=>String(p.no)));
-    const sc=S.filter(p=>!picked.has(String(p.no))).map(p=>`<li><b>#${esc(p.no)} ${esc(playerName(s,p.no))}</b> <span class="note">${p.g} goal${p.g===1?"":"s"}, ${p.a} assist${p.a===1?"":"s"} in ${p.apps} app${p.apps===1?"":"s"}</span></li>`).join("");
+    const sc=S.filter(p=>!picked.has(String(p.no))).map(p=>`<li><b>#${esc(p.no)} ${esc(p.name)}</b> <span class="note">${p.g} goal${p.g===1?"":"s"}, ${p.a} assist${p.a===1?"":"s"} in ${p.apps} app${p.apps===1?"":"s"}</span></li>`).join("");
     return pk||sc?`<ul style="margin:4px 0 0;padding-left:18px;display:grid;gap:6px">${pk}${sc}</ul>`:`<p class="note">No picks yet — enter match details (scorers, line-ups) to fill this.</p>`};
   // how it could go: plain-language reads from the numbers above
   const reads=[],nm=s=>byShort[s]?.name||s,lo=(x,y,d)=>x!=null&&y!=null&&x<y-d,hi=(x,y,d)=>x!=null&&y!=null&&x>y+d;
@@ -2498,7 +2512,7 @@ function renderReport(short){
   const chip=r=>{const c={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[r.res];return`<span title="${esc(r.f.round)} ${esc(byShort[r.opp]?.name||r.opp)} ${r.gf}–${r.ga}" style="display:inline-flex;width:22px;height:22px;border-radius:4px;background:${c};color:#fff;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-right:3px">${r.res}</span>`};
   const reads=reportReads(short),{out:shF,against:shA}=aggShots(short),defs=aggDefs(short),gt=goalTiming(short);
   const S=Object.values(seasonStats().stats).filter(p=>p.team===short);
-  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,4);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(playerName(short,p.no))}</b> ${p[k]}`).join(", ")}</div>`:""};
+  const best=(k,l)=>{const t=S.filter(p=>p[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,4);return t.length?`<div><span class="muted">${l}:</span> ${t.map(p=>`<b>${esc(p.name)}</b> ${p[k]}`).join(", ")}</div>`:""};
   const rated=activePlayers(C).map(p=>{const L=playerRatings(short,p);return L.length?{p,avg:L.reduce((t,y)=>t+y.x.r,0)/L.length,n:L.length}:null}).filter(Boolean).filter(x=>x.n>=2).sort((a,b)=>b.avg-a.avg).slice(0,5);
   const dot=(s,c)=>`<circle cx="${s.x}" cy="${s.y}" r="${0.9+Math.sqrt(Math.max(0,s.xg||0))*3.6}" fill="${s.on?c:"none"}" fill-opacity="${s.on?.5:0}" stroke="${c}" stroke-width=".45"/>`;
   const bars=(arr,c)=>{const mx=Math.max(1,...arr);return`<div class="tbands">${arr.map((v,i)=>`<div><span style="height:${v/mx*60}px;background:${c}"></span><b>${v}</b><i>${i*15+1}–${i===5?"90+":(i+1)*15}</i></div>`).join("")}</div>`};
