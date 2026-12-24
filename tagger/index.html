@@ -444,6 +444,7 @@ table.grid th.n{text-align:right}
         <button role="tab" data-tab="clips" aria-selected="false">Clips</button>
         <button role="tab" data-tab="board" aria-selected="false">Board</button>
         <button role="tab" data-tab="review" aria-selected="false">Review (Track B)</button>
+        <button role="tab" data-tab="fixnum" aria-selected="false">Fix numbers</button>
         <button role="tab" data-tab="replay" aria-selected="false">Replay</button>
         <button role="tab" data-tab="log" aria-selected="false">Log</button>
       </div>
@@ -1653,6 +1654,7 @@ function renderTab(){
   if(t==="clips"){b.innerHTML=Studio.render();Studio.bind();return}
   if(t==="board"){b.innerHTML=TB.render();TB.bind();return}
   if(t==="notes"){b.innerHTML=Notes.render();Notes.bind();return}
+  if(t==="fixnum"){b.innerHTML=NumFix.render();NumFix.bind();return}
   b.innerHTML={summary:renderSummary,players:renderPlayers,shots:renderShots,passes:renderPasses,network:renderNetwork,heat:renderHeat,moments:renderMoments,review:renderReview,log:renderLog}[t]();
   if(t==="review")bindReview();
   const bind=pairs=>pairs.forEach(([s,k,reset])=>{const el=$(s);if(!el)return;el.value=S.f[k];el.onchange=()=>{S.f[k]=el.value;if(reset)S.f[reset]="all";renderTab()}});
@@ -2469,7 +2471,7 @@ var TB=(()=>{
 /* ---------- Track B tracking overlay on the moving video (reads the bundle zip or <match>_screen.csv.gz) ---------- */
 var TrackOv=(()=>{
   const st={on:false,name:"",mid:"",times:null,fs:null,tid:null,kind:null,team:null,cx:null,by:null,w:null,h:null,H:null,nums:new Map(),
-    show:{rings:true,labels:true,ball:true,trails:false,shape:false,lines:false},offset:0,raf:0,loading:false};
+    show:{rings:true,labels:true,ball:true,trails:false,shape:false,lines:false,ids:false},offset:0,raf:0,loading:false,hl:null,eff:null,effV:-1,stats:null};
   try{Object.assign(st.show,JSON.parse(localStorage.getItem("pt:trk_show")||"{}"))}catch(e){}
   const cv=$("#trkOver");
   const K={p:0,g:1,r:2,b:3},TM={h:0,a:1,u:2};
@@ -2509,8 +2511,8 @@ var TrackOv=(()=>{
       order.forEach((i,j)=>{T[j]=times[i];FS[j]=m;if(Hs[i])HH.set(Hs[i],j*9);for(let q=fs[i];q<fs[i+1];q++){nt[m]=tid[q];nk[m]=kind[q];nm[m]=team[q];nx[m]=cx[q];ny[m]=by[q];nw[m]=w[q];nh[m]=h[q];m++}});FS[order.length]=m;
       tid=nt;kind=nk;team=nm;cx=nx;by=ny;w=nw;h=nh}
     return{times:T,fs:FS,tid:tid.subarray(0,n),kind:kind.subarray(0,n),team:team.subarray(0,n),cx:cx.subarray(0,n),by:by.subarray(0,n),w:w.subarray(0,n),h:h.subarray(0,n),H:HH}}
-  function parseMap(text){const m=new Map();const rows=parseCSV(text);const head=(rows.shift()||[]).map(x=>x.trim());const it=head.indexOf("track_id"),inn=head.indexOf("number"),itm=head.indexOf("team");
-    if(it<0||inn<0)return m;rows.forEach(r=>{const no=String(r[inn]||"").trim();if(no&&!m.has(+r[it]))m.set(+r[it],{no,team:String(r[itm]||"").trim()})});return m}
+  function parseMap(text){const m=new Map();const rows=parseCSV(text);const head=(rows.shift()||[]).map(x=>x.trim());const it=head.indexOf("track_id"),inn=head.indexOf("number"),itm=head.indexOf("team"),ic=head.indexOf("confidence"),iv=head.indexOf("votes");
+    if(it<0||inn<0)return m;rows.forEach(r=>{const no=String(r[inn]||"").trim().replace(/\.0$/,"");if(no&&!m.has(+r[it]))m.set(+r[it],{no,team:String(r[itm]||"").trim(),conf:ic>=0?+r[ic]||0:null,votes:iv>=0?+r[iv]||0:null})});return m}
   async function load(files){
     if(!files||!files.length)return;st.loading=true;status("Reading…");
     try{let screen=null,map=null,name="";
@@ -2523,10 +2525,10 @@ var TrackOv=(()=>{
         else if(/track_map\.csv$|numbers\.csv$/i.test(f.name))map=await f.text()}
       if(screen){const d=await parseScreen(screen.blob,screen.gz);Object.assign(st,d);st.name=name;st.mid=name.replace(/_screen\.csv(\.gz)?$/i,"").replace(/^.*\//,"");
         const fx=FIXT.find(x=>x.match_id===st.mid);st.fx=fx||null;st.offset=guessOffset();st.on=true}
-      if(map)st.nums=parseMap(map);
+      if(map)st.nums=parseMap(map);st.eff=null;st.stats=null;st.hl=null;
       if(!st.times){toast("Choose the Track B bundle (.zip) or <match>_screen.csv.gz");status("");st.loading=false;return}
       toast(`Tracking overlay: ${st.times.length.toLocaleString()} frames${st.nums.size?` · ${st.nums.size} shirt numbers`:""}${st.fx?` · ${st.fx.home} vs ${st.fx.away}`:""}`);
-      ui();start();Timeline.dirty()}
+      ui();start();Timeline.dirty();try{if(S.tab==="fixnum")renderTab()}catch(e){}}
     catch(e){console.warn(e);toast("Could not read that file: "+(e.message||e))}
     st.loading=false;status()}
   const hmsS=v=>{if(v==null)return null;let s=0;String(v).split(":").forEach(p=>s=s*60+(+p||0));return s};
@@ -2547,8 +2549,11 @@ var TrackOv=(()=>{
     return[A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det]}
   function nearestH(i){for(let d=0;d<8;d++){if(i-d>=0&&Hm(i-d))return Hm(i-d);if(i+d<st.times.length&&Hm(i+d))return Hm(i+d)}return null}
   /* ---- drawing ---- */
+  /* shirt numbers after the Tagger's "Fix numbers" rules (NumFix); raw OCR stays in st.nums */
+  function effNums(){const v=typeof NumFix!=="undefined"?NumFix.version():0;if(st.eff&&st.effV===v)return st.eff;
+    st.eff=typeof NumFix!=="undefined"?NumFix.applyMap(st.nums):st.nums;st.effV=v;return st.eff}
   const colOf=tm=>tm===0?(S.match?.hc||"#d7263d"):tm===1?(S.match?.ac||"#2b6cb0"):"#d9dedb";
-  function label(o){const n=st.nums.get(o.tid);if(!n)return"";const ti=o.tm===0?0:o.tm===1?1:(n.team==="away"?1:0);const nm=pName(ti,n.no);return`${n.no}${nm?" "+nm:""}`}
+  function label(o){const n=effNums().get(o.tid),id=st.show.ids?`t${o.tid}`:"";if(!n)return id;const ti=o.tm===0?0:o.tm===1?1:(n.team==="away"?1:0);const nm=pName(ti,n.no);return`${id?id+" · ":""}${n.no}${nm?" "+nm:""}`}
   const PITCH_LINES=(()=>{const L=[],seg=(a,b)=>{const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));const p=[];for(let k=0;k<=n;k++)p.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]);L.push(p)};
     const rect=(x,y,w,h)=>{seg([x,y],[x+w,y]);seg([x+w,y],[x+w,y+h]);seg([x+w,y+h],[x,y+h]);seg([x,y+h],[x,y])};
     rect(0,0,105,68);seg([52.5,0],[52.5,68]);rect(0,13.84,16.5,40.32);rect(88.5,13.84,16.5,40.32);rect(0,24.84,5.5,18.32);rect(99.5,24.84,5.5,18.32);
@@ -2573,6 +2578,10 @@ var TrackOv=(()=>{
       if(st.show.rings){const rx=Math.max(7*u,bw*0.6),ry=rx*0.32;g.save();g.lineWidth=2.6*u;g.strokeStyle=col;g.fillStyle=hexA(col.startsWith("#")?col:"#ffffff",.16);g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill();g.stroke();g.restore()}
       if(st.show.labels&&o.k!==2){const lb=label(o);if(lb){const fs=Math.max(10,13*u),yt=Y(o.by-o.h)-6*u;g.save();g.font=`700 ${fs}px ${FONT_UI}`;const tw=g.measureText(lb).width;
         g.fillStyle=hexA(col,.92);g.fillRect(x-tw/2-5*u,yt-fs-2*u,tw+10*u,fs+6*u);g.fillStyle=inkOnHex(col);g.textAlign="center";g.textBaseline="bottom";g.fillText(lb,x,yt+1*u);g.restore()}}});
+    if(st.hl!=null){const o=fr.objs.find(q=>q.tid===st.hl);if(o){const bw=o.w/1000*cw,bh=o.h/1000*ch,x0=X(o.cx)-bw/2-6*u,y0=Y(o.by)-bh-6*u;
+      g.save();g.lineWidth=3*u;g.strokeStyle="#ffd23f";g.setLineDash([8*u,5*u]);g.strokeRect(x0,y0,bw+12*u,bh+12*u);g.setLineDash([]);
+      const t=`track ${o.tid}`,fs=Math.max(11,13*u);g.font=`800 ${fs}px ${FONT_UI}`;const tw=g.measureText(t).width;g.fillStyle="#ffd23f";g.fillRect(x0,y0-fs-6*u,tw+10*u,fs+6*u);
+      g.fillStyle="#111";g.textBaseline="bottom";g.fillText(t,x0+5*u,y0-2*u);g.restore()}}
   }
   function loop(){cancelAnimationFrame(st.raf);if(!st.on){draw();return}draw();st.raf=requestAnimationFrame(loop)}
   function start(){loop()}
@@ -2584,7 +2593,7 @@ var TrackOv=(()=>{
     box.innerHTML=`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="label">Tracking</span>
       <label class="btn small" for="trkIn">⤒ Track B bundle</label><input type="file" id="trkIn" accept=".zip,.gz,.csv" multiple hidden>
       ${st.times?`<label class="chip"><input type="checkbox" id="trkOn" ${st.on?"checked":""}> Show</label>`:""}
-      ${tg("rings","Rings")}${tg("labels","Labels")}${tg("ball","Ball")}${tg("trails","Trails")}${tg("shape","Team shape")}${tg("lines","Pitch lines")}
+      ${tg("rings","Rings")}${tg("labels","Labels")}${tg("ball","Ball")}${tg("trails","Trails")}${tg("shape","Team shape")}${tg("lines","Pitch lines")}${tg("ids","Track ids")}
       ${st.times?`<select id="trkOff" title="Which part of the match this video file is">${opts.map(([v,l])=>`<option value="${v}" ${Math.abs(v-st.offset)<0.6?"selected":""}>${esc(l)}</option>`).join("")}${opts.some(([v])=>Math.abs(v-st.offset)<0.6)?"":`<option value="${st.offset}" selected>offset ${st.offset}s</option>`}</select>
       <button class="btn small" id="trkNudgeM" title="Overlay 0.5 s earlier">−½s</button><button class="btn small" id="trkNudgeP" title="Overlay 0.5 s later">+½s</button><button class="btn small" id="trkBoard">→ Board</button>`:""}
       <span class="note" id="trkStat"></span></div>`;
@@ -2596,14 +2605,182 @@ var TrackOv=(()=>{
     const nm=$("#trkNudgeM"),np=$("#trkNudgeP");if(nm)nm.onclick=()=>{st.offset-=0.5;ui();draw()};if(np)np.onclick=()=>{st.offset+=0.5;ui();draw()};
     const tb=$("#trkBoard");if(tb)tb.onclick=toBoard}
   function toBoard(){const t=video.currentTime+st.offset,fr=objectsAt(t);if(!fr){toast("No tracking at this moment");return}const M=nearestH(fr.i);if(!M){toast("No pitch calibration at this frame (close-up?) — try another moment");return}
-    const list=fr.objs.filter(o=>o.k!==2).map(o=>{const [x,y]=app(M,o.cx,o.by);const n=st.nums.get(o.tid);return{id:`k${o.tm}_${o.tid}`,team:o.k===3?2:o.tm>1?3:o.tm,no:n?n.no:"",x:Math.round(x*10)/10,y:Math.round(y*10)/10}}).filter(o=>o.x>-5&&o.x<110&&o.y>-5&&o.y<73);
+    const list=fr.objs.filter(o=>o.k!==2).map(o=>{const [x,y]=app(M,o.cx,o.by);const n=effNums().get(o.tid);return{id:`k${o.tm}_${o.tid}`,team:o.k===3?2:o.tm>1?3:o.tm,no:n?n.no:"",x:Math.round(x*10)/10,y:Math.round(y*10)/10}}).filter(o=>o.x>-5&&o.x<110&&o.y>-5&&o.y<73);
     TB.fromList(list,`video ${hms(video.currentTime)}`);S.tab="board";document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab==="board"));renderTab();toast("Board set from the tracking at "+hms(video.currentTime))}
-  function presence(no,tmName){if(!st.times)return[];const ids=new Set();st.nums.forEach((v,k)=>{if(String(v.no)===String(no)&&(!tmName||v.team===tmName))ids.add(k)});if(!ids.size)return[];
+  function presence(no,tmName){if(!st.times)return[];const ids=new Set();effNums().forEach((v,k)=>{if(String(v.no)===String(no)&&(!tmName||v.team===tmName))ids.add(k)});if(!ids.size)return[];
     const spans=[];let cur=null;for(let i=0;i<st.times.length;i++){let here=false;for(let q=st.fs[i];q<st.fs[i+1];q++)if(ids.has(st.tid[q])){here=true;break}
       const t=st.times[i]-st.offset;if(here){if(cur&&t-cur[1]<=1.5)cur[1]=t;else{cur=[t,t];spans.push(cur)}}}return spans}
+  /* per track: seconds on screen, first/last time, team (majority), the moment its box is largest (number readable) */
+  function trackStats(){if(!st.times)return new Map();if(st.stats)return st.stats;const T=st.times,out=new Map();
+    for(let i=0;i<T.length;i++){const dt=i+1<T.length?Math.min(0.5,Math.max(0,T[i+1]-T[i])):0.1;
+      for(let q=st.fs[i];q<st.fs[i+1];q++){if(st.kind[q]===3)continue;const id=st.tid[q];let r=out.get(id);
+        if(!r){r={tid:id,t0:T[i],t1:T[i],secs:0,tm:[0,0,0],k:[0,0,0],big:0,tBig:T[i]};out.set(id,r)}
+        r.t1=T[i];r.secs+=dt;r.tm[st.team[q]]++;r.k[st.kind[q]]++;if(st.h[q]>r.big){r.big=st.h[q];r.tBig=T[i]}}}
+    out.forEach(r=>{r.team=r.tm[0]>=r.tm[1]&&r.tm[0]>=r.tm[2]?0:r.tm[1]>=r.tm[2]?1:2;r.kind=r.k[2]>r.k[0]+r.k[1]?2:r.k[1]>r.k[0]?1:0});
+    st.stats=out;return out}
+  /* play a short clip of one track with its box outlined (option 2 in Fix numbers) */
+  function clip(tid,secs){const r=trackStats().get(tid);if(!r){toast("That track isn't in the loaded screen file");return false}
+    if(!videoLoaded){toast("Load this match's video first (⤒ Video above the pitch), then press ▶ again");return false}
+    const a=Math.max(r.t0,r.tBig-2.5),b=Math.min(r.t1,a+(secs||6))+0.3,va=a-st.offset,vb=b-st.offset,D=video.duration||0;
+    if(va<0||(D&&va>D)){toast(`Track ${tid} is at ${hms(a)} of the match — not in this video file. Check the “which part” setting under Tracking.`);return false}
+    st.hl=tid;st.on=true;try{Studio.stopAll()}catch(e){}Reel.active=false;setSrc("video");video.currentTime=va;
+    if(st.clipStop)video.removeEventListener("timeupdate",st.clipStop);
+    const stop=()=>{const t=video.currentTime;if(t>=vb||t<va-1){if(t>=vb&&t<vb+1.5)video.pause();video.removeEventListener("timeupdate",stop);st.clipStop=null}};st.clipStop=stop;video.addEventListener("timeupdate",stop);
+    video.play().catch(()=>{});start();ui();return true}
+  function highlight(tid){st.hl=tid;draw()}
   window.addEventListener("resize",draw);video.addEventListener("seeked",draw);
   ui();
-  return{load,ui,draw,presence,numbers:()=>st.nums,loaded:()=>!!st.times};
+  return{load,ui,draw,presence,numbers:()=>effNums(),rawNumbers:()=>st.nums,loaded:()=>!!st.times,trackStats,clip,highlight,
+    info:()=>({mid:st.mid,fx:st.fx,offset:st.offset,name:st.name,hl:st.hl}),refreshNums(){st.eff=null;draw();Timeline.dirty()}};
+})();
+
+/* ---------- Fix numbers: correct Track B shirt-number OCR for the open match ----------
+   option 1 (per number): every home "6" is really #16 / is the other team's / is no player
+   option 2 (per track): watch a track's clip (box outlined) and set its number, or drop it
+   Saved with the match (S.match.nfix) and downloaded as <match_id>_number_fixes.json for the laptop:
+   scripts/number_fixes.py applies it in refresh_reports, build_player_ids, build_fmcards, save_to_db. */
+var NumFix=(()=>{
+  let V=0,saveT=0;const UI={team:"all",show:"all",sort:"min",open:new Set()};
+  const COUNT=(v)=>v.conf==null||(v.conf>=0.5&&(v.votes||0)>=2);   // same rule as player_physical (per-player minutes)
+  const empty=()=>({numbers:{},tracks:{}});
+  function cur(){const m=S.match;if(!m||m.demo)return empty();if(!m.nfix||typeof m.nfix!=="object")m.nfix=empty();m.nfix.numbers=m.nfix.numbers||{};m.nfix.tracks=m.nfix.tracks||{};return m.nfix}
+  const version=()=>`${S.match?S.match.id:""}|${V}`;
+  const nKey=(team,no)=>`${team}|${no}`;
+  function applyMap(raw){const f=cur(),out=new Map();
+    raw.forEach((v,tid)=>{const t=f.tracks[String(tid)];
+      if(t){if(t.drop)return;out.set(tid,{...v,no:t.set,team:t.team||v.team,fixed:"track"});return}
+      const n=f.numbers[nKey(v.team,v.no)];
+      if(n){if(n.drop)return;out.set(tid,{...v,no:n.set||v.no,team:n.team_to||v.team,fixed:"number"});return}
+      out.set(tid,v)});
+    Object.entries(f.tracks).forEach(([tid,t])=>{if(!t.drop&&t.team&&!raw.has(+tid))out.set(+tid,{no:t.set,team:t.team,conf:1,votes:99,fixed:"track"})});
+    return out}
+  function count(){const f=cur();return Object.keys(f.numbers).length+Object.keys(f.tracks).length}
+  function changed(){V++;try{TrackOv.refreshNums()}catch(e){}
+    if(S.match&&!S.match.demo){clearTimeout(saveT);saveT=setTimeout(()=>Store.saveMatch(S.match).catch(()=>toast("Number fixes not saved yet — change something to retry")),600)}
+    renderTab()}
+  /* ---- Track A squad for this match: XI + bench (+ subs) from the hub's match details, else the club list on the match date ---- */
+  function context(){const inf=TrackOv.info();const fx=inf.fx||(S.match?fixtureForMatch(S.match):null);
+    const names=[fx?fx.home:S.match&&S.match.home,fx?fx.away:S.match&&S.match.away];
+    const date=fx&&fx.date?String(fx.date).slice(0,10):null;
+    const key=fx?hubKeyFor(fx):null,hd=key?hubDetailsFor(key):null;
+    const sides=[0,1].map(i=>{const side=i?"away":"home",cb=clubBy(names[i]);
+      const raw=cb&&Squads.data&&Array.isArray(Squads.data.clubs)?Squads.data.clubs.find(c=>c.short===cb.short)||cb:cb;
+      const on=p=>(!p.joined||!date||String(p.joined).slice(0,10)<=date)&&(!p.left||(date?String(p.left).slice(0,10)>date:false));
+      const roster=raw&&raw.players?raw.players.filter(on):[];
+      const nameOf=no=>{const p=roster.find(x=>String(x.number)===String(no));return p?p.name||"":""};
+      const xi=(hd&&hd.xi&&hd.xi[side]||[]).map(String);
+      if(xi.length){const bench=new Set((hd.bench&&hd.bench[side]||[]).map(String));(hd.subs||[]).filter(x=>x.side===side&&x.on!=null).forEach(x=>bench.add(String(x.on)));
+        return{side,name:names[i]||side,src:"a",xi:new Set(xi),bench,nameOf}}
+      return{side,name:names[i]||side,src:roster.length?"club":"none",roster:new Set(roster.map(p=>String(p.number))),nameOf}});
+    return{fx,sides,mid:inf.mid,hasHub:!!(hd&&hd.xi&&((hd.xi.home||[]).length||(hd.xi.away||[]).length))}}
+  function sqStatus(sd,no){no=String(no);
+    if(sd.src==="a")return sd.xi.has(no)?{k:"xi",t:"Starting XI",c:"var(--ok)"}:sd.bench.has(no)?{k:"bench",t:"Bench / sub",c:"var(--ok)"}:{k:"out",t:"Not in squad",c:"#e5484d"};
+    if(sd.src==="club")return sd.roster.has(no)?{k:"club",t:"In club list",c:"var(--muted)"}:{k:"out",t:"Not in club list",c:"#e5484d"};
+    return{k:"?",t:"No squad",c:"var(--muted)"}}
+  /* ---- rows: one per OCR number per team, with its tracks ---- */
+  function rows(){const raw=TrackOv.rawNumbers(),st=TrackOv.trackStats(),f=cur(),by=new Map();
+    raw.forEach((v,tid)=>{const tm=v.team==="away"?1:v.team==="home"?0:-1;if(tm<0)return;const k=nKey(v.team,v.no);
+      let r=by.get(k);if(!r){r={tm,team:v.team,no:v.no,tracks:[],all:0,counted:0};by.set(k,r)}
+      const s=st.get(tid),secs=s?s.secs:0,tr=f.tracks[String(tid)];
+      r.tracks.push({tid,v,s,secs,counted:COUNT(v),fix:tr||null});r.all+=secs;if(COUNT(v))r.counted+=secs});
+    by.forEach(r=>{r.fix=f.numbers[nKey(r.team,r.no)]||null;r.tracks.sort((a,b)=>b.secs-a.secs);r.anyTrackFix=r.tracks.some(t=>t.fix)});
+    return[...by.values()]}
+  const mins=s=>s>=59.5?(s/60).toFixed(s>=600?0:1)+" min":Math.round(s)+" s";
+  function effText(r){if(!r.fix)return"";if(r.fix.drop)return`<span class="note" style="color:#e5484d">ignored</span>`;
+    const other=r.fix.team_to&&r.fix.team_to!==r.team;return`→ <b>#${esc(r.fix.set||r.no)}</b>${other?` <span class="note">(${esc(r.fix.team_to)} team)</span>`:""}`}
+  function numCtl(r){const f=r.fix,mode=!f?"keep":f.drop?"drop":(f.team_to&&f.team_to!==r.team)?"other":"set";const k=esc(nKey(r.team,r.no));
+    return`<select data-nmode="${k}" aria-label="Fix for #${esc(r.no)}"><option value="keep" ${mode==="keep"?"selected":""}>OCR is right</option>
+      <option value="set" ${mode==="set"?"selected":""}>Is really #…</option><option value="other" ${mode==="other"?"selected":""}>Other team's #…</option>
+      <option value="drop" ${mode==="drop"?"selected":""}>Not a player — ignore</option></select>
+      ${mode==="set"||mode==="other"?`<input data-nset="${k}" inputmode="numeric" size="3" maxlength="3" value="${esc(f.set||r.no)}" aria-label="Real number" style="width:4em">`:""}`}
+  function trkCtl(t,team){const f=t.fix,mode=!f?"keep":f.drop?"drop":"set",k=String(t.tid);
+    return`<select data-tmode="${k}" aria-label="Fix for track ${k}"><option value="keep" ${mode==="keep"?"selected":""}>Keep (number rule / OCR)</option>
+      <option value="set" ${mode==="set"?"selected":""}>This track is #…</option><option value="drop" ${mode==="drop"?"selected":""}>Not a player / referee — drop</option></select>
+      ${mode==="set"?`<input data-tset="${k}" inputmode="numeric" size="3" maxlength="3" value="${esc(f.set)}" aria-label="Number" style="width:4em">
+      <select data-tteam="${k}" aria-label="Team"><option value="home" ${(f.team||team)==="home"?"selected":""}>home</option><option value="away" ${(f.team||team)==="away"?"selected":""}>away</option></select>`:""}`}
+  function trackRows(r){const inf=TrackOv.info(),off=inf.offset||0;
+    return r.tracks.map(t=>{const s=t.s,span=s?`${hms(s.t0-off)}–${hms(s.t1-off)}`:"not in the screen file";
+      return`<tr style="background:var(--surface-2)"><td></td><td><span class="note">track</span> <b>${t.tid}</b>${inf.hl===t.tid?` <span class="note" style="color:#b08900">● outlined</span>`:""}<br><span class="note">${span}</span></td>
+        <td class="n">${s?mins(t.secs):"–"}</td>
+        <td><span class="note" title="OCR confidence · votes. A track counts in player numbers at ≥ 0.5 and ≥ 2 votes">${t.v.conf!=null?t.v.conf.toFixed(2):"–"} · ${t.v.votes!=null?t.v.votes:"–"} v${t.counted?"":"<br>not counted"}</span></td>
+        <td><div class="row" style="gap:4px;flex-wrap:wrap;align-items:center"><button class="btn small" data-clip="${t.tid}" ${s?"":"disabled"} title="Play this track with its box outlined">▶ Clip</button>${trkCtl(t,r.team)}</div></td></tr>`}).join("")}
+  function teamTable(sd,list,ctx){
+    if(!list.length)return`<p class="note">${UI.show==="all"?"No shirt numbers read for":"Nothing to show here for"} ${esc(sd.name)}.</p>`;
+    const body=list.map(r=>{const q=sqStatus(sd,r.no),k=nKey(r.team,r.no),open=UI.open.has(k),nm=sd.nameOf(r.no);
+      return`<tr><td><b>#${esc(r.no)}</b></td><td>${nm?esc(nm):`<span class="note">no name</span>`}<br><span class="chip" style="border-color:${q.c};color:${q.c};padding:0 8px;margin-top:2px">${q.t}</span></td>
+        <td class="n" title="On-screen time of the tracks counted in player numbers (all tracks in brackets)"><b>${mins(r.counted)}</b>${r.all-r.counted>1?`<br><span class="note">(${mins(r.all)})</span>`:""}</td>
+        <td><button class="btn small ghost" data-open="${esc(k)}" aria-expanded="${open}">${open?"▾":"▸"} ${r.tracks.length}${r.anyTrackFix?" ✎":""}</button></td>
+        <td><div class="row" style="gap:4px;flex-wrap:wrap;align-items:center">${numCtl(r)}${effText(r)}</div></td></tr>${open?trackRows(r):""}`}).join("");
+    return`<div class="tablewrap"><table class="grid"><thead><tr><th>No.</th><th>Name · Track A</th><th class="n">On screen</th><th title="Option 2: open the tracks, watch each clip, fix one track">Tracks</th><th title="Option 1: fix every track with this number">Fix this number</th></tr></thead><tbody>${body}</tbody></table></div>`}
+  function render(){
+    if(!S.match||S.match.demo)return emptyMsg("Open your match (not the demo) to fix its Track B shirt numbers.");
+    const ld=TrackOv.loaded(),inf=TrackOv.info(),f=cur(),n=count();
+    const bar=`<div class="reelbar"><label class="btn small" for="nfBundle">⤒ ${ld?"Load another":"Load"} Track B bundle</label><input type="file" id="nfBundle" accept=".zip,.gz,.csv" multiple hidden>
+      <button class="btn small" id="nfExport" ${n?"":"disabled"}>⤓ Download fixes (${n})</button>
+      <label class="btn small ghost" for="nfImport">⤒ Import fixes</label><input type="file" id="nfImport" accept=".json,application/json" hidden>
+      ${n?`<button class="btn small ghost" id="nfClear">Clear all fixes</button>`:""}</div>`;
+    if(!ld)return bar+emptyMsg(`Load this match's Track B bundle (<code>${esc(S.match.id)}_trackb_bundle.zip</code>) — the same file as the tracking overlay. It holds the shirt numbers OCR read and when each track is on screen.${n?` You have ${n} saved fix${n>1?"es":""} for this match.`:""}`);
+    const ctx=context();
+    const warn=inf.mid&&inf.mid!==S.match.id?`<p class="note" style="color:#e5484d;margin:6px 0">The loaded bundle is <b>${esc(inf.mid)}</b>, but the open match is <b>${esc(S.match.id)}</b>. Fixes are saved with the open match — load the right bundle first.</p>`:"";
+    if(!TrackOv.rawNumbers().size)return bar+warn+emptyMsg("This bundle has no shirt-number file (<code>_track_map.csv</code>) — the match was tracked without number OCR, so there is nothing to fix here.");
+    let list=rows();
+    if(UI.team!=="all")list=list.filter(r=>r.team===UI.team);
+    if(UI.show==="out")list=list.filter(r=>sqStatus(ctx.sides[r.tm],r.no).k==="out");
+    if(UI.show==="fixed")list=list.filter(r=>r.fix||r.anyTrackFix);
+    list.sort(UI.sort==="no"?(a,b)=>(+a.no||999)-(+b.no||999):(a,b)=>b.counted-a.counted||b.all-a.all);
+    const out=rows().filter(r=>sqStatus(ctx.sides[r.tm],r.no).k==="out").length;
+    const seg=(id,cur,opts)=>`<span class="seg" role="group">${opts.map(([v,l])=>`<button class="btn small ${cur===v?"":"ghost"}" data-${id}="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</span>`;
+    const src=ctx.hasHub?"Track A = the line-up (XI + bench + subs) entered in the Hub for this match.":"No line-up in the Hub for this match yet — checking against the club list on the match date.";
+    const intro=`<p class="note" style="margin:6px 0">${src} <b>${out}</b> number${out===1?"":"s"} not in the squad. <b>Option 1</b> fixes every track with that number; <b>option 2</b> fixes one track — press ▶ Clip to watch it with its box outlined. A track rule beats a number rule. Download the fixes and put the file in <code>runs/${esc(S.match.id)}/</code> or your Downloads / football-video folder, then run Refresh Laporan.</p>`;
+    const filt=`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 8px">${seg("nfteam",UI.team,[["all","Both"],["home",esc(ctx.sides[0].name)],["away",esc(ctx.sides[1].name)]])}
+      ${seg("nfshow",UI.show,[["all","All numbers"],["out",`Not in squad (${out})`],["fixed","Fixed"]])}${seg("nfsort",UI.sort,[["min","By minutes"],["no","By number"]])}</div>`;
+    const add=`<details style="margin-top:10px"><summary class="note">Add a track the OCR didn't read</summary><div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+      <span class="note">Turn on <b>Track ids</b> under Tracking to see each box's id, then:</span> track <input id="nfAddT" inputmode="numeric" style="width:6em" aria-label="Track id"> is #
+      <input id="nfAddN" inputmode="numeric" style="width:4em" aria-label="Shirt number"> of <select id="nfAddS" aria-label="Team"><option value="home">${esc(ctx.sides[0].name)}</option><option value="away">${esc(ctx.sides[1].name)}</option></select>
+      <button class="btn small" id="nfAdd">Add</button></div>${Object.entries(f.tracks).filter(([t])=>!TrackOv.rawNumbers().has(+t)).map(([t,v])=>`<div class="note" style="margin-top:4px">track ${esc(t)} → ${v.drop?"dropped":`#${esc(v.set)} ${esc(v.team||"")}`} <button class="btn small ghost" data-tmode="${esc(t)}" data-val="keep">remove</button> <button class="btn small" data-clip="${esc(t)}">▶ Clip</button></div>`).join("")}</details>`;
+    const sections=[0,1].filter(i=>UI.team==="all"||ctx.sides[i].side===UI.team).map(i=>`<h3 style="margin:12px 0 4px">${esc(ctx.sides[i].name)} <span class="note">(${ctx.sides[i].side})</span></h3>${teamTable(ctx.sides[i],list.filter(r=>r.tm===i),ctx)}`).join("");
+    return bar+warn+intro+filt+sections+add}
+  function setNum(k,patch){const f=cur();if(patch==null)delete f.numbers[k];else f.numbers[k]={...patch};changed()}
+  function setTrk(tid,patch){const f=cur();if(patch==null)delete f.tracks[String(tid)];else f.tracks[String(tid)]={...patch};changed()}
+  const cleanNo=v=>String(v||"").replace(/\D/g,"").slice(0,3);
+  function bind(){const b=$("#tabBody");
+    const bi=$("#nfBundle");if(bi)bi.onchange=e=>{if(e.target.files.length)TrackOv.load([...e.target.files]);e.target.value=""};
+    const ex=$("#nfExport");if(ex)ex.onclick=exportJSON;
+    const im=$("#nfImport");if(im)im.onchange=e=>{const fl=e.target.files[0];e.target.value="";if(fl)fl.text().then(importJSON).catch(()=>toast("Could not read that file"))};
+    const cl=$("#nfClear");if(cl)cl.onclick=async()=>{if(!await ask("Clear every number fix for this match?"))return;S.match.nfix=empty();changed()};
+    b.querySelectorAll("[data-nfteam]").forEach(x=>x.onclick=()=>{UI.team=x.dataset.nfteam;renderTab()});
+    b.querySelectorAll("[data-nfshow]").forEach(x=>x.onclick=()=>{UI.show=x.dataset.nfshow;renderTab()});
+    b.querySelectorAll("[data-nfsort]").forEach(x=>x.onclick=()=>{UI.sort=x.dataset.nfsort;renderTab()});
+    b.querySelectorAll("[data-open]").forEach(x=>x.onclick=()=>{const k=x.dataset.open;UI.open.has(k)?UI.open.delete(k):UI.open.add(k);renderTab()});
+    b.querySelectorAll("[data-clip]").forEach(x=>x.onclick=()=>{if(TrackOv.clip(+x.dataset.clip))renderTab()});
+    b.querySelectorAll("select[data-nmode]").forEach(x=>x.onchange=()=>{const k=x.dataset.nmode,[team,no]=k.split("|"),v=x.value;
+      if(v==="keep")setNum(k,null);else if(v==="drop")setNum(k,{drop:true});
+      else setNum(k,{set:(cur().numbers[k]&&cur().numbers[k].set)||no,team_to:v==="other"?(team==="home"?"away":"home"):team})});
+    b.querySelectorAll("input[data-nset]").forEach(x=>x.onchange=()=>{const k=x.dataset.nset,n=cleanNo(x.value),o=cur().numbers[k]||{};if(!n){toast("Type a shirt number");return}setNum(k,{set:n,team_to:o.team_to||k.split("|")[0]})});
+    b.querySelectorAll("[data-tmode]").forEach(x=>{const h=()=>{const tid=x.dataset.tmode,v=x.value||x.dataset.val;
+        if(v==="keep")setTrk(tid,null);else if(v==="drop")setTrk(tid,{drop:true,reason:"not a player"});
+        else{const raw=TrackOv.rawNumbers().get(+tid),o=cur().tracks[tid]||{};setTrk(tid,{set:o.set||(raw&&raw.no)||"",team:o.team||(raw&&raw.team)||"home"})}};
+      if(x.tagName==="SELECT")x.onchange=h;else x.onclick=h});
+    b.querySelectorAll("input[data-tset]").forEach(x=>x.onchange=()=>{const tid=x.dataset.tset,n=cleanNo(x.value),o=cur().tracks[tid]||{};if(!n){toast("Type a shirt number");return}setTrk(tid,{set:n,team:o.team||"home"})});
+    b.querySelectorAll("select[data-tteam]").forEach(x=>x.onchange=()=>{const tid=x.dataset.tteam,o=cur().tracks[tid]||{};setTrk(tid,{set:o.set||"",team:x.value})});
+    const ad=$("#nfAdd");if(ad)ad.onclick=()=>{const t=String(parseInt($("#nfAddT").value,10)),n=cleanNo($("#nfAddN").value);
+      if(t==="NaN"||!n){toast("Type the track id and the shirt number");return}if(!TrackOv.trackStats().has(+t)){toast(`Track ${t} isn't in the loaded screen file`);return}
+      setTrk(t,{set:n,team:$("#nfAddS").value})};
+  }
+  function toJSON(){const f=cur();
+    return{schema:"number_fixes_v1",match_id:S.match.id,exported:new Date().toISOString(),
+      numbers:Object.entries(f.numbers).map(([k,v])=>{const [team,number]=k.split("|");return v.drop?{team,number,drop:true}:{team,number,set:v.set,team_to:v.team_to||team}}),
+      tracks:Object.entries(f.tracks).map(([t,v])=>v.drop?{track_id:+t,drop:true,reason:v.reason||""}:{track_id:+t,set:v.set,team:v.team||null})}}
+  async function exportJSON(){if(!S.match||!count()){toast("No fixes yet");return}
+    const name=`${S.match.id}_number_fixes.json`,data=JSON.stringify(toJSON(),null,1);
+    await saveBlob(name,new Blob([data],{type:"application/json"}),"Number fixes")}
+  function importJSON(text){let d;try{d=JSON.parse(text)}catch(e){toast("That isn't a number-fixes JSON file");return}
+    if(!d||(!d.numbers&&!d.tracks)){toast("That isn't a number-fixes JSON file");return}
+    if(d.match_id&&S.match&&d.match_id!==S.match.id){toast(`Those fixes are for ${d.match_id}, not this match`);return}
+    const f=empty();(d.numbers||[]).forEach(r=>{const k=nKey(r.team,String(r.number));f.numbers[k]=r.drop?{drop:true}:{set:String(r.set||r.number),team_to:r.team_to||r.team}});
+    (d.tracks||[]).forEach(r=>{f.tracks[String(r.track_id)]=r.drop?{drop:true,reason:r.reason||""}:{set:String(r.set),team:r.team||null}});
+    S.match.nfix=f;changed();toast(`Imported ${count()} fixes`)}
+  return{render,bind,applyMap,version,count,toJSON};
 })();
 
 /* ---------- timeline under the video: possession, passes, losses, shots, player on screen ---------- */

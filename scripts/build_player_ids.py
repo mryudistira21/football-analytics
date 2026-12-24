@@ -22,6 +22,11 @@ Writes runs/<mid>/report/<mid>_player_ids.json:
 import json, csv, sys, glob, pathlib
 from collections import defaultdict, Counter
 
+try:
+    from scripts import number_fixes
+except ImportError:   # run as a plain script from scripts/
+    import number_fixes  # type: ignore[no-redef]
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 CLUBS = {c["name"].lower(): c for c in json.loads((ROOT / "data" / "clubs.json").read_text())["clubs"]}
@@ -80,7 +85,8 @@ def process(d):
     votes = defaultdict(lambda: defaultdict(int))      # identity -> number -> votes
     team_votes = defaultdict(Counter)                  # identity -> team -> weight
     with open(tm[0]) as f:
-        for r in csv.DictReader(f):
+        tm_rows = number_fixes.apply(csv.DictReader(f), number_fixes.load(d, mid))   # Tagger fixes on top of OCR
+        for r in tm_rows:
             try:
                 conf = float(r.get("confidence") or 0); v = int(float(r.get("votes") or 0))
             except ValueError:

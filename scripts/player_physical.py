@@ -39,6 +39,11 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+try:
+    from scripts import number_fixes
+except ImportError:   # run as a plain script from scripts/
+    import number_fixes  # type: ignore[no-redef]
+
 HOLD_M = 2.0              # ball within this of a player = a touch
 GAP_S = 0.4              # samples further apart than this start a new run (don't bridge gaps)
 SMOOTH_WINDOW = 13        # centred samples (~1.3 s at 10 Hz) — broadcast homography jitter is large
@@ -162,17 +167,22 @@ def team_totals(pt: pd.DataFrame) -> dict[str, dict[str, Any]]:
     return out
 
 
-def by_player(pt: pd.DataFrame, track_map: Path | None) -> pd.DataFrame:
-    """Aggregate tracks to players using a shirt-number map; empty if no usable map."""
+def by_player(pt: pd.DataFrame, track_map: Path | None, fixes: dict[str, Any] | None = None) -> pd.DataFrame:
+    """Aggregate tracks to players using a shirt-number map; empty if no usable map.
+
+    `fixes` are the Tagger's shirt-number fixes (scripts/number_fixes.py), applied on top of the OCR."""
     if pt.empty or not track_map or not Path(track_map).is_file():
         return pd.DataFrame()
-    tm = pd.read_csv(track_map)
+    tm = number_fixes.apply_df(pd.read_csv(track_map), fixes)
     tm = tm[(tm.get("confidence").fillna(0) >= 0.5) & (tm.get("votes").fillna(0) >= 2)]
     if tm.empty:
         return pd.DataFrame()
     num = dict(zip(tm.track_id.astype(int), tm.number.astype(str)))
     j = pt.copy()
     j["number"] = j.track_id.map(num)
+    moved = {int(k): v for k, v in number_fixes.team_overrides(fixes).items()}
+    if moved:                                           # a track you moved to the other side
+        j["team"] = [moved.get(int(t), tm_) for t, tm_ in zip(j.track_id, j.team)]
     j = j.dropna(subset=["number"])
     if j.empty:
         return pd.DataFrame()
@@ -186,13 +196,13 @@ def by_player(pt: pd.DataFrame, track_map: Path | None) -> pd.DataFrame:
     return agg.sort_values(["team", "distance_m"], ascending=[True, False]).reset_index(drop=True)
 
 
-def build(csv_path: Path, track_map: Path | None = None) -> dict[str, Any]:
+def build(csv_path: Path, track_map: Path | None = None, fixes: dict[str, Any] | None = None) -> dict[str, Any]:
     df = pd.read_csv(csv_path, usecols=USECOLS,
                      dtype={"x": "float32", "y": "float32", "period": "int16"})
     for c in ("role", "team", "camera_state"):
         df[c] = df[c].astype(str)
     pt = per_track(df)
-    players = by_player(pt, track_map)
+    players = by_player(pt, track_map, fixes)
     return {
         "schema": "trackb_player_physical_v1",
         "thresholds": {"hi_kmh": round(HI_MS * 3.6, 1), "sprint_kmh": round(SPRINT_MS * 3.6, 1),
@@ -215,7 +225,10 @@ def main() -> int:
     a = ap.parse_args()
     mid = a.match or a.input.stem.replace("_tracking", "")
     tmap = a.track_map or a.input.with_name(f"{mid}_track_map.csv")
-    res = build(a.input, tmap)
+    fixes = number_fixes.load(a.input.parent, mid)
+    if fixes:
+        print(number_fixes.describe(fixes))
+    res = build(a.input, tmap, fixes)
     a.output_dir.mkdir(parents=True, exist_ok=True)
     pt, players = res.pop("per_track"), res.pop("by_player")
     pt_path = a.output_dir / f"{mid}_player_physical.csv"

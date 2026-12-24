@@ -19,6 +19,11 @@ Writes data/fmcards.json.  Run from repo root.
 import json, glob, csv, pathlib
 from collections import defaultdict
 
+try:
+    from scripts import number_fixes
+except ImportError:   # run as a plain script from scripts/
+    import number_fixes  # type: ignore[no-redef]
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 OUT = ROOT / "data" / "fmcards.json"
@@ -33,9 +38,10 @@ def load_numbers(d):
     if not g:
         return nums
     with open(g[0]) as f:
-        for row in csv.DictReader(f):
+        rows = number_fixes.apply(csv.DictReader(f), number_fixes.load(d, d.name))   # Tagger fixes on top of OCR
+        for row in rows:
             try:
-                conf = float(row.get("confidence", 0)); votes = int(row.get("votes", 0))
+                conf = float(row.get("confidence") or 0); votes = int(float(row.get("votes") or 0))
             except ValueError:
                 continue
             if conf >= 0.6 and votes >= 2 and row.get("number"):

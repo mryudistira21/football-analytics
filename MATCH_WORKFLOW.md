@@ -112,6 +112,13 @@ Track B finds roughly half of the real on-ball actions (the ball is often not vi
 
 Turn on `READ_NUMBERS = True` in the notebook (or `--read-numbers` locally) to read shirt numbers with OCR. Track B then writes `<match_id>_track_map.csv`, and the Tagger review pre-fills the player number ("OCR suggests #7") so you confirm instead of type. It adds GPU time and accuracy on broadcast footage is hit-and-miss — it's a time-saver, not a replacement for the review. Numbers land in the DB `track_map` table (`source='ocr'`).
 
+**Fix numbers (Tagger tab).** Open the match, load its `*_trackb_bundle.zip` and the tab lists every OCR number per team: minutes on screen, and **Track A** = whether that number is in the line-up you entered in the Hub (XI / bench) — "Not in squad" is the first thing to check. Two ways to fix:
+
+1. **Per number** (option 1): "OCR is right", "Is really #…", "Other team's #…" or "Not a player — ignore". Applies to every track with that number in this match.
+2. **Per track** (option 2): open the tracks (▸), press **▶ Clip** — the video jumps to the moment the box is biggest and outlines it — then "This track is #…" (and team) or "Not a player / referee — drop". A track rule beats a number rule. Turn on **Track ids** under Tracking to add a track the OCR never read.
+
+Fixes save with the match. Press **⤓ Download fixes** → `<match_id>_number_fixes.json`; leave it in Downloads / football-video or put it in `runs/<match_id>/`, then run **Refresh Laporan** (it re-applies them to per-player numbers, player ids, physical cards and the database).
+
 ## D · Save to the database
 
 Double-click **`Simpan ke Database.bat`**. It writes every match into **`D:\Video-Bola-Analis\football.db`** (SQLite: one file, nothing to install — it is part of Python). It reads the Track B results (run folder, or a `*_trackb_bundle.zip` from Kaggle/Colab placed in Downloads) and your two Tagger downloads. Run it again after more review; each match is replaced, never duplicated.
