@@ -523,7 +523,9 @@ function playerSeasonBox(short,pl,clubLabel){
   const no=pl.number,s=statsFor(short,pl)||{apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]};
   const noStr=String(no);
   // only matches where THIS player held the number (joined / left dates)
-  const mine=date=>playerAt(short,no,date)===pl;
+  // and only inside his stint at this club: nothing before he joined or after he left
+  const mine=date=>(!date||inSquadOn(pl,date))&&playerAt(short,no,date)===pl;
+  const stintTxt=[pl.joined?`from ${esc(pl.joined)}`:"",pl.left&&pl.left.date?`until ${esc(pl.left.date)}`:""].filter(Boolean).join(" ");
   const clubFx=DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)&&mine(f.date))
     .sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
   const noSeason=!s.apps&&!s.g&&!clubFx.length;        // no match details yet: still show Track B physical
@@ -560,8 +562,8 @@ function playerSeasonBox(short,pl,clubLabel){
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th class="n">Dist (m)</th><th class="n">m/min</th><th class="n">Sprint (m)</th></tr></thead><tbody>
     ${physRows.map(r=>`<tr><td>${esc(r.round)} · vs ${esc(r.opp)}</td><td class="n">${esc(r.minutes)}</td><td class="n">${esc(r.distance_m)}</td><td class="n">${esc(r.dist_per_min)}</td><td class="n">${esc(r.sprint_distance_m)}</td></tr>`).join("")}
     </tbody></table></div><p class="note" style="margin-top:4px">Tracked broadcast minutes only (from shirt-number OCR/re-ID).</p>`:"";
-  if(noSeason)return physBox;
-  return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">This season${clubLabel?" at "+esc(clubLabel):""} — from match details</h3>
+  if(noSeason)return physBox||(pl.joined?`<p class="note" style="margin:14px 0 0">No matches${clubLabel?" for "+esc(clubLabel):""} with match details since he joined on ${esc(pl.joined)}.</p>`:"");
+  return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">This season${clubLabel?" at "+esc(clubLabel):""}${stintTxt?` <span style="text-transform:none;font-weight:400;font-size:13px">(${stintTxt})</span>`:""} — from match details</h3>
     <div class="note" style="margin-bottom:6px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${unusedBench?` · <b>${unusedBench}</b> unused bench`:""}${notInSquad?` · <b>${notInSquad}</b> not in squad`:""}${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Status</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>${physBox}`;
 }
@@ -1880,7 +1882,9 @@ const personKey=(t,no,pl)=>{const c=byShort[t];return`${t}|${no}|${pl?(pl.pid||(
 function statsFor(short,pl){const S=seasonStats().stats;return S[personKey(short,String(pl.number),pl)]||null}
 function seasonStats(){
   let n=0,f=null;
-  const S={},P=(t,no)=>{const pl=playerAt(t,no,f&&f.date),k=personKey(t,String(no),pl);
+  const S={},P=(t,no)=>{let pl=playerAt(t,no,f&&f.date);
+    if(pl&&f&&f.date&&!inSquadOn(pl,f.date))pl=null;    // outside his stint at this club: an unknown #no, not him
+    const k=personKey(t,String(no),pl);
     return S[k]||(S[k]={team:t,no:String(no),pl,name:pl?pl.name:`#${no}`,apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]})};
   DATA.fixtures.forEach(fx=>{f=fx;const ed=f.ed;if(!ed)return;n++;const key=fxKey(f);
     ["home","away"].forEach(side=>{const t=sideTeam(f,side);
