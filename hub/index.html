@@ -526,7 +526,7 @@ function playerSeasonBox(short,pl,clubLabel){
   const mine=date=>playerAt(short,no,date)===pl;
   const clubFx=DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)&&mine(f.date))
     .sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
-  if(!s.apps&&!s.g&&!clubFx.length)return"";
+  const noSeason=!s.apps&&!s.g&&!clubFx.length;        // no match details yet: still show Track B physical
   const lab=f=>{const opp=f.home===short?f.away:f.home,ha=f.home===short?"vs":"at";
     return`${esc(f.round||"")} · ${ha} ${esc(byShort[opp]?.name||opp)}${f.hg!=null?` (${f.hg}–${f.ag})`:""}`};
   let unusedBench=0,notInSquad=0;
@@ -551,12 +551,16 @@ function playerSeasonBox(short,pl,clubLabel){
     if(!hit)return;
     const fx=fixtureForTrackB(m,short,side);
     if(!mine(fx?fx.date:m.date))return;                     // another player wore #no on that date
-    physRows.push({mid:m.match_id,round:m.round||"",opp:side==="home"?m.away_name:m.home_name,...hit});
+    physRows.push({mid:m.match_id,round:m.round||"",opp:side==="home"?m.away_name:m.home_name,date:(fx&&fx.date)||m.date||"",...hit});
   });
+  // oldest first, like the match list: by date, then the Pekan number
+  const pekanNo=r=>{const x=/(\d+)/.exec(String(r||""));return x?+x[1]:999};
+  physRows.sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999"))||pekanNo(a.round)-pekanNo(b.round)||String(a.mid).localeCompare(String(b.mid)));
   const physBox=physRows.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Track B physical (OCR #${esc(noStr)})</h3>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th class="n">Dist (m)</th><th class="n">m/min</th><th class="n">Sprint (m)</th></tr></thead><tbody>
     ${physRows.map(r=>`<tr><td>${esc(r.round)} · vs ${esc(r.opp)}</td><td class="n">${esc(r.minutes)}</td><td class="n">${esc(r.distance_m)}</td><td class="n">${esc(r.dist_per_min)}</td><td class="n">${esc(r.sprint_distance_m)}</td></tr>`).join("")}
     </tbody></table></div><p class="note" style="margin-top:4px">Tracked broadcast minutes only (from shirt-number OCR/re-ID).</p>`:"";
+  if(noSeason)return physBox;
   return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">This season${clubLabel?" at "+esc(clubLabel):""} — from match details</h3>
     <div class="note" style="margin-bottom:6px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${unusedBench?` · <b>${unusedBench}</b> unused bench`:""}${notInSquad?` · <b>${notInSquad}</b> not in squad`:""}${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Status</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>${physBox}`;
