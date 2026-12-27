@@ -17,7 +17,12 @@
   "match_id": "batavia_persekat_r7",
   "home_name": "Batavia FC",
   "away_name": "Persekat",
-  "score": null
+  "score": null,
+  "round": "Pekan 7",
+  "group": "A",
+  "date": "2026-12-08",
+  "home_short": "BAT",
+  "away_short": "PKT"
  },
  "batavia_persitara_r8": {
   "home": {
@@ -40,7 +45,12 @@
   "score": [
    2,
    0
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "A",
+  "date": "2026-12-12",
+  "home_short": "BAT",
+  "away_short": "PJU"
  },
  "donggala_pasuruan_r1": {
   "home": {
@@ -60,7 +70,12 @@
   "match_id": "donggala_pasuruan_r1",
   "home_name": "Donggala United FC",
   "away_name": "Pasuruan United",
-  "score": null
+  "score": null,
+  "round": "Pekan 1",
+  "group": "C",
+  "date": "2026-11-14",
+  "home_short": "DON",
+  "away_short": "PSU"
  },
  "donggala_persipani_r8": {
   "home": {
@@ -83,7 +98,12 @@
   "score": [
    5,
    2
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "C",
+  "date": "2026-12-13",
+  "home_short": "DON",
+  "away_short": "PPI"
  },
  "gresik_persibangga_20261126": {
   "home": {
@@ -106,7 +126,12 @@
   "score": [
    2,
    1
-  ]
+  ],
+  "round": "Pekan 4",
+  "group": "B",
+  "date": "2026-11-26",
+  "home_short": "GRS",
+  "away_short": "PBG"
  },
  "gresik_persibo_r8": {
   "home": {
@@ -129,7 +154,12 @@
   "score": [
    0,
    0
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "B",
+  "date": "2026-12-12",
+  "home_short": "GRS",
+  "away_short": "PBO"
  },
  "gresik_persika_20261117": {
   "home": {
@@ -152,7 +182,12 @@
   "score": [
    1,
    1
-  ]
+  ],
+  "round": "Pekan 2",
+  "group": "B",
+  "date": "2026-11-17",
+  "home_short": "GRS",
+  "away_short": "PKA"
  },
  "pekanbaru_persekat_r6": {
   "home": {
@@ -172,7 +207,12 @@
   "match_id": "pekanbaru_persekat_r6",
   "home_name": "Pekanbaru FC",
   "away_name": "Persekat",
-  "score": null
+  "score": null,
+  "round": "Pekan 6",
+  "group": "A",
+  "date": "2026-12-04",
+  "home_short": "PKB",
+  "away_short": "PKT"
  },
  "pekanbaru_persikota_r3": {
   "home": {
@@ -192,7 +232,12 @@
   "match_id": "pekanbaru_persikota_r3",
   "home_name": "Pekanbaru FC",
   "away_name": "Persikota Kota Tangerang",
-  "score": null
+  "score": null,
+  "round": "Pekan 3",
+  "group": "A",
+  "date": "2026-11-21",
+  "home_short": "PKB",
+  "away_short": "PKO"
  },
  "perseden_persikutim_r1": {
   "home": {
@@ -212,7 +257,12 @@
   "match_id": "perseden_persikutim_r1",
   "home_name": "Perseden Denpasar",
   "away_name": "Persikutim Patriot United",
-  "score": null
+  "score": null,
+  "round": "Pekan 1",
+  "group": "C",
+  "date": "2026-11-14",
+  "home_short": "PSD",
+  "away_short": "PKU"
  },
  "perseden_persinab_r8": {
   "home": {
@@ -235,7 +285,12 @@
   "score": [
    2,
    0
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "C",
+  "date": "2026-12-13",
+  "home_short": "PSD",
+  "away_short": "PNB"
  },
  "persekabpas_persikutim_r8": {
   "home": {
@@ -258,7 +313,12 @@
   "score": [
    2,
    0
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "C",
+  "date": "2026-12-13",
+  "home_short": "PKP",
+  "away_short": "PKU"
  },
  "persekabpas_persinab_r1": {
   "home": {
@@ -278,7 +338,12 @@
   "match_id": "persekabpas_persinab_r1",
   "home_name": "Persekabpas",
   "away_name": "Persinab FC",
-  "score": null
+  "score": null,
+  "round": "Pekan 1",
+  "group": "C",
+  "date": "2026-11-14",
+  "home_short": "PKP",
+  "away_short": "PNB"
  },
  "persekat_persitara_r5": {
   "home": {
@@ -298,7 +363,12 @@
   "match_id": "persekat_persitara_r5",
   "home_name": "Persekat",
   "away_name": "Persitara Jakarta Utara",
-  "score": null
+  "score": null,
+  "round": "Pekan 5",
+  "group": "A",
+  "date": "2026-11-30",
+  "home_short": "PKT",
+  "away_short": "PJU"
  },
  "persekat_pesik_r8": {
   "home": {
@@ -321,7 +391,12 @@
   "score": [
    2,
    0
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "A",
+  "date": "2026-12-13",
+  "home_short": "PKT",
+  "away_short": "PSK"
  },
  "persiba_gresik_20261113": {
   "home": {
@@ -344,7 +419,12 @@
   "score": [
    0,
    0
-  ]
+  ],
+  "round": "Pekan 1",
+  "group": "B",
+  "date": "2026-11-13",
+  "home_short": "BTL",
+  "away_short": "GRS"
  },
  "persiba_persika_20261121": {
   "home": {
@@ -367,7 +447,12 @@
   "score": [
    0,
    1
-  ]
+  ],
+  "round": "Pekan 3",
+  "group": "B",
+  "date": "2026-11-21",
+  "home_short": "BTL",
+  "away_short": "PKA"
  },
  "persiba_persinga_20261126": {
   "home": {
@@ -390,7 +475,12 @@
   "score": [
    0,
    1
-  ]
+  ],
+  "round": "Pekan 4",
+  "group": "B",
+  "date": "2026-11-26",
+  "home_short": "BTL",
+  "away_short": "PNG"
  },
  "persibangga_persibo_20261118": {
   "home": {
@@ -413,7 +503,12 @@
   "score": [
    2,
    1
-  ]
+  ],
+  "round": "Pekan 2",
+  "group": "B",
+  "date": "2026-11-18",
+  "home_short": "PBG",
+  "away_short": "PBO"
  },
  "persibangga_persika_r6": {
   "home": {
@@ -436,7 +531,12 @@
   "score": [
    3,
    2
-  ]
+  ],
+  "round": "Pekan 6",
+  "group": "B",
+  "date": "2026-12-04",
+  "home_short": "PBG",
+  "away_short": "PKA"
  },
  "persibangga_persinga_r8": {
   "home": {
@@ -459,7 +559,12 @@
   "score": [
    1,
    1
-  ]
+  ],
+  "round": "Pekan 8",
+  "group": "B",
+  "date": "2026-12-12",
+  "home_short": "PBG",
+  "away_short": "PNG"
  },
  "persibo_persipa_r1": {
   "home": {
@@ -479,7 +584,12 @@
   "match_id": "persibo_persipa_r1",
   "home_name": "Persibo Bojonegoro",
   "away_name": "Persipa Pati",
-  "score": null
+  "score": null,
+  "round": "Pekan 1",
+  "group": "B",
+  "date": "2026-11-13",
+  "home_short": "PBO",
+  "away_short": "PIP"
  },
  "persika_persinga_20261113": {
   "home": {
@@ -502,7 +612,12 @@
   "score": [
    1,
    0
-  ]
+  ],
+  "round": "Pekan 1",
+  "group": "B",
+  "date": "2026-11-13",
+  "home_short": "PKA",
+  "away_short": "PNG"
  },
  "persikota_batavia_r6": {
   "home": {
@@ -522,7 +637,12 @@
   "match_id": "persikota_batavia_r6",
   "home_name": "Persikota Kota Tangerang",
   "away_name": "Batavia FC",
-  "score": null
+  "score": null,
+  "round": "Pekan 6",
+  "group": "A",
+  "date": "2026-12-04",
+  "home_short": "PKO",
+  "away_short": "BAT"
  },
  "persikotas_pekanbaru_r2": {
   "home": {
@@ -542,7 +662,12 @@
   "match_id": "persikotas_pekanbaru_r2",
   "home_name": "Persikotas Nusantara",
   "away_name": "Pekanbaru FC",
-  "score": null
+  "score": null,
+  "round": "Pekan 2",
+  "group": "A",
+  "date": "2026-11-17",
+  "home_short": "PKN",
+  "away_short": "PKB"
  },
  "persikotas_persikota_r7": {
   "home": {
@@ -562,7 +687,12 @@
   "match_id": "persikotas_persikota_r7",
   "home_name": "Persikotas Nusantara",
   "away_name": "Persikota Kota Tangerang",
-  "score": null
+  "score": null,
+  "round": "Pekan 7",
+  "group": "A",
+  "date": "2026-12-08",
+  "home_short": "PKN",
+  "away_short": "PKO"
  },
  "persikotas_pesik_r5": {
   "home": {
@@ -582,7 +712,12 @@
   "match_id": "persikotas_pesik_r5",
   "home_name": "Persikotas Nusantara",
   "away_name": "Pesik Kuningan",
-  "score": null
+  "score": null,
+  "round": "Pekan 5",
+  "group": "A",
+  "date": "2026-11-29",
+  "home_short": "PKN",
+  "away_short": "PSK"
  },
  "persinga_gresik_r7": {
   "home": {
@@ -602,7 +737,12 @@
   "match_id": "persinga_gresik_r7",
   "home_name": "Persinga Ngawi",
   "away_name": "Gresik United FC",
-  "score": null
+  "score": null,
+  "round": "Pekan 7",
+  "group": "B",
+  "date": "2026-12-08",
+  "home_short": "PNG",
+  "away_short": "GRS"
  },
  "persinga_persibangga_20261122": {
   "home": {
@@ -625,7 +765,12 @@
   "score": [
    1,
    1
-  ]
+  ],
+  "round": "Pekan 3",
+  "group": "B",
+  "date": "2026-11-22",
+  "home_short": "PNG",
+  "away_short": "PBG"
  },
  "persipa_persiba_20261117": {
   "home": {
@@ -648,7 +793,12 @@
   "score": [
    2,
    2
-  ]
+  ],
+  "round": "Pekan 2",
+  "group": "B",
+  "date": "2026-11-17",
+  "home_short": "PIP",
+  "away_short": "BTL"
  },
  "persitara_persikotas_r6": {
   "home": {
@@ -668,7 +818,12 @@
   "match_id": "persitara_persikotas_r6",
   "home_name": "Persitara Jakarta Utara",
   "away_name": "Persikotas Nusantara",
-  "score": null
+  "score": null,
+  "round": "Pekan 6",
+  "group": "A",
+  "date": "2026-12-04",
+  "home_short": "PJU",
+  "away_short": "PKN"
  },
  "pesik_pekanbaru_r7": {
   "home": {
@@ -688,7 +843,12 @@
   "match_id": "pesik_pekanbaru_r7",
   "home_name": "Pesik Kuningan",
   "away_name": "Pekanbaru FC",
-  "score": null
+  "score": null,
+  "round": "Pekan 7",
+  "group": "A",
+  "date": "2026-12-09",
+  "home_short": "PSK",
+  "away_short": "PKB"
  },
  "pesik_persekat_r3": {
   "home": {
@@ -708,6 +868,11 @@
   "match_id": "pesik_persekat_r3",
   "home_name": "Pesik Kuningan",
   "away_name": "Persekat",
-  "score": null
+  "score": null,
+  "round": "Pekan 3",
+  "group": "A",
+  "date": "2026-11-21",
+  "home_short": "PSK",
+  "away_short": "PKT"
  }
 }

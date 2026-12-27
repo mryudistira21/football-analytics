@@ -3203,6 +3203,7 @@ Squads.load();loadDemo();numFocus();loadLeagueData();
   try{S.matches=(await Store.listMatches()).sort((a,b)=>String(a.created).localeCompare(String(b.created)))}catch(e){S.matches=[]}
   if(S.matches.length)await openMatch(S.matches[S.matches.length-1]);
   else{fillMatchSel();storeBadge()}
+  try{const qt=new URLSearchParams(location.search).get("tab");if(qt&&document.querySelector(`.tabs button[data-tab="${qt}"]`))setTab(qt)}catch(e){}
 })();
 window.addEventListener("beforeunload",()=>{Notes.flush();if(dirty.size){clearTimeout(saveTimer);flush()}
   if(RV.saveT&&S.match&&!S.match.demo&&Store.mode==="local"){clearTimeout(RV.saveT);try{localStorage.setItem("pt:cand:"+S.match.id,JSON.stringify(S.cand));Store.saveMatch(S.match)}catch(e){}}});

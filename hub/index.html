@@ -36,6 +36,10 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
 .tabs button{border:0;background:transparent;padding:9px 11px;font-family:var(--fd);font-size:17px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.subtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:12px 0;overflow-x:auto}
+.subtabs button{border:0;background:transparent;padding:7px 11px;font-family:var(--fd);font-size:15.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}
+.subtabs button:hover{color:var(--ink)}
+.subtabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .swatch{width:12px;height:12px;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.25);display:inline-block;vertical-align:-1px}
 .btn{border:1px solid var(--line);background:var(--surface-2);border-radius:6px;padding:6px 10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;color:inherit;display:inline-flex;gap:6px;align-items:center}
@@ -183,6 +187,14 @@ const PL=105,PW=68,MYCLUB="BTL",TAGGER="https://claude.ai/artifact/9d6kEj3CJLuLT
 const IS_LOCAL=location.protocol==="file:"||/^(localhost|127\.|0\.0\.0\.0|\[::1\]|::1|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 // pages in site/: next to the hub when published as an artifact, ../site/ in the repo
 const sitePage=n=>IS_LOCAL?"../site/"+n:n;
+const taggerPage=()=>IS_LOCAL?"../tagger/index.html":"";
+function clubCompleteness(c){
+  const act=activePlayers(c),n=act.length;if(!n)return"";
+  const pos=act.filter(p=>p.position).length;
+  const bio=act.filter(p=>p.dob||p.foot||p.height_cm).length;
+  const ig=igLink(c.instagram)?" · IG ✓":"";
+  return`Pos ${pos}/${n} · Bio ${bio}/${n}${ig}`;
+}
 let toastT;const toast=m=>{const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2200)};
 let DATA=null, byShort={}, byName={}, view={tab:"standings"}, analyses=[], anPeriod="all";
 let PPDA={}, FM={}, anSub="scorers", anMatch=null;   // consolidated Analysis tab state
@@ -353,40 +365,63 @@ function renderEditPlayer(short,idx,former){
 }
 function linkedRecords(p){const out=[];if(!p||!p.pid)return out;
   DATA.clubs.forEach(c=>c.players.forEach((x,i)=>{if(x!==p&&x.pid===p.pid)out.push({c,x,i})}));return out}
+let playerSub="overview",playerSubFor="";
 function renderPlayerProfile(short,idx){
   const c=byShort[short],p=c&&c.players[idx];if(!p)return`<div class="empty">Player not found.</div>`;
+  const pKey=short+"|"+idx;if(playerSubFor!==pKey){playerSub="overview";playerSubFor=pKey}
   const links=linkedRecords(p),cn=s=>s?(byShort[s]?.name||s):"";
-  const moved=p.left?`<div class="card" style="margin:10px 0;border-color:var(--warn)"><b>Left ${esc(c.name)}${p.left.date?` on ${esc(p.left.date)}`:""}</b> → ${p.left.to?esc(cn(p.left.to)):"left Liga Nusantara"}.
+  const moved=p.left?`<div class="card" style="margin:10px 0 0;border-color:var(--warn)"><b>Left ${esc(c.name)}${p.left.date?` on ${esc(p.left.date)}`:""}</b> → ${p.left.to?esc(cn(p.left.to)):"left Liga Nusantara"}.
       His matches for ${esc(c.name)} stay here.${links.filter(l=>!l.x.left).map(l=>` <button class="btn small" data-pview="${esc(l.c.short)}|${l.i}">Open at ${esc(l.c.name)}</button>`).join("")}
       <button class="btn small" data-undotransfer="${esc(short)}|${idx}">Undo transfer</button></div>`
-    :p.joined?`<p class="note" style="margin:8px 0">Joined ${esc(c.name)} on ${esc(p.joined)}${links.map(l=>` · from <a href="#" data-pview="${esc(l.c.short)}|${l.i}">${esc(l.c.name)}</a>`).join("")}.</p>`:"";
+    :p.joined?`<p class="note" style="margin:8px 0 0">Joined ${esc(c.name)} on ${esc(p.joined)}${links.map(l=>` · from <a href="#" data-pview="${esc(l.c.short)}|${l.i}">${esc(l.c.name)}</a>`).join("")}.</p>`:"";
   const age=ageOf(p.dob),src=safeUrl(p.source);
   const row=(k,v)=>v==null||v===""?"":`<tr><td class="muted">${esc(k)}</td><td>${v}</td></tr>`;
-  const hist=(p.history||[]).length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Club history</h3>
-    <div class="tablewrap"><table class="tb"><thead><tr><th>Club</th><th>From</th><th>To</th></tr></thead><tbody>
-    ${p.history.map(h=>`<tr><td>${esc(h.club)}</td><td>${esc(h.from)}</td><td>${esc(h.to)}</td></tr>`).join("")}</tbody></table></div>`:"";
+  const bioRows=[
+    row("Age",age!=null?`${age} <span class="muted">(born ${esc(p.dob)})</span>`:(p.dob?esc(p.dob):"")),
+    row("Strong foot",p.foot?esc(p.foot):""),
+    row("Height",p.height_cm?esc(p.height_cm)+" cm":""),
+    row("Weight",p.weight_kg?esc(p.weight_kg)+" kg":""),
+    row("Nationality",p.nationality?esc(p.nationality):""),
+    row("Birthplace",p.birthplace?esc(p.birthplace):""),
+    row("Source",src?`<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src)}</a>`:(p.source?esc(p.source):""))
+  ].join("");
+  const seasonParts=[{short,pl:p,clubLabel:links.length?c.name:""},...links.map(l=>({short:l.c.short,pl:l.x,clubLabel:l.c.name}))]
+    .map(x=>playerSeasonData(x.short,x.pl,x.clubLabel));
+  const matchCount=seasonParts.reduce((a,x)=>a+x.matchCount,0);
+  const physCount=seasonParts.reduce((a,x)=>a+x.physCount,0);
+  const histHtml=(p.history||[]).length?`<div class="card"><div class="tablewrap"><table class="tb"><thead><tr><th>Club</th><th>From</th><th>To</th></tr></thead><tbody>
+    ${p.history.map(h=>`<tr><td>${esc(h.club)}</td><td>${esc(h.from)}</td><td>${esc(h.to)}</td></tr>`).join("")}</tbody></table></div></div>`:"";
+  const tabs=[
+    ["overview","Overview"],
+    ...(matchCount?[["matches",`Matches (${matchCount})`]]:[]),
+    ...(physCount?[["trackb",`Track B (${physCount})`]]:[]),
+    ...((p.history||[]).length?[["history",`History (${p.history.length})`]]:[])
+  ];
+  if(!tabs.some(([k])=>k===playerSub))playerSub="overview";
+  const tabBar=`<div class="subtabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-psub="${k}" aria-selected="${k===playerSub}">${esc(l)}</button>`).join("")}</div>`;
+  const summaryStrips=seasonParts.map(x=>x.summaryHtml).filter(Boolean).join("");
+  let panel="";
+  if(playerSub==="overview"){
+    panel=`<div class="card">${bioRows?`<div class="tablewrap"><table class="tb"><tbody>${bioRows}</tbody></table></div>`:`<p class="note" style="margin:0">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`}
+      ${p.notes?`<p style="margin:10px 0 0;white-space:pre-wrap">${esc(p.notes)}</p>`:""}</div>
+      ${summaryStrips?`<div style="margin-top:10px">${summaryStrips}</div>`:""}`;
+  }else if(playerSub==="matches"){
+    panel=seasonParts.map(x=>x.matchesHtml).filter(Boolean).join("")||`<div class="empty">No match details logged for this player yet.</div>`;
+  }else if(playerSub==="trackb"){
+    panel=seasonParts.map(x=>x.physHtml).filter(Boolean).join("")||`<div class="empty">No Track B physical data resolved for this player yet.</div>`;
+  }else if(playerSub==="history"){
+    panel=histHtml;
+  }
   return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
   <div class="card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <span class="num" style="font-size:22px">#${esc(p.number)}</span><h2 style="margin:0;font-size:24px">${esc(p.full_name||p.name)}</h2>
     ${p.position?`<span class="badge"${posTitle(p.position)}>${esc(p.position)}${POS_ID[p.position]?` · ${esc(POS_ID[p.position])}`:""}</span>`:""}
-    <span class="badge"><span class="swatch" style="background:${esc(c.color)}"></span> ${esc(c.name)}</span></div>
+    <span class="badge"><span class="swatch" style="background:${esc(c.color)}"></span> ${esc(c.name)}</span>
+    <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn small primary" data-editplayer="${esc(short)}|${idx}">Edit player</button>${p.left?"":`<button class="btn small" data-transfer="${esc(short)}|${idx}">Transfer…</button>`}</span></div>
     ${p.full_name&&p.full_name!==p.name?`<p class="note" style="margin:4px 0 0">Listed as ${esc(p.name)}</p>`:""}
-    <div class="tablewrap" style="margin-top:10px"><table class="tb"><tbody>
-      ${row("Age",age!=null?`${age} <span class="muted">(born ${esc(p.dob)})</span>`:(p.dob?esc(p.dob):""))}
-      ${row("Strong foot",p.foot?esc(p.foot):"")}
-      ${row("Height",p.height_cm?esc(p.height_cm)+" cm":"")}
-      ${row("Weight",p.weight_kg?esc(p.weight_kg)+" kg":"")}
-      ${row("Nationality",p.nationality?esc(p.nationality):"")}
-      ${row("Birthplace",p.birthplace?esc(p.birthplace):"")}
-      ${row("Source",src?`<a href="${esc(src)}" target="_blank" rel="noopener">${esc(src)}</a>`:(p.source?esc(p.source):""))}
-    </tbody></table></div>
-    ${p.notes?`<p style="margin-top:10px;white-space:pre-wrap">${esc(p.notes)}</p>`:""}
-    ${moved}
-    ${playerSeasonBox(short,p,links.length?c.name:"")}
-    ${links.map(l=>playerSeasonBox(l.c.short,l.x,l.c.name)).join("")}
-    ${hist}
-    ${!(p.dob||p.foot||p.height_cm||p.weight_kg||(p.history||[]).length)?`<p class="note" style="margin-top:10px">No profile details yet — add DOB, foot, height, weight and club history with Edit.</p>`:""}
-    <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-editplayer="${esc(short)}|${idx}">Edit player</button>${p.left?"":`<button class="btn" data-transfer="${esc(short)}|${idx}">Transfer to another club…</button>`}</div></div>`;
+    ${moved}</div>
+  ${tabBar}
+  ${panel}`;
 }
 /* ---------- data checks: things to update ---------- */
 function dataChecks(){
@@ -519,7 +554,7 @@ function fixtureForTrackB(m,short,side){
   const opp=byName[(side==="home"?m.away_name:m.home_name||"").toUpperCase()]?.short;
   return DATA.fixtures.find(f=>(side==="home"?f.home===short&&f.away===opp:f.away===short&&f.home===opp)&&(!m.round||f.round===m.round))
     ||DATA.status&&(()=>{const st=DATA.status.find(x=>x.match_id===m.match_id);return st?{date:st.date}:null})()||null}
-function playerSeasonBox(short,pl,clubLabel){
+function playerSeasonData(short,pl,clubLabel){
   const no=pl.number,s=statsFor(short,pl)||{apps:0,starts:0,min:0,g:0,a:0,pen:0,hdr:0,lf:0,rf:0,og:0,yc:0,rc:0,log:[],glog:[]};
   const noStr=String(no);
   // only matches where THIS player held the number (joined / left dates)
@@ -528,7 +563,6 @@ function playerSeasonBox(short,pl,clubLabel){
   const stintTxt=[pl.joined?`from ${esc(pl.joined)}`:"",pl.left&&pl.left.date?`until ${esc(pl.left.date)}`:""].filter(Boolean).join(" ");
   const clubFx=DATA.fixtures.filter(f=>f.ed&&(f.home===short||f.away===short)&&mine(f.date))
     .sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
-  const noSeason=!s.apps&&!s.g&&!clubFx.length;        // no match details yet: still show Track B physical
   const lab=f=>{const opp=f.home===short?f.away:f.home,ha=f.home===short?"vs":"at";
     return`${esc(f.round||"")} · ${ha} ${esc(byShort[opp]?.name||opp)}${f.hg!=null?` (${f.hg}–${f.ag})`:""}`};
   let unusedBench=0,notInSquad=0;
@@ -558,14 +592,25 @@ function playerSeasonBox(short,pl,clubLabel){
   // oldest first, like the match list: by date, then the Pekan number
   const pekanNo=r=>{const x=/(\d+)/.exec(String(r||""));return x?+x[1]:999};
   physRows.sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999"))||pekanNo(a.round)-pekanNo(b.round)||String(a.mid).localeCompare(String(b.mid)));
-  const physBox=physRows.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Track B physical (OCR #${esc(noStr)})</h3>
+  const hasSeason=!!(s.apps||s.g||clubFx.length);
+  const title=`This season${clubLabel?" at "+esc(clubLabel):""}${stintTxt?` (${stintTxt})`:""}`;
+  const summaryHtml=hasSeason?`<div class="card"><div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:4px">${title} — from match details</div>
+    <div style="font-size:13.5px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${unusedBench?` · <b>${unusedBench}</b> unused bench`:""}${notInSquad?` · <b>${notInSquad}</b> not in squad`:""}${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div></div>`
+    :(pl.joined?`<div class="card"><p class="note" style="margin:0">No matches${clubLabel?" for "+esc(clubLabel):""} with match details since he joined on ${esc(pl.joined)}.</p></div>`:"");
+  const matchesHtml=hasSeason?`<div class="card" style="margin-bottom:10px">${clubLabel?`<h3 style="font-size:15px;text-transform:uppercase;margin:0 0 8px">${esc(clubLabel)}</h3>`:""}
+    <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Status</th><th>Goals</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="note">No match details logged.</td></tr>`}</tbody></table></div></div>`:"";
+  const fixUrl=taggerPage()?`${taggerPage()}?tab=fixnum`:"";
+  const physHtml=physRows.length?`<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+    <h3 style="font-size:15px;text-transform:uppercase;margin:0">${clubLabel?esc(clubLabel)+" · ":""}Track B physical (OCR #${esc(noStr)})</h3>
+    ${fixUrl?`<a class="btn small" href="${esc(fixUrl)}" target="_blank" rel="noopener" title="Correct wrong Track B shirt numbers in the Tagger">Fix wrong # ↗</a>`:""}</div>
     <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Min</th><th class="n">Dist (m)</th><th class="n">m/min</th><th class="n">Sprint (m)</th></tr></thead><tbody>
     ${physRows.map(r=>`<tr><td>${esc(r.round)} · vs ${esc(r.opp)}</td><td class="n">${esc(r.minutes)}</td><td class="n">${esc(r.distance_m)}</td><td class="n">${esc(r.dist_per_min)}</td><td class="n">${esc(r.sprint_distance_m)}</td></tr>`).join("")}
-    </tbody></table></div><p class="note" style="margin-top:4px">Tracked broadcast minutes only (from shirt-number OCR/re-ID).</p>`:"";
-  if(noSeason)return physBox||(pl.joined?`<p class="note" style="margin:14px 0 0">No matches${clubLabel?" for "+esc(clubLabel):""} with match details since he joined on ${esc(pl.joined)}.</p>`:"");
-  return`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">This season${clubLabel?" at "+esc(clubLabel):""}${stintTxt?` <span style="text-transform:none;font-weight:400;font-size:13px">(${stintTxt})</span>`:""} — from match details</h3>
-    <div class="note" style="margin-bottom:6px"><b>${s.apps}</b> apps (${s.starts} starts) · <b>${s.min}</b> min · <b>${s.g}</b> goals${s.pen?` (${s.pen} pen)`:""}${s.hdr?` · ${s.hdr} headers`:""} · <b>${s.a}</b> assists${unusedBench?` · <b>${unusedBench}</b> unused bench`:""}${notInSquad?` · <b>${notInSquad}</b> not in squad`:""}${s.yc||s.rc?` · 🟨 ${s.yc} 🟥 ${s.rc}`:""}</div>
-    <div class="tablewrap"><table class="tb"><thead><tr><th>Match</th><th class="n">Status</th><th>Goals</th></tr></thead><tbody>${rows}</tbody></table></div>${physBox}`;
+    </tbody></table></div><p class="note" style="margin:6px 0 0">Tracked broadcast minutes only (from shirt-number OCR/re-ID). Sorted oldest first by date/Pekan.</p></div>`:"";
+  return{matchCount:clubFx.length,physCount:physRows.length,summaryHtml,matchesHtml,physHtml};
+}
+function playerSeasonBox(short,pl,clubLabel){
+  const d=playerSeasonData(short,pl,clubLabel);
+  return d.summaryHtml+d.matchesHtml+d.physHtml;
 }
 const saveWhere=()=>Store.db?"Saved in this hub's database, so it's there on every device you open the hub on."
   :LocalApi.on?"Saved in data/local/ in your repo folder — any browser on this computer sees it, and it's never pushed to GitHub."
@@ -750,9 +795,13 @@ const activePlayers=c=>(c&&c.players||[]).filter(p=>!p.left);
 const formerPlayers=c=>(c&&c.players||[]).filter(p=>p.left);
 const inSquadOn=(p,date)=>!date||((!p.left||!p.left.date||p.left.date>=date)&&(!p.joined||p.joined<=date));
 function playerAt(short,no,date){const c=byShort[short];if(!c||no===""||no==null)return null;
-  const ms=c.players.filter(x=>String(x.number)===String(no));if(ms.length<2)return ms[0]||null;
+  const ms=c.players.filter(x=>String(x.number)===String(no));
+  if(ms.length<2){const p=ms[0]||null;return(p&&date&&!inSquadOn(p,date))?null:p}
   // a record with a known stint (left/joined) that covers the date beats one without dates
-  return (date&&(ms.find(p=>(p.left||p.joined)&&inSquadOn(p,date))||ms.find(p=>inSquadOn(p,date))))||ms.find(p=>!p.left)||ms[0]}
+  const hit=date&&(ms.find(p=>(p.left||p.joined)&&inSquadOn(p,date))||ms.find(p=>inSquadOn(p,date)));
+  if(hit)return hit;
+  if(date)return null;
+  return ms.find(p=>!p.left)||ms[0]}
 function playerName(short,no,date){if(no===""||no==null)return"";const p=playerAt(short,no,date);return p?p.name:`#${no}`}
 function goalScorerTeam(f,g){return g.kind==="own goal"?sideTeam(f,otherSide(g.side)):sideTeam(f,g.side)}
 function scorerLabel(f,g){
@@ -1164,6 +1213,8 @@ function wire(){
   document.querySelectorAll("[data-anper]").forEach(el=>el.onclick=()=>{anPeriod=el.dataset.anper;render()});
   document.querySelectorAll("[data-stf]").forEach(el=>el.onclick=()=>{statusFilter=el.dataset.stf;render()});
   document.querySelectorAll("[data-ansub]").forEach(el=>el.onclick=()=>{anSub=el.dataset.ansub;render()});
+  document.querySelectorAll("[data-csub]").forEach(el=>el.onclick=()=>{clubSub=el.dataset.csub;rerender()});
+  document.querySelectorAll("[data-psub]").forEach(el=>el.onclick=()=>{playerSub=el.dataset.psub;rerender()});
   // ---- club / player editing ----
   const tab=view.tab||"clubs",go=v=>{view={tab,...v};render();window.scrollTo(0,0)};
   const sp=s=>{const [a,b]=s.split("|");return[a,+b]};
@@ -1546,54 +1597,94 @@ function renderClubs(){
     <span class="bar" style="background:${esc(c.color)}"></span>
     <div><h3 class="${c.short===MYCLUB?"me":""}">${esc(c.name)}</h3>
       <div class="note">Group ${esc(c.group)} · ${activePlayers(c).length} players${c._edited?" · <b>edited</b>":""}</div>
+      <div class="note" style="font-size:11px;opacity:.85">${clubCompleteness(c)}</div>
       ${igLink(c.instagram)?`<div class="note"><a href="${esc(igLink(c.instagram).url)}" target="_blank" rel="noopener">${esc(igLink(c.instagram).handle)}</a></div>`:""}</div></div>`).join("")}</div>`;
 }
+let clubSub="overview",clubSubFor="";
 function renderClub(short){
   const c=byShort[short];if(!c)return`<div class="empty">Club not found.</div>`;
+  if(clubSubFor!==short){clubSub="overview";clubSubFor=short}
   const st=curTable(c.group).find(r=>r.short===short);
-  const fx=DATA.fixtures.filter(f=>f.home===short||f.away===short);
+  const fx=DATA.fixtures.filter(f=>f.home===short||f.away===short)
+    .slice().sort((a,b)=>rnumOf(a.round)-rnumOf(b.round)||String(a.date||"").localeCompare(String(b.date||"")));
+  const playedFx=fx.filter(f=>f.hg!=null),nextFx=fx.filter(f=>f.hg==null);
   const kit=(label,col)=>col?`<span class="badge" title="${label}"><span class="swatch" style="background:${esc(col[0]==="#"?col:"#"+col)}"></span> ${label}</span>`:"";
   const prof=[c.nickname?`“${esc(c.nickname)}”`:"",c.city?esc(c.city):"",c.stadium?("🏟 "+esc(c.stadium)):"",c.founded?("est. "+esc(c.founded)):""].filter(Boolean).join(" · ");
+  const actCount=activePlayers(c).length;
+  const trendsHtml=clubTrends(short),formHtml=clubTrackForm(short),profHtml=clubProfile(short),ptwHtml=playersToWatch(short);
+  const hasTrackB=!!(trendsHtml||formHtml||profHtml);
+  const hasWatch=!!ptwHtml;
+  const tabs=[
+    ["overview","Overview"],
+    ["squad",`Squad (${actCount})`],
+    ...(fx.length?[["matches",`Matches (${fx.length})`]]:[]),
+    ...(hasTrackB?[["trackb","Track B"]]:[]),
+    ...(hasWatch?[["watchlist","Players to watch"]]:[])
+  ];
+  if(!tabs.some(([k])=>k===clubSub))clubSub="overview";
+  const tabBar=`<div class="subtabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-csub="${k}" aria-selected="${k===clubSub}">${esc(l)}</button>`).join("")}</div>`;
+  let panel="";
+  if(clubSub==="overview"){
+    const infoLines=[
+      c.coach?`<p class="note">Head coach: <b>${esc(c.coach)}</b></p>`:"",
+      (c.coach_history||[]).length?`<div class="note" style="margin-top:4px"><b>Coach spells:</b> ${c.coach_history.map(h=>{
+        const from=h.from||"0000-01-01",to=(!h.to||/^(now|sekarang|present|-)$/i.test(h.to))?"9999-12-31":h.to;
+        const ms=playedFx.filter(f=>f.date&&f.date>=from&&f.date<=to);
+        let w=0,d=0,l=0;ms.forEach(f=>{const gf=f.home===short?f.hg:f.ag,ga=f.home===short?f.ag:f.hg;if(gf>ga)w++;else if(gf<ga)l++;else d++;});
+        return `${esc(h.club)} (${esc(h.from||"?")} → ${esc(h.to||"now")}${ms.length?`: <b>${w}W-${d}D-${l}L</b>`:""})`;
+      }).join(" · ")}</div>`:"",
+      safeUrl(c.website)||igLink(c.instagram)?`<p class="note">${[safeUrl(c.website)?`<a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>`:"",
+        igLink(c.instagram)?`Instagram <a href="${esc(igLink(c.instagram).url)}" target="_blank" rel="noopener">${esc(igLink(c.instagram).handle)}</a>`:""].filter(Boolean).join(" · ")}</p>`:"",
+      c.source?`<p class="note">Squad source: ${sourceCell({},c)}</p>`:"",
+      c.notes?`<p class="note" style="white-space:pre-wrap">${esc(c.notes)}</p>`:"",
+      st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""
+    ].filter(Boolean).join("");
+    const sumHtml=clubSummary(short);
+    panel=(infoLines?`<div class="card" style="margin-bottom:10px">${infoLines}</div>`:"")+(sumHtml||(!infoLines?`<div class="empty">No club overview yet — click Edit club to add details.</div>`:""));
+  }else if(clubSub==="squad"){
+    const cur=c.players.map((p,i)=>({p,i})).filter(x=>!x.p.left),gk=cur.filter(x=>x.p.position==="GK"),rest=cur.filter(x=>x.p.position!=="GK");
+    const card=({p,i})=>{const age=ageOf(p.dob),isGk=p.position==="GK";
+      const chips=[isGk?"":p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
+      return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}${isGk?` <span title="Goalkeeper">${GLOVES}</span>`:""}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`};
+    const fp=formerPlayers(c);
+    panel=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button>
+      <button class="btn small" data-addformer="${esc(short)}" title="A player who already left (he played earlier matches)">+ Add former player</button></div>
+      ${gk.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">${GLOVES} Goalkeepers (${gk.length})</div><div class="squadgrid card" style="margin-bottom:8px">${gk.map(card).join("")}</div>`:""}
+      <div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">Outfield (${rest.length})</div><div class="squadgrid card">${rest.map(card).join("")}</div>
+      ${fp.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Former players <span class="muted" style="font-size:12px">(kept for their matches here)</span></h3>
+      <div class="squadgrid card">${c.players.map((p,i)=>!p.left?"":`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num muted">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}</span><span class="pl-chips"><span class="badge">→ ${esc(p.left.to?(byShort[p.left.to]?.name||p.left.to):"left the league")}</span>${p.left.date?`<span class="badge">${esc(p.left.date)}</span>`:""}</span></span></div>`).join("")}</div>`:""}
+      <p class="note" style="margin-top:8px">Tap a player for the profile; edit or transfer there, or use <b>+ Add player</b>. Base names and numbers from ileague.id${c._edited?"; this club has your edits":""}.</p>`;
+  }else if(clubSub==="matches"){
+    const fxRow=f=>{const h=f.home===short,opp=h?f.away:f.home,played=f.hg!=null;
+      const gf=h?f.hg:f.ag,ga=h?f.ag:f.hg,res=played?(gf>ga?"W":gf<ga?"L":"D"):"";
+      const rc={W:"#2ea043",D:"#8a8f98",L:"#da3633"}[res]||"";
+      return`<tr class="clickable" data-match="${esc(fxKey(f))}">
+        <td class="muted" style="white-space:nowrap">${esc(f.round||"")}</td>
+        <td class="muted" style="white-space:nowrap">${esc(f.date||"")}</td>
+        <td>${h?"H":"A"} · ${esc(byShort[opp]?.name||opp)}</td>
+        <td class="n mono" style="white-space:nowrap">${played?`${f.hg}–${f.ag}`:"vs"}${res?` <span style="display:inline-flex;width:18px;height:18px;border-radius:4px;background:${rc};color:#fff;align-items:center;justify-content:center;font-size:10px;font-weight:800;margin-left:4px">${res}</span>`:""}</td></tr>`};
+    panel=`${playedFx.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">Results (${playedFx.length})</div>
+      <div class="card" style="padding:4px;margin-bottom:12px"><div class="tablewrap"><table class="tb"><thead><tr><th>Round</th><th>Date</th><th>Opponent</th><th class="n">Score</th></tr></thead><tbody>${playedFx.map(fxRow).join("")}</tbody></table></div></div>`:""}
+      ${nextFx.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">Upcoming (${nextFx.length})</div>
+      <div class="card" style="padding:4px"><div class="tablewrap"><table class="tb"><thead><tr><th>Round</th><th>Date</th><th>Opponent</th><th class="n"></th></tr></thead><tbody>${nextFx.map(fxRow).join("")}</tbody></table></div></div>`:""}`;
+  }else if(clubSub==="trackb"){
+    panel=formHtml+trendsHtml+profHtml;
+  }else if(clubSub==="watchlist"){
+    panel=ptwHtml;
+  }
   return `<button class="btn small back" data-back="${esc(view.tab||"clubs")}">← Back</button>
     <div class="card"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <span class="bar swatch" style="width:16px;height:16px;background:${esc(c.color)}"></span>
       <h2 style="font-size:24px">${esc(c.name)}</h2>
       <span class="badge">Group ${esc(c.group)}</span>${st?`<span class="badge">#${st.rank} · ${st.pts} pts</span>`:""}
-      <span class="badge">${activePlayers(c).length} players</span>
+      <span class="badge">${actCount} players</span>
       ${kit("Home kit",c.color)}${kit("Away kit",c.away_color)}${kit("Third kit",c.third_color)}
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${short!==MYCLUB?`<button class="btn small" data-report="${esc(short)}">🔎 Opponent report</button>`:""}<a class="btn small" href="${sitePage("club_recommendations.html")}?club=${esc(short)}" target="_blank" rel="noopener">Club brief (A/B/C) ↗</a><button class="btn small" data-editclub="${esc(short)}">Edit club</button></span></div>
-      ${prof?`<p class="note" style="margin-top:6px">${prof}</p>`:""}
-      ${c.coach?`<p class="note">Head coach: <b>${esc(c.coach)}</b></p>`:""}
-      ${(c.coach_history||[]).length?`<div class="note" style="margin-top:4px"><b>Coach spells:</b> ${c.coach_history.map(h=>{
-        const from=h.from||"0000-01-01",to=(!h.to||/^(now|sekarang|present|-)$/i.test(h.to))?"9999-12-31":h.to;
-        const ms=fx.filter(f=>f.hg!=null&&f.date&&f.date>=from&&f.date<=to);
-        let w=0,d=0,l=0;ms.forEach(f=>{const gf=f.home===short?f.hg:f.ag,ga=f.home===short?f.ag:f.hg;if(gf>ga)w++;else if(gf<ga)l++;else d++;});
-        return `${esc(h.club)} (${esc(h.from||"?")} → ${esc(h.to||"now")}${ms.length?`: <b>${w}W-${d}D-${l}L</b>`:""})`;
-      }).join(" · ")}</div>`:""}
-      ${safeUrl(c.website)||igLink(c.instagram)?`<p class="note">${[safeUrl(c.website)?`<a href="${esc(safeUrl(c.website))}" target="_blank" rel="noopener">${esc(c.website)}</a>`:"",
-        igLink(c.instagram)?`Instagram <a href="${esc(igLink(c.instagram).url)}" target="_blank" rel="noopener">${esc(igLink(c.instagram).handle)}</a>`:""].filter(Boolean).join(" · ")}</p>`:""}
-      ${c.source?`<p class="note">Squad source: ${sourceCell({},c)}</p>`:""}
-      ${c.notes?`<p class="note" style="white-space:pre-wrap">${esc(c.notes)}</p>`:""}
-      ${st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""}
-      ${fx.filter(f=>f.hg!=null).length?`<p class="note">Results: ${fx.filter(f=>f.hg!=null).map(f=>`${esc(byShort[f.home].name)} ${f.hg}–${f.ag} ${esc(byShort[f.away].name)}`).join(" · ")}</p>`:""}
-      ${fx.filter(f=>f.hg==null).length?`<p class="note">Next: ${fx.filter(f=>f.hg==null).map(f=>`${esc(byShort[f.home].name)} vs ${esc(byShort[f.away].name)} (${esc(f.date)})`).join(" · ")}</p>`:""}
-    </div>
-    ${clubSummary(short)}
-    ${clubTrends(short)}
-    ${clubTrackForm(short)}
-    ${playersToWatch(short)}
-    ${clubProfile(short)}
-    <div style="display:flex;align-items:center;gap:10px;margin:14px 0 6px"><h3 style="font-size:17px;text-transform:uppercase;margin:0">Squad</h3>
-      <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button><button class="btn small" data-addformer="${esc(short)}" title="A player who already left (he played earlier matches)">+ Add former player</button></div>
-    ${(()=>{const cur=c.players.map((p,i)=>({p,i})).filter(x=>!x.p.left),gk=cur.filter(x=>x.p.position==="GK"),rest=cur.filter(x=>x.p.position!=="GK");
-      const card=({p,i})=>{const age=ageOf(p.dob),isGk=p.position==="GK";
-        const chips=[isGk?"":p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
-        return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}${isGk?` <span title="Goalkeeper">${GLOVES}</span>`:""}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`};
-      return(gk.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">${GLOVES} Goalkeepers (${gk.length})</div><div class="squadgrid card" style="margin-bottom:8px">${gk.map(card).join("")}</div>`:"")
-        +`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">Outfield (${rest.length})</div><div class="squadgrid card">${rest.map(card).join("")}</div>`})()}
-    ${formerPlayers(c).length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px">Former players <span class="muted" style="font-size:12px">(kept for their matches here)</span></h3>
-    <div class="squadgrid card">${c.players.map((p,i)=>!p.left?"":`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num muted">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}</span><span class="pl-chips"><span class="badge">→ ${esc(p.left.to?(byShort[p.left.to]?.name||p.left.to):"left the league")}</span>${p.left.date?`<span class="badge">${esc(p.left.date)}</span>`:""}</span></span></div>`).join("")}</div>`:""}
-    <p class="note" style="margin-top:8px">Tap a player for the profile; edit or transfer there, or use <b>+ Add player</b>. Base names and numbers from ileague.id${c._edited?"; this club has your edits":""}.</p>`;
+      ${prof?`<p class="note" style="margin:6px 0 0">${prof}</p>`:""}
+      ${actCount?`<p class="note" style="margin:4px 0 0">Data completeness: ${esc(clubCompleteness(c))}</p>`:""}</div>
+    ${tabBar}
+    ${panel}`;
 }
 
 /* ---------- club summary: table, form, match details, Sofascore stats, Track B identity ---------- */
