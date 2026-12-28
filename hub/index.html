@@ -257,7 +257,8 @@ const tell=msg=>ask(msg,{cancel:""});
 const CLUB_FIELDS=[["name","Club name","text"],["color","Home kit colour","color"],["away_color","Away kit colour","color"],["third_color","Third kit colour","color"],
   ["nickname","Nickname","text"],["city","City","text"],["stadium","Stadium","text"],["founded","Founded","text"],
   ["coach","Head coach (current)","text"],["coach_history","Head coach history — one per line: coach | from (YYYY-MM-DD) | to (YYYY-MM-DD or now)","history"],
-  ["website","Website","url"],["instagram","Instagram (link or @handle)","text"],["source","Squad source — where the player list comes from (site name or link)","text"],["notes","Notes","textarea"]];
+  ["website","Website","url"],["instagram","Instagram (link or @handle)","text"],["source","Squad source — where the player list comes from (site name or link)","text"],
+  ["withdrew","Withdrew from the competition on (date) — all its results are removed from the table (Pasal 9)","date"],["notes","Notes","textarea"]];
 // positions as on the official e-start list
 const POS_ID={GK:"Penjaga Gawang",LB:"Bek Kiri",CB:"Bek Tengah",RB:"Bek Kanan",LM:"Gelandang Sayap Kiri",RM:"Gelandang Sayap Kanan",
   DM:"Gelandang Bertahan",CM:"Gelandang Tengah",AM:"Gelandang Serang",LWF:"Penyerang Sayap Kiri",CF:"Penyerang Tengah",RWF:"Penyerang Sayap Kanan"};
@@ -356,6 +357,7 @@ function renderEditPlayer(short,idx,former){
   return`<button class="btn small back" data-goclub="${esc(short)}">← Back to ${esc(c.name)}</button>
   <div class="card"><h2 style="margin:0 0 10px">${idx>=0?`Edit player — #${esc(p.number)} ${esc(p.name)}`:former?`Add former player — ${esc(c.name)}`:`Add player — ${esc(c.name)}`}</h2>
     ${former?`<p class="note" style="margin:0 0 10px;color:var(--warn)">For a player who played for ${esc(c.name)} earlier and has left: fill in his shirt number, name and the date he left. He goes under <b>Former players</b>, and older matches still show his name.</p>`:""}
+    ${warnBox(idx>=0?playerWarnings(c,p,p,idx):[],"pfWarn")}
     <div class="ef">${PLAYER_FIELDS.map(([k,l,t])=>fieldInput("pf_"+k,l,t,val(k))).join("")}</div>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-saveplayer="${esc(short)}|${idx}" data-former="${former?1:0}">Save player</button>
       <button class="btn" data-goclub="${esc(short)}">Cancel</button>
@@ -378,6 +380,7 @@ function renderPlayerProfile(short,idx){
   const row=(k,v)=>v==null||v===""?"":`<tr><td class="muted">${esc(k)}</td><td>${v}</td></tr>`;
   const bioRows=[
     row("Age",age!=null?`${age} <span class="muted">(born ${esc(p.dob)})</span>`:(p.dob?esc(p.dob):"")),
+    row("Category",ageCat(p)?`${catTag(p)} <span class="muted">${ageCat(p)==="Senior"?"free age (max 10 per squad, max 5 per match)":ageCat(p)==="U20"?"counts for the U20 quota (min 1 in the XI, 90 minutes) and as U23":"counts for the U23 quota (min 5 in the XI)"}</span>`:""),
     row("Strong foot",p.foot?esc(p.foot):""),
     row("Height",p.height_cm?esc(p.height_cm)+" cm":""),
     row("Weight",p.weight_kg?esc(p.weight_kg)+" kg":""),
@@ -546,6 +549,7 @@ function renderTransfer(short,idx){
       <label class="ef-f"><span>Shirt number at the new club</span><input type="number" id="trNo" value="${esc(p.number)}" style="${inp}"></label>
       <label class="ef-f"><span>Date of the move</span><input type="date" id="trDate" value="${todayLocal()}" style="${inp}"></label>
     </div>
+    <div id="trWarnWrap" data-trwarn="${esc(short)}|${idx}" style="margin-top:10px">${warnBox(transferWarnings(p,"",todayLocal()))}</div>
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-dotransfer="${esc(short)}|${idx}">Transfer</button>
       <button class="btn" data-pview="${esc(short)}|${idx}">Cancel</button></div>
     <p class="note" style="margin-top:10px">${esc(c.name)} keeps him under <b>Former players</b>, so his goals, minutes and line-ups in their matches before the date still show his name. The new club gets a copy of his profile with the new number, and both clubs are added to his club history. ${saveWhere()}</p></div>`;
@@ -688,7 +692,7 @@ const FxEdits={
 const fxByKey=k=>DATA.fixtures.find(x=>fxKey(x)===k);
 const FORMATIONS=["4-4-2","4-3-3","4-2-3-1","4-1-4-1","4-4-1-1","4-3-1-2","4-5-1","3-5-2","3-4-3","3-4-2-1","5-3-2","5-4-1"];
 const blankMatch=f=>({hg:f.hg??"",ag:f.ag??"",goals:[],xi:{home:[],away:[]},bench:{home:[],away:[]},cap:{home:"",away:""},form:{home:"",away:""},subs:[],cards:[],
-  att:"",weather:"",ko:"",ref:"",kit:{home:{shirt:""},away:{shirt:""}},notes:"",stats:{level:"",src:"",home:{},away:{}}});
+  att:"",weather:"",ko:"",ref:"",kit:{home:{shirt:""},away:{shirt:""}},notes:"",stats:{level:"",src:"",home:{},away:{}},awarded:"",aet:"",pens:{home:"",away:""}});
 /* ---------- manual match statistics (Sofascore layout) ---------- */
 // [key, label, type, aliases EN/ID]. type: n = count, pct = %, dec = decimal, frac = "acc|total" (two inputs).
 // Aliases are matched against pasted Sofascore text (English or Indonesian site), longest match wins.
@@ -785,7 +789,7 @@ let STATPASTE=null;
 // older saved edits lack the newer fields
 function fillMatch(M){const b=blankMatch({});for(const k of Object.keys(b))if(M[k]==null)M[k]=b[k];
   M.stats={level:"",src:"",...M.stats,home:{...(M.stats.home||{})},away:{...(M.stats.away||{})}};
-  ["xi","bench","cap","form"].forEach(k=>{M[k]={...b[k],...M[k]}});M.kit={home:{...b.kit.home,...(M.kit.home||{})},away:{...b.kit.away,...(M.kit.away||{})}};
+  ["xi","bench","cap","form","pens"].forEach(k=>{M[k]={...b[k],...M[k]}});M.kit={home:{...b.kit.home,...(M.kit.home||{})},away:{...b.kit.away,...(M.kit.away||{})}};
   ["home","away"].forEach(s=>{M.xi[s]=(M.xi[s]||[]).map(String);M.bench[s]=(M.bench[s]||[]).map(String);M.cap[s]=String(M.cap[s]??"")});return M}
 const sideTeam=(f,side)=>side==="home"?f.home:f.away;
 const otherSide=s=>s==="home"?"away":"home";
@@ -858,12 +862,14 @@ function minutesPlayed(ed,side,len=90){
   return Object.entries(r).map(([no,x])=>({no,starter:x.starter,mins:Math.max(0,x.end-x.start)}));
 }
 /* --- match page --- */
+const resultNote=ed=>!ed?"":[ed.aet?"after extra time":"",ed.pens&&ed.pens.home!==""&&ed.pens.home!=null?`${ed.pens.home}–${ed.pens.away} on penalties`:"",
+  ed.awarded?`awarded: ${esc((AWARDED[ed.awarded]||ed.awarded).split(" (")[0])}`:""].filter(Boolean).join(" · ");
 function renderMatch(key){
   const f=fxByKey(key);if(!f)return`<div class="empty">Match not found.</div>`;
   const ed=f.ed,played=f.hg!=null,H=byShort[f.home],A=byShort[f.away];
   const back=`<button class="btn small back" data-back="fixtures">← Fixtures</button>`;
   const head=`<div class="card"><div class="fxrow" style="border:0;padding:4px 0">
-      <div class="h">${teamCell(f.home)}</div><div class="sc mono" style="font-size:30px">${played?`${f.hg}–${f.ag}`:"vs"}</div><div>${teamCell(f.away)}</div>
+      <div class="h">${teamCell(f.home)}</div><div class="sc mono" style="font-size:30px">${played?`${f.hg}–${f.ag}`:"vs"}${resultNote(ed)?`<div class="note" style="font-size:12px">${resultNote(ed)}</div>`:""}</div><div>${teamCell(f.away)}</div>
       <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.date?" · "+esc(f.date):""}${ed&&ed.ko?" · "+esc(ed.ko):""}${f.venue?" · "+esc(f.venue):""}</span></div></div>
     ${(()=>{const ref=(ed&&ed.ref)||(f.officials&&f.officials.referee)||"",att=ed&&ed.att!==""&&ed.att!=null;
       return att||(ed&&ed.weather)||ref?`<div class="minfo">${att?`<span>👥 ${(+ed.att).toLocaleString("id-ID")} spectators</span>`:""}${ed&&ed.weather?`<span>${esc(wxLabel(ed.weather))}</span>`:""}${ref?`<span>🧑‍⚖️ Referee: ${esc(ref)}</span>`:""}</div>`:""})()}
@@ -917,6 +923,7 @@ function renderMatch(key){
     <h3 class="mh">Line-ups <span class="muted" style="font-size:12px;text-transform:none">— minutes played (90' basis)</span></h3>
     <div class="heat2"><div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"home",ed),22,"Kit worn")} ${esc(H?H.name:f.home)}${ed.form&&ed.form.home?` <span class="badge">${esc(ed.form.home)}</span>`:""}</div>${lineup("home")}</div>
       <div class="card"><div style="font-weight:800;margin-bottom:4px">${shirtSvg(kitOf(f,"away",ed),22,"Kit worn")} ${esc(A?A.name:f.away)}${ed.form&&ed.form.away?` <span class="badge">${esc(ed.form.away)}</span>`:""}</div>${lineup("away")}</div></div>
+    ${(ed.xi?.home||[]).length||(ed.xi?.away||[]).length?ageRulesCard(f):""}
     <p class="note">⚽ goal (P penalty, OG own goal) · 👟 assist · <span class="cd y"></span> yellow · <span class="cd yr"></span> 2nd yellow · <span class="cd r"></span> red · <span class="arr-on">↑</span><span class="arr-off">↓</span> subbed on/off · <span class="capt" style="margin:0">C</span> captain · <span class="rating" style="background:#2ea043">7.0</span> Hub rating (hover for why)</p>
     ${f.officials&&Object.keys(f.officials).length>1?`<p class="note" style="margin-top:8px">Officials — ${[["referee","Referee"],["ar1","Assistant 1"],["ar2","Assistant 2"],["fourth","4th official"],["commissioner","Match commissioner"]].filter(([k])=>f.officials[k]).map(([k,l])=>`${l}: ${esc(f.officials[k])}`).join(" · ")}</p>`:""}
     ${ed.notes?`<h3 class="mh">Notes</h3><div class="card" style="white-space:pre-wrap">${esc(ed.notes)}</div>`:""}
@@ -1052,6 +1059,7 @@ function renderEditMatch(key){
   const gh=M.goals.filter(g=>g.side==="home").length,ga=M.goals.filter(g=>g.side==="away").length;
   const mismatch=M.goals.length&&(String(M.hg)!==String(gh)||String(M.ag)!==String(ga));
   return`<button class="btn small back" data-match="${esc(key)}">← Back to match</button>
+  ${warnBox(matchWarnings(f,M))}
   <div class="card"><h2 style="margin:0 0 10px">Edit match — ${esc(H?H.name:f.home)} vs ${esc(A?A.name:f.away)} <span class="muted" style="font-size:14px">${esc(f.round||"")}</span></h2>
     <div class="mrow" style="border:0"><b>Score</b> <input class="w-min" type="number" min="0" data-mp="hg" value="${esc(M.hg??"")}" placeholder="home">
       <span>–</span><input class="w-min" type="number" min="0" data-mp="ag" value="${esc(M.ag??"")}" placeholder="away">
@@ -1064,7 +1072,12 @@ function renderEditMatch(key){
     <label>Kick-off <input type="time" data-mp="ko" value="${esc(M.ko||"")}"></label>
     <label>Spectators <input type="number" min="0" step="1" data-mp="att" value="${esc(M.att??"")}" placeholder="e.g. 3500" style="width:110px"></label>
     ${sel("weather",WEATHER,M.weather)}
-    <label>Referee <input data-mp="ref" value="${esc(M.ref||"")}" placeholder="name" style="width:170px"></label></div></div>
+    <label>Referee <input data-mp="ref" value="${esc(M.ref||"")}" placeholder="name" style="width:170px"></label></div>
+    <div class="mrow" style="border:0"><label>Result ${sel("awarded",[["","Played normally"],...Object.entries(AWARDED)],M.awarded)}</label>
+      <span class="note">Awarded results are 0–3 (or the bigger margin if it was already worse): enter that score above.</span></div>
+    <details ${M.aet||(M.pens&&M.pens.home!=="")||!isGroupStage(f)?"open":""}><summary class="note">Knockout match — extra time and penalties (play-off, Grand Final)</summary>
+      <div class="mrow" style="border:0">${sel("aet",[["","Decided in 90 minutes"],["1","Score is after extra time (2 × 15')"]],M.aet)}
+        <span class="muted">Penalties</span><input class="w-min" type="number" min="0" data-mp="pens.home" value="${esc(M.pens?.home??"")}" placeholder="home">–<input class="w-min" type="number" min="0" data-mp="pens.away" value="${esc(M.pens?.away??"")}" placeholder="away"></div></details></div>
   ${statsEditor(f,M)}
   <h3 class="mh">Squads <span class="muted" style="font-size:12px;text-transform:none">— tap once for the starting XI, again for the bench, again to remove</span></h3>
   <div class="heat2">${xi("home")}${xi("away")}</div>
@@ -1126,6 +1139,9 @@ function cleanMatch(M){
     subs:M.subs.filter(s=>s.off!==""||s.on!=="").map(s=>({side:s.side,min:num(s.min),off:s.off??"",on:s.on??""})),
     cards:M.cards.filter(c=>c.player!=="").map(c=>({side:c.side,min:num(c.min),player:c.player??"",card:c.card||"yellow"})),
     notes:(M.notes||"").trim()};
+  if(M.awarded)out.awarded=M.awarded;                                  // Pasal 27–30: result decided off the pitch
+  if(M.aet)out.aet=1;                                                  // knockout: score after extra time
+  if(M.pens&&M.pens.home!==""&&M.pens.away!==""&&M.pens.home!=null&&M.pens.away!=null)out.pens={home:num(M.pens.home),away:num(M.pens.away)};
   const st=M.stats||{},clean=sd=>{const o={};statKeys().forEach(k=>{const v=(st[sd]||{})[k];if(v!==""&&v!=null&&isFinite(+v))o[k]=+v});return o};
   const sh=clean("home"),sa=clean("away");
   if(sh.possession!=null&&sa.possession==null)sa.possession=Math.round((100-sh.possession)*10)/10;
@@ -1255,6 +1271,12 @@ function wire(){
     if(!next.name){tell("Club name is required.");return}
     next.short=short;next.group=c.group;next.players=c.players;
     if(await saveClubEdit(short,next))go({club:short})});
+  {const sb=document.querySelector("[data-saveplayer]");if(sb){const [s0,i0]=sp(sb.dataset.saveplayer),c0=byShort[s0];
+    const upd=()=>{const old=i0>=0?c0.players[i0]:null,pp=readForm("pf_",PLAYER_FIELDS,old||{});if(pp.left_date)pp.left={date:pp.left_date};
+      const box=$("#pfWarn");if(box)box.outerHTML=warnBox(playerWarnings(c0,pp,old,i0),"pfWarn")};
+    document.querySelectorAll('[id^="pf_"]').forEach(e=>e.addEventListener("change",upd))}}
+  {const tw=document.querySelector("[data-trwarn]");if(tw){const [s0,i0]=sp(tw.dataset.trwarn),p0=byShort[s0].players[i0];
+    const upd=()=>{tw.innerHTML=warnBox(transferWarnings(p0,$("#trTo").value,$("#trDate").value))};["#trTo","#trDate"].forEach(q=>{const e=$(q);if(e)e.addEventListener("change",upd)})}}
   document.querySelectorAll("[data-saveplayer]").forEach(el=>el.onclick=async()=>{
     const [short,idx]=sp(el.dataset.saveplayer),c=byShort[short],old=idx>=0?c.players[idx]:{};
     const p=readForm("pf_",PLAYER_FIELDS,old);
@@ -1269,7 +1291,8 @@ function wire(){
     if(prev&&!p.joined&&!p.left&&await ask(`#${p.number} was worn by ${prev.name} until ${prev.left.date}.\n\nSet ${p.name}'s "joined" date to ${prev.left.date}, so older matches still show ${prev.name}? (You can change the date later.)`))p.joined=prev.left.date;
     const players=c.players.slice();if(idx>=0)players[idx]=p;else players.push(p);
     players.sort((a,b)=>(+a.number||999)-(+b.number||999));
-    if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players}))go({player:{short,idx:players.indexOf(p)}})});
+    const pw=playerWarnings(c,p,idx>=0?old:null,idx);
+    if(await saveClubEdit(short,{...JSON.parse(JSON.stringify(c)),players})){go({player:{short,idx:players.indexOf(p)}});if(pw.length)toastHub(`Saved — ${pw.length} regulation warning${pw.length===1?"":"s"}: ${pw[0]}`)}});
   document.querySelectorAll("[data-transfer]").forEach(el=>el.onclick=()=>{const [s,i]=sp(el.dataset.transfer);go({transfer:{short:s,idx:i}})});
   document.querySelectorAll("[data-dotransfer]").forEach(el=>el.onclick=async()=>{
     const [short,idx]=sp(el.dataset.dotransfer),c=byShort[short],p=c.players[idx];
@@ -1377,6 +1400,7 @@ function wire(){
   document.querySelectorAll("[data-scsrc]").forEach(el=>el.onclick=()=>{scSrc=el.dataset.scsrc;render()});
   document.querySelectorAll("[data-scb]").forEach(el=>el.onclick=()=>{scBoard=el.dataset.scb;rerender()});
   const scc=$("#scClub");if(scc)scc.onchange=()=>{scClub=scc.value;rerender()};
+  const sca=$("#scAge");if(sca)sca.onchange=()=>{scAge=sca.value;rerender()};
   document.querySelectorAll("[data-stsrc]").forEach(el=>el.onclick=()=>{stSrc=el.dataset.stsrc;render()});
   document.querySelectorAll("[data-mfill]").forEach(el=>el.onchange=async()=>{const file=el.files[0];if(!file||!MDRAFT)return;
     const key=el.dataset.mfill,f=fxByKey(key);
@@ -1396,7 +1420,222 @@ function wire(){
 }
 const teamCell=(short,cls="")=>{const c=byShort[short];return`<span class="tm ${cls}"><span class="swatch" style="background:${c?esc(c.color):"#888"}"></span><span>${c?esc(c.name):esc(short)}</span></span>`};
 
+/* ---------- Regulasi Liga Nusantara 2026/27 (PSSI / I.League) ----------
+   Standings tie-breakers (Pasal 7), fair play (Lampiran 1), 8 besar qualification (Pasal 7),
+   suspensions (Pasal 52), top-scorer tie-break (Pasal 65), age categories and quotas (Pasal 12, 42,
+   Lampiran 3), and the editor warnings (Pasal 11, 14, 39, 42, 45). Everything here only warns or
+   ranks: nothing is ever blocked from being saved. */
+const REG={
+  fp:{yellow:1,second:3,red:3,yellowRed:4},          // Lampiran 1 (2nd yellow = 3 in total)
+  u20:"2007-01-01",u23:"2004-01-01",                  // Pasal 12 (1) b, c
+  squad:{min:18,max:30,seniorMax:10,u20Min:5,gkMin:3},
+  match:{u20Xi:1,u20Min:90,u23Xi:5,seniorMax:5,xi:11,bench:10,subs:5,windows:3},
+  windows:[["2026-09-30","2026-11-10"],["2026-12-07","2026-12-11"]],   // Pasal 11
+  maxClubsRegistered:3,maxClubsPlayed:2               // Pasal 14 (3)
+};
+const isGroupStage=f=>!f||!f.round||/pekan/i.test(String(f.round));   // 8 besar / play-off / final use other round names
+const fxPlayed=f=>f.hg!=null&&f.ag!=null;
+const fxOrder=(a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999"))||rnumOf(a.round)-rnumOf(b.round);
+const clubFixtures=short=>DATA.fixtures.filter(f=>f.home===short||f.away===short).slice().sort(fxOrder);
+const fxDone=f=>fxPlayed(f)||!!f.score_unknown||(!!f.date&&f.date<todayLocal());
+const withdrawn=short=>!!(byShort[short]&&byShort[short].withdrew);
+
+/* ---- fair play (Lampiran 1): yellow 1 · red after a 2nd yellow 3 (in total) · direct red 3 · yellow + direct red 4 ---- */
+function cardPoints(cards){
+  const by={},o={pts:0,y:0,y2:0,r:0,yr:0};
+  (cards||[]).forEach(c=>{if(c.player===""||c.player==null)return;(by[c.player]=by[c.player]||[]).push(c.card||"yellow")});
+  Object.values(by).forEach(list=>{const y=list.filter(k=>k==="yellow").length,y2=list.includes("second yellow"),r=list.includes("red");
+    if(y2){o.y2++;o.pts+=REG.fp.second;if(r){o.r++;o.pts+=REG.fp.red}}
+    else if(r){if(y){o.yr++;o.pts+=REG.fp.yellowRed}else{o.r++;o.pts+=REG.fp.red}}
+    else{o.y+=y;o.pts+=y*REG.fp.yellow}});
+  return o}
+function fairPlay(stage=isGroupStage){
+  const T={};DATA.clubs.forEach(c=>T[c.short]={short:c.short,pts:0,y:0,y2:0,r:0,yr:0,withCards:0,played:0});
+  DATA.fixtures.forEach(f=>{if(!stage(f)||!fxDone(f))return;["home","away"].forEach(side=>{const t=T[sideTeam(f,side)];if(!t)return;t.played++;
+    if(!f.ed)return;t.withCards++;const o=cardPoints((f.ed.cards||[]).filter(c=>c.side===side));["pts","y","y2","r","yr"].forEach(k=>t[k]+=o[k])})});
+  return T}
+
+/* ---- standings order (Pasal 7 ayat 4): points -> head-to-head (points, GD, goals among the tied clubs;
+   re-applied to clubs still level) -> GD -> goals -> fair play -> draw (the ileague order stands in for it) ---- */
+function groupResults(g){return DATA.fixtures.filter(f=>f.group===g&&isGroupStage(f)&&fxPlayed(f)&&!withdrawn(f.home)&&!withdrawn(f.away))
+  .map(f=>({h:f.home,a:f.away,hg:+f.hg,ag:+f.ag}))}
+function h2hTable(ids,results){const t={};ids.forEach(s=>t[s]={pts:0,gd:0,gf:0,n:0});
+  results.forEach(m=>{const H=t[m.h],A=t[m.a];if(!H||!A)return;H.n++;A.n++;H.gf+=m.hg;A.gf+=m.ag;H.gd+=m.hg-m.ag;A.gd+=m.ag-m.hg;
+    if(m.hg>m.ag)H.pts+=3;else if(m.hg<m.ag)A.pts+=3;else{H.pts++;A.pts++}});return t}
+function orderTied(block,results,fp){
+  if(block.length<2)return block;
+  const t=h2hTable(block.map(r=>r.short),results),k=r=>[t[r.short].pts,t[r.short].gd,t[r.short].gf];
+  const cmp=(a,b)=>{const x=k(a),y=k(b);return y[0]-x[0]||y[1]-x[1]||y[2]-x[2]};
+  const sorted=block.slice().sort(cmp),parts=[];
+  sorted.forEach(r=>{const p=parts[parts.length-1];if(p&&!cmp(p[0],r))p.push(r);else parts.push([r])});
+  if(parts.length>1){
+    const by=new Set(sorted.map(r=>k(r)[0])).size>1?"head-to-head points":new Set(sorted.map(r=>k(r)[1])).size>1?"head-to-head goal difference":"head-to-head goals";
+    sorted.forEach(r=>{if(!r.tb)r.tb=by;r.h2h=t[r.short]});
+    return parts.flatMap(p=>p.length>1?(p.forEach(r=>r.tb=null),orderTied(p,results,fp)):p)}
+  const f=s=>(fp[s]||{}).pts||0;
+  const out=block.slice().sort((a,b)=>b.gd-a.gd||b.gf-a.gf||f(a.short)-f(b.short)||a.offRank-b.offRank);
+  const by=new Set(block.map(r=>r.gd)).size>1?"goal difference":new Set(block.map(r=>r.gf)).size>1?"goals scored":
+    new Set(block.map(r=>f(r.short))).size>1?"fair play":"draw (ileague order shown)";
+  out.forEach(r=>{r.tb=by;r.h2h=t[r.short]});return out}
+function rankGroup(rows,g,fp){
+  const res=groupResults(g),byPts={};rows.forEach(r=>{r.tb=null;(byPts[r.pts]=byPts[r.pts]||[]).push(r)});
+  const out=Object.keys(byPts).map(Number).sort((a,b)=>b-a).flatMap(p=>orderTied(byPts[p],res,fp));
+  out.forEach((r,i)=>r.rank=i+1);return out}
+
+/* ---- 8 besar (Pasal 7): top 2 of each group + the 2 best 3rd-placed clubs; groups X and Y ---- */
+function bestThirds(tables,fp){
+  const f=s=>(fp[s]||{}).pts||0;
+  return ["A","B","C"].map(g=>({...(tables[g]||[])[2],group:g})).filter(r=>r&&r.short)
+    .sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||f(a.short)-f(b.short)||a.offRank-b.offRank)
+    .map((r,i)=>({...r,third:i+1,through:i<2}))}
+function bracket(tables,thirds){
+  const at=(g,n)=>((tables[g]||[])[n-1]||{}).short,t=n=>(thirds[n-1]||{}).short;
+  return{X:[["1A",at("A",1)],["2B",at("B",2)],["2C",at("C",2)],["Best 3rd #1",t(1)]],
+         Y:[["1C",at("C",1)],["1B",at("B",1)],["2A",at("A",2)],["Best 3rd #2",t(2)]]}}
+
+/* ---- suspensions (Pasal 52): every 2 yellows in different matches = 1 match; red after a 2nd yellow = 1 match
+   (those two yellows don't count toward the total); direct red = 1 match (an earlier yellow in that match still
+   counts). Yellows are wiped from the 8 besar on; reds are not. Komdis can add more — not modelled. ---- */
+let DISC_CACHE=null;
+function discipline(){
+  if(DISC_CACHE&&DISC_CACHE.v===DATA.fixtures.length+":"+Object.keys(FX_DB).length+":"+hashOf(DATA.fixtures.map(f=>f.ed?f.ed.cards:0)))return DISC_CACHE.d;
+  const persons={},clubs={};
+  DATA.clubs.forEach(c=>{
+    const fx=clubFixtures(c.short);let wiped=false,played=0,withEd=0;
+    fx.forEach((f,i)=>{
+      if(!isGroupStage(f)&&!wiped){wiped=true;Object.values(persons).forEach(p=>{if(p.team===c.short)p.y=0})}
+      if(fxDone(f)){played++;if(f.ed)withEd++}
+      const ed=f.ed;if(!ed)return;const side=f.home===c.short?"home":"away";
+      const by={};(ed.cards||[]).filter(x=>x.side===side&&x.player!==""&&x.player!=null).forEach(x=>(by[x.player]=by[x.player]||[]).push(x.card||"yellow"));
+      Object.entries(by).forEach(([no,list])=>{
+        let pl=playerAt(c.short,no,f.date);if(pl&&f.date&&!inSquadOn(pl,f.date))pl=null;
+        const k=personKey(c.short,String(no),pl);
+        const P=persons[k]||(persons[k]={key:k,team:c.short,no:String(no),pl,name:pl?pl.name:`#${no}`,y:0,yTotal:0,bans:[]});
+        const y=list.filter(x=>x==="yellow").length,y2=list.includes("second yellow"),r=list.includes("red");
+        const ban=reason=>P.bans.push({reason,at:f,serve:fx[i+1]||null});
+        if(y2){ban("red card (2nd yellow)");if(r)ban("red card")}
+        else{if(y){const before=P.y;P.y+=y;P.yTotal+=y;if(Math.floor(P.y/2)>Math.floor(before/2))ban(`${P.y} yellow cards`)}
+          if(r)ban(y?"red card (after a yellow)":"red card")}});
+    });
+    clubs[c.short]={played,withEd};
+  });
+  Object.values(persons).forEach(P=>{
+    P.bans.forEach(b=>{b.served=!!(b.serve&&fxDone(b.serve));
+      if(b.served&&b.serve.ed){const side=b.serve.home===P.team?"home":"away",ed=b.serve.ed;
+        const onPitch=new Set([...(ed.xi?.[side]||[]).map(String),...(ed.subs||[]).filter(s=>s.side===side).map(s=>String(s.on))]);
+        if(onPitch.has(P.no)){const who=playerAt(P.team,P.no,b.serve.date);b.violated=who===P.pl}}});
+    P.suspended=P.bans.filter(b=>!b.served);
+    P.atRisk=!P.suspended.length&&P.y%2===1&&!DATA.fixtures.some(f=>!isGroupStage(f)&&fxDone(f)&&(f.home===P.team||f.away===P.team));
+  });
+  const d={persons:Object.values(persons),clubs};
+  DISC_CACHE={v:DATA.fixtures.length+":"+Object.keys(FX_DB).length+":"+hashOf(DATA.fixtures.map(f=>f.ed?f.ed.cards:0)),d};return d}
+const fxShort=f=>f?`${esc(f.round||"")}${f.date?" · "+esc(f.date):""} ${f.home===MYCLUB||f.away===MYCLUB?"★ ":""}${esc(byShort[f.home]?.name||f.home)} – ${esc(byShort[f.away]?.name||f.away)}`:"next match (not scheduled yet)";
+function disciplineFor(short){const D=discipline();return{sus:D.persons.filter(p=>p.team===short&&p.suspended.length),
+  risk:D.persons.filter(p=>p.team===short&&p.atRisk),bad:D.persons.filter(p=>p.team===short&&p.bans.some(b=>b.violated)),cov:D.clubs[short]||{played:0,withEd:0}}}
+function personLink(p){const c=byShort[p.team],ix=p.pl&&c?c.players.indexOf(p.pl):-1;
+  return`<span class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><span class="muted mono">#${esc(p.no)}</span> ${esc(p.name)}</span>`}
+function disciplineCard(short,{title=true,compact=false}={}){
+  const d=disciplineFor(short);if(!d.sus.length&&!d.risk.length&&!d.bad.length&&compact)return"";
+  const c=byShort[short];
+  const sus=d.sus.map(p=>`<li>${personLink(p)} — ${p.suspended.map(b=>`${esc(b.reason)} in ${esc(b.at.round||"")}; out for ${b.serve?fxShort(b.serve):"the next match"}`).join("; ")}</li>`).join("");
+  const risk=d.risk.map(p=>`<li>${personLink(p)} — ${p.y} yellow${p.y===1?"":"s"}: one more = 1-match ban</li>`).join("");
+  const bad=d.bad.map(p=>`<li>${personLink(p)} — listed in ${p.bans.filter(b=>b.violated).map(b=>esc(b.serve.round||"")).join(", ")} while suspended? Check the line-up or the cards.</li>`).join("");
+  return`<div class="card" style="margin-bottom:10px">${title?`<div class="k" style="font-weight:700;margin-bottom:4px">Discipline${compact?` — ${esc(c?c.name:short)}`:""}</div>`:""}
+    ${sus?`<div class="note" style="color:#e5484d"><b>Suspended</b></div><ul style="margin:2px 0 6px 18px">${sus}</ul>`:""}
+    ${risk?`<div class="note" style="color:var(--warn)"><b>One yellow from a ban</b></div><ul style="margin:2px 0 6px 18px">${risk}</ul>`:""}
+    ${bad?`<div class="note"><b>Check</b></div><ul style="margin:2px 0 6px 18px">${bad}</ul>`:""}
+    ${!sus&&!risk&&!bad?`<p class="note" style="margin:0">No suspensions and nobody one yellow from a ban.</p>`:""}
+    <p class="note" style="margin:4px 0 0">From the cards in match details: ${d.cov.withEd} of ${d.cov.played} played match${d.cov.played===1?"":"es"}. Automatic bans only (Pasal 52) — Komdis can add more.</p></div>`}
+
+/* ---- age categories (Pasal 12): U20 = born on/after 1 Jan 2007, U23 = on/after 1 Jan 2004, else senior ---- */
+function ageCat(p){const d=p&&String(p.dob||"");if(!/^\d{4}-\d\d-\d\d/.test(d))return null;return d>=REG.u20?"U20":d>=REG.u23?"U23":"Senior"}
+const CAT_COL={U20:"#2ea043",U23:"#1f6feb",Senior:"#8b949e"};
+const catTag=p=>{const k=ageCat(p);return k?`<span class="badge" style="border-color:${CAT_COL[k]};color:${CAT_COL[k]};padding:0 5px;font-size:10px" title="${k==="U20"?"Born on/after 1 Jan 2007":k==="U23"?"Born on/after 1 Jan 2004":"Free age (born before 2004)"}">${k}</span>`:""};
+function squadCheck(c){
+  const ps=activePlayers(c),n=k=>ps.filter(p=>ageCat(p)===k).length,u20=n("U20"),u23=n("U23"),sen=n("Senior"),unk=ps.filter(p=>!ageCat(p)).length;
+  const gk=ps.filter(p=>p.position==="GK").length,foreign=ps.filter(p=>p.nationality&&!/indonesia|wni/i.test(p.nationality));
+  const items=[
+    [ps.length>=REG.squad.min&&ps.length<=REG.squad.max,`${ps.length} registered players (18–30)`],
+    [sen<=REG.squad.seniorMax,`${sen} free-age / senior (max 10)`,unk?"maybe":null],
+    [u20>=REG.squad.u20Min,`${u20} U20 (min 5)`,unk&&u20<REG.squad.u20Min?"maybe":null],
+    [true,`${u23} U23 (born 2004–2006)`],
+    [gk>=REG.squad.gkMin,`${gk} goalkeepers (min 3)`],
+    [!foreign.length,foreign.length?`Not Indonesian: ${foreign.map(p=>esc(p.name)).join(", ")} (Pasal 12: WNI only)`:"All Indonesian (WNI) as far as entered"]];
+  return{items,unk,u20,u23,sen,gk,total:ps.length}}
+function squadRulesCard(c){const s=squadCheck(c);
+  return`<div class="card" style="margin-bottom:10px"><div class="k" style="font-weight:700;margin-bottom:4px">Squad rules (Pasal 12)</div>
+    <ul style="margin:0 0 0 18px">${s.items.map(([ok,t,m])=>`<li style="color:${ok?"inherit":m?"var(--warn)":"#e5484d"}">${ok?"✓":m?"?":"✕"} ${t}</li>`).join("")}</ul>
+    ${s.unk?`<p class="note" style="margin:4px 0 0">${s.unk} player${s.unk===1?" has":"s have"} no date of birth yet, so the age counts are incomplete.</p>`:""}</div>`}
+
+/* ---- match age rules (Pasal 42, Lampiran 3): >= 1 U20 in the XI and U20 minutes >= 90 (a shortfall carries to the
+   next match); >= 5 U23 in the XI (extra U20s count as U23); <= 5 seniors used ---- */
+function matchAgeCheck(f,side,ed=f.ed){
+  if(!ed||!(ed.xi?.[side]||[]).length)return null;const t=sideTeam(f,side);
+  const who=no=>{const p=playerAt(t,no,f.date);return p&&inSquadOn(p,f.date)?p:p};
+  const xi=(ed.xi[side]||[]).map(no=>({no:String(no),cat:ageCat(who(no))}));
+  const mins=minutesPlayed(ed,side).filter(x=>x.mins>0).map(x=>({...x,cat:ageCat(who(x.no))}));
+  const u20Xi=xi.filter(x=>x.cat==="U20").length,u23Xi=xi.filter(x=>x.cat==="U23").length+Math.max(0,u20Xi-1);
+  const seniors=mins.filter(x=>x.cat==="Senior").length,u20Min=mins.filter(x=>x.cat==="U20").reduce((s,x)=>s+x.mins,0);
+  const unknown=[...new Set([...xi.filter(x=>!x.cat).map(x=>x.no),...mins.filter(x=>!x.cat).map(x=>x.no)])];
+  return{u20Xi,u23Xi,seniors,u20Min,unknown,xi:xi.length,bench:(ed.bench?.[side]||[]).length}}
+function u20Carry(short){   // Lampiran 3 d/e: shortfall to 90 U20 minutes is added to the next match's requirement
+  let carry=0;const rows=[];
+  clubFixtures(short).forEach(f=>{if(!f.ed||!fxDone(f))return;const side=f.home===short?"home":"away",m=matchAgeCheck(f,side);if(!m)return;
+    const need=REG.match.u20Min+carry,short_=Math.max(0,need-m.u20Min);rows.push({f,need,got:m.u20Min,short:short_,unknown:m.unknown.length});carry=short_});
+  return{carry,rows}}
+function ageRulesCard(f,ed=f.ed){
+  const one=side=>{const m=matchAgeCheck(f,side,ed);const t=sideTeam(f,side),c=byShort[t];
+    if(!m)return`<div><b>${esc(c?c.name:t)}</b><p class="note">No starting XI entered.</p></div>`;
+    const carry=ed===f.ed?u20Carry(t).rows.find(r=>r.f===f):null,need=carry?carry.need:REG.match.u20Min;
+    const L=[[m.u20Xi>=REG.match.u20Xi,`${m.u20Xi} U20 in the XI (min 1)`],[m.u20Min>=need,`U20 minutes ${m.u20Min} of ${need}${need>90?" (incl. carried shortfall)":""}`],
+      [m.u23Xi>=REG.match.u23Xi,`${m.u23Xi} U23 in the XI, extra U20s included (min 5)`],[m.seniors<=REG.match.seniorMax,`${m.seniors} senior players used (max 5)`],
+      [m.xi<=REG.match.xi,`XI ${m.xi}/11`],[m.bench<=REG.match.bench,`Bench ${m.bench} (max 10)`]];
+    return`<div><b>${esc(c?c.name:t)}</b><ul style="margin:2px 0 0 18px">${L.map(([ok,tx])=>`<li style="color:${ok?"inherit":m.unknown.length?"var(--warn)":"#e5484d"}">${ok?"✓":m.unknown.length?"?":"✕"} ${tx}</li>`).join("")}</ul>
+      ${m.unknown.length?`<p class="note" style="margin:2px 0 0">No date of birth for #${m.unknown.map(esc).join(", #")} — counts may be off.</p>`:""}</div>`};
+  return`<div class="card"><div class="k" style="font-weight:700;margin-bottom:4px">Age rules (Pasal 42 · Lampiran 3)</div><div class="heat2">${one("home")}${one("away")}</div></div>`}
+
+/* ---- editor warnings ---- */
+const inWindow=d=>!d||REG.windows.some(([a,b])=>d>=a&&d<=b);
+function playerWarnings(c,p,old,idx){
+  const w=[],no=+p.number;
+  if(p.number!==""&&p.number!=null&&!(no>=1&&no<=99))w.push("Shirt numbers must be 1–99 (Pasal 39 (6)).");
+  if(no===1&&p.position&&p.position!=="GK")w.push("#1 is reserved for a goalkeeper (Pasal 39 (6)).");
+  if(old&&old.number!=null&&old.number!==""&&+old.number!==no&&!p.left)w.push(`Number changed from #${old.number}: numbers only change when a player moves club (Pasal 39 (7)).`);
+  if(p.nationality&&!/indonesia|wni/i.test(p.nationality))w.push("Only Indonesian (WNI) players can be registered (Pasal 12 (2)).");
+  if(p.joined&&!inWindow(p.joined))w.push(`Joined ${p.joined} is outside the registration windows (30 Sep–10 Nov, 7–11 Dec 2026 — Pasal 11).`);
+  const k=ageCat(p);if(k&&c){const ps=activePlayers(c).filter((x,i)=>c.players.indexOf(x)!==idx);
+    if(k==="Senior"&&ps.filter(x=>ageCat(x)==="Senior").length>=REG.squad.seniorMax)w.push(`${c.name} would have more than 10 free-age (senior) players (Pasal 12 (1) a).`)}
+  return w}
+function transferWarnings(p,to,date){
+  const w=[];if(date&&!inWindow(date))w.push(`${date} is outside the registration windows (30 Sep–10 Nov, 7–11 Dec 2026 — Pasal 11).`);
+  if(to&&to!=="__out"){const recs=[p,...linkedRecords(p).map(x=>x.x)],reg=new Set(recs.map(r=>DATA.clubs.find(c=>c.players.includes(r))?.short).filter(Boolean));
+    reg.add(to);if(reg.size>REG.maxClubsRegistered)w.push(`That makes ${reg.size} clubs this season — max 3 registered (Pasal 14 (3)).`);
+    const playedFor=new Set(recs.map(r=>{const c=DATA.clubs.find(x=>x.players.includes(r));const s=c?statsFor(c.short,r):null;return s&&s.apps?c.short:null}).filter(Boolean));
+    if(playedFor.size>=REG.maxClubsPlayed&&!playedFor.has(to))w.push(`He already played for ${playedFor.size} clubs — max 2 in official matches (Pasal 14 (3)).`)}
+  return w}
+function matchWarnings(f,M){
+  const w=[];["home","away"].forEach(side=>{const t=byShort[sideTeam(f,side)]?.name||sideTeam(f,side);
+    const xi=(M.xi?.[side]||[]).length,bn=(M.bench?.[side]||[]).length,subs=(M.subs||[]).filter(s=>s.side===side&&(s.on!==""||s.off!==""));
+    if(bn>REG.match.bench)w.push(`${t}: ${bn} on the bench — max 10 (Pasal 42 (2), 44 (1)).`);
+    const extra=M.aet?1:0;if(subs.length>REG.match.subs+extra)w.push(`${t}: ${subs.length} substitutions — max ${REG.match.subs+extra} (Pasal 45; an extra head-injury sub is allowed).`);
+    const wins=new Set(subs.map(s=>+s.min||0).filter(m=>m!==45&&m!==46&&m<=90));
+    if(wins.size>REG.match.windows)w.push(`${t}: subs at ${wins.size} different moments — max 3 windows in play; half-time subs (45'/46') don't count (Pasal 45 (2)).`);
+    const n=(M.subs||[]).filter(s=>s.side===side&&s.on!==""&&s.on!=null),bset=new Set((M.bench?.[side]||[]).map(String));
+    const off=n.filter(s=>bset.size&&!bset.has(String(s.on)));if(off.length)w.push(`${t}: #${off.map(s=>s.on).join(", #")} came on but isn't on the bench list.`);
+    if(xi){const m=matchAgeCheck(f,side,M);if(m&&!m.unknown.length){
+      if(m.u20Xi<1)w.push(`${t}: no U20 player in the starting XI (Pasal 42 (3)).`);
+      if(m.u23Xi<5)w.push(`${t}: ${m.u23Xi} U23 in the XI — min 5 (Pasal 42 (4)).`);
+      if(m.seniors>5)w.push(`${t}: ${m.seniors} senior players used — max 5 (Pasal 42 (5)).`);
+      if(m.u20Min<90)w.push(`${t}: U20 minutes ${m.u20Min} of 90 — the shortfall carries to the next match (Lampiran 3).`)}}});
+  return w}
+const warnBox=(w,id="")=>`<div ${id?`id="${id}"`:""} class="card" style="border-color:var(--warn);margin-bottom:10px;${w.length?"":"display:none"}"><div class="note" style="color:var(--warn)"><b>Regulation check</b> — warnings only, saving is never blocked</div><ul style="margin:4px 0 0 18px">${w.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`;
+const AWARDED={walkover:"Walkover — a club didn't turn up (Pasal 27/28)",abandoned:"Abandoned — fewer than 7 players (Pasal 29 (8))",refused:"A club refused to play on (Pasal 30)",other:"Decided by I.League / MDA"};
+
 /* ---------- standings ---------- */
+const wib=t=>t&&/^\d{1,2}[:.]\d\d$/.test(String(t).trim())?`${String(t).trim()} WIB`:t;   // Pasal 23 (4): kick-off times are WIB (UTC+7)
+function nextSuspensions(n){const parts=[n.home,n.away].map(s=>{const d=disciplineFor(s);if(!d.sus.length&&!d.risk.length)return"";
+    return`<span class="note">${esc(byShort[s]?.name||s)}: ${d.sus.length?`<b style="color:#e5484d">out</b> ${d.sus.map(p=>`#${esc(p.no)} ${esc(p.name)}`).join(", ")}`:""}${d.sus.length&&d.risk.length?" · ":""}${d.risk.length?`<span style="color:var(--warn)">1 yellow from a ban</span> ${d.risk.map(p=>`#${esc(p.no)}`).join(", ")}`:""}</span>`}).filter(Boolean);
+  return parts.length?`<div style="flex-basis:100%;display:flex;gap:12px;flex-wrap:wrap">${parts.join("")}</div>`:""}
 function nextMatchCard(){
   let n=DATA.next_match;
   // the snapshot's "next match" goes stale between rebuilds: use PERSIBA's next unplayed fixture instead
@@ -1407,7 +1646,7 @@ function nextMatchCard(){
   if(!n)return"";
   const dfmt=d=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
   return `<div class="card nextm"><span class="badge">Next · ${esc(n.round)}</span>${teamCell(n.home)}<span class="mono">vs</span>${teamCell(n.away)}
-    <span class="note">${[dfmt(n.date),n.time,n.venue].filter(Boolean).map(esc).join(" · ")}</span></div>`;
+    <span class="note">${[dfmt(n.date),wib(n.time),n.venue].filter(Boolean).map(esc).join(" · ")}</span>${nextSuspensions(n)}</div>`;
 }
 // Live table: start from the ileague snapshot (through DATA.standings_round) and
 // apply only what it can't already contain: a changed score of a match the hub
@@ -1422,30 +1661,53 @@ function liveStandings(){
     r.p+=sg;r.gf+=sg*gf;r.ga+=sg*ga;r[res]+=sg;r.pts+=sg*(res==="w"?3:res==="d"?1:0);r.gd=r.gf-r.ga;touched[s]=1};
   const both=(f,hg,ag,sg)=>{one(f.home,hg,ag,sg);one(f.away,ag,hg,sg)};
   DATA.fixtures.forEach(f=>{const b0=FXBASE[fxKey(f)]||{},b=b0.orig_score?{hg:b0.orig_score[0],ag:b0.orig_score[1]}:b0,now=f.hg!=null&&f.ag!=null,was=b.hg!=null&&b.ag!=null;
+    if(!isGroupStage(f))return;
+    if(withdrawn(f.home)||withdrawn(f.away)){   // Pasal 9: a club that withdrew mid-season has all its results removed
+      if(rnumOf(f.round)<=thr&&(was||now)){const sc=was?b:f;both(f,sc.hg,sc.ag,-1);applied.push({f,removed:true})}return}
     if(rnumOf(f.round)<=thr){if(was&&now&&(b.hg!==f.hg||b.ag!==f.ag)){both(f,b.hg,b.ag,-1);both(f,f.hg,f.ag,1);applied.push({f,was:`${b.hg}–${b.ag}`})}}
     else if(now){both(f,f.hg,f.ag,1);applied.push({f})}});
-  for(const g of Object.keys(tables)){tables[g].sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||a.offRank-b.offRank);tables[g].forEach((r,i)=>r.rank=i+1)}
-  return{tables,touched,applied,thr};
+  const fp=fairPlay();
+  for(const g of Object.keys(tables))tables[g]=rankGroup(tables[g].filter(r=>!withdrawn(r.short)),g,fp);
+  const thirds=bestThirds(tables,fp);
+  return{tables,touched,applied,thr,fp,thirds,bracket:bracket(tables,thirds)};
 }
 const curTable=g=>liveStandings().tables[g]||DATA.standings[g]||[];
+function eightCards(thirds,BR,T){
+  if(!Object.values(T||{}).some(rows=>(rows||[]).some(r=>r.p)))return"";
+  const nm=s=>s?teamCell(s):`<span class="muted">—</span>`;
+  const th=`<div class="card" style="flex:1 1 280px"><div class="k" style="font-weight:700;margin-bottom:4px">Best 3rd-placed clubs</div>
+    <table><thead><tr><th class="n">#</th><th>Club</th><th>Grp</th><th class="n">P</th><th class="n">GD</th><th class="n">GF</th><th class="n">Pts</th></tr></thead><tbody>
+    ${thirds.map(r=>`<tr class="clickable" data-club="${esc(r.short)}" style="${r.through?"":"opacity:.6"}"><td class="n">${r.third}</td><td>${nm(r.short)}</td><td>${esc(r.group)}</td><td class="n">${r.p??""}</td><td class="n">${r.gd>=0?"+":""}${r.gd??""}</td><td class="n">${r.gf??""}</td><td class="n"><b>${r.pts}</b></td></tr>`).join("")}</tbody></table>
+    <p class="note" style="margin:4px 0 0">Top 2 go through. No head-to-head across groups: points, goal difference, goals, then fair play.</p></div>`;
+  const grp=(k,list)=>`<div style="flex:1 1 200px"><div class="note"><b>Group ${k}</b></div>${list.map(([lab,s])=>`<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><span class="badge" style="min-width:74px;text-align:center">${esc(lab)}</span>${nm(s)}</div>`).join("")}</div>`;
+  const br=`<div class="card" style="flex:2 1 380px"><div class="k" style="font-weight:700;margin-bottom:4px">If it ended today — 8 besar</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap">${grp("X",BR.X)}${grp("Y",BR.Y)}</div>
+    <p class="note" style="margin:6px 0 0">Single round-robin at a central venue. Group winners meet in the Grand Final and are promoted to the Championship; the two runners-up play off (one match, extra time and penalties if level) for the third promotion place.</p></div>`;
+  return`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">${th}${br}</div>`}
 function renderStandings(){
   const L=liveStandings(),live=stSrc==="live",T=live?L.tables:DATA.standings;
+  const thirds=live?L.thirds:bestThirds(DATA.standings,L.fp),thirdThrough=new Set(thirds.filter(r=>r.through).map(r=>r.short));
+  const BR=live?L.bracket:bracket(DATA.standings,thirds);
   const mv=r=>{if(!live||r.offRank==null||r.offRank===r.rank)return"";const up=r.offRank>r.rank;
     return `<span title="ileague: #${r.offRank}" style="font-size:10px;margin-left:3px;color:${up?"var(--ok)":"var(--warn)"}">${up?"▲":"▼"}${Math.abs(r.offRank-r.rank)}</span>`};
   const g=k=>{const rows=T[k],full=rows.some(r=>r.p!=null);
     return `<div class="grp card"><h2>Group ${k}</h2><table><thead><tr><th class="pos">#</th><th>Club</th>${full?'<th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">GF</th><th class="n">GA</th>':""}<th class="n">Pts</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr class="clickable" data-club="${esc(r.short)}"><td class="pos">${r.rank}${mv(r)}</td>
+    ${rows.map(r=>{const z=r.rank<=2?"var(--ok)":r.rank===3&&thirdThrough.has(r.short)?"#d29922":"";
+      const why=live&&r.tb?` title="Level on points — ordered by ${esc(r.tb)}${r.h2h&&r.h2h.n?` (head-to-head: ${r.h2h.pts} pts, GD ${r.h2h.gd>=0?"+":""}${r.h2h.gd}, ${r.h2h.gf} goals)`:""}"`:"";
+      return`<tr class="clickable" data-club="${esc(r.short)}"><td class="pos"${why} style="${z?`box-shadow:inset 3px 0 0 ${z}`:""}">${live&&r.tb?`<span style="text-decoration:underline dotted;cursor:help">${r.rank}</span>`:r.rank}${mv(r)}</td>
       <td><div style="display:flex;gap:6px;align-items:baseline"><span class="swatch" style="background:${esc(byShort[r.short].color)};flex:none"></span><span class="${r.short===MYCLUB?"me":""}">${esc(r.name)}</span></div></td>
       ${full?["p","w","d","l","gf","ga"].map(k=>`<td class="n mono">${r[k]??""}</td>`).join(""):""}
-      <td class="n"><b>${r.pts}</b>${live&&L.touched[r.short]?`<span title="Changed by results entered in the hub" style="color:var(--accent,#1d5fd1);margin-left:2px">•</span>`:""}</td></tr>`).join("")}</tbody></table></div>`};
+      <td class="n"><b>${r.pts}</b>${live&&L.touched[r.short]?`<span title="Changed by results entered in the hub" style="color:var(--accent,#1d5fd1);margin-left:2px">•</span>`:""}</td></tr>`}).join("")}</tbody></table></div>`};
   const seg=(v,l)=>`<button class="btn small${stSrc===v?" primary":""}" data-stsrc="${v}">${l}</button>`;
   const lst=L.applied.map(({f,was})=>`<div class="fxrow" data-mkey="${esc(fxKey(f))}" title="Open match"><div class="h">${teamCell(f.home)}</div><div class="sc mono">${f.hg}–${f.ag}</div><div>${teamCell(f.away)}</div>
     <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${was?` · was ${esc(was)} on ileague`:" · new result"}</span></div></div>`).join("");
   return `${nextMatchCard()}<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${seg("live","With your results")}${seg("official","ileague only")}
     <span class="note">${live?(L.applied.length?`${L.applied.length} result${L.applied.length===1?"":"s"} from the hub applied (• = changed, ▲▼ = places moved).`:"Nothing to apply yet — enter a result for Pekan "+(L.thr+1)+" or later, or correct a score, and it shows here."):"The table exactly as ileague.id published it."}</span></div>
     <div class="stand">${g("A")}${g("B")}${g("C")}</div>
+    <p class="note" style="margin:6px 0 0"><span style="box-shadow:inset 3px 0 0 var(--ok);padding-left:6px">Top 2</span> and the <span style="box-shadow:inset 3px 0 0 #d29922;padding-left:6px">2 best 3rd-placed clubs</span> reach the 8 besar (Pasal 7).${live?" A dotted position = level on points; hover it to see the tie-breaker used.":""}</p>
+    ${eightCards(thirds,BR,T)}
     ${live&&L.applied.length?`<h2 style="font-size:16px;text-transform:uppercase;margin:16px 0 4px">Results applied</h2><div class="fx">${lst}</div>`:""}
-    <p class="note" style="margin-top:12px">Starts from the ileague.id table through Pekan ${L.thr} (snapshot ${esc(DATA.updated||"")}); Persipa Pati's 3-point deduction is in it. Scores you fill in for earlier matches marked <b>? – ?</b> are already counted there, so they don't move the table; a corrected score or any result from Pekan ${L.thr+1} on does. Ties are ordered by points, goal difference, then goals scored (the league may use head-to-head). Tap a club for its squad.</p>`;
+    <p class="note" style="margin-top:12px">Ties (Pasal 7 ayat 4): points → head-to-head among the tied clubs (points, goal difference, goals; re-applied to clubs still level) → goal difference → goals scored → fair play (fewer card points: yellow 1, red after a 2nd yellow 3, direct red 3, yellow + direct red 4) → a draw, for which the ileague order stands in. Fair play needs the cards from match details (${Object.values(L.fp).reduce((s,t)=>s+t.withCards,0)/2|0} matches have them). Starts from the ileague.id table through Pekan ${L.thr} (snapshot ${esc(DATA.updated||"")}); Persipa Pati's 3-point deduction is in it. Scores you fill in for earlier matches marked <b>? – ?</b> are already counted there, so they don't move the table; a corrected score or any result from Pekan ${L.thr+1} on does. Tap a club for its squad.</p>`;
 }
 
 /* ---------- fixtures ---------- */
@@ -1457,10 +1719,10 @@ function fxRow(f){
   const sc=[...(f.scorers_home||[]).map(x=>esc(x)),...(f.scorers_away||[]).map(x=>esc(x))];
   return `<div class="fxrow" data-mkey="${esc(fxKey(f))}" title="Open match">
     <div class="h">${teamCell(f.home)}</div>
-    <div class="sc mono">${played?`${f.hg}–${f.ag}`:f.score_unknown?`<span class="muted" title="Played — score not entered">? – ?</span>`:esc(f.time||"vs")}</div>
+    <div class="sc mono">${played?`${f.hg}–${f.ag}`:f.score_unknown?`<span class="muted" title="Played — score not entered">? – ?</span>`:esc(f.time?wib(f.time):"vs")}</div>
     <div>${teamCell(f.away)}</div>
     ${played&&sc.length?`<div class="scorers">${(f.scorers_home||[]).map(esc).join(", ")}${f.scorers_home?.length&&f.scorers_away?.length?" · ":""}${(f.scorers_away||[]).map(esc).join(", ")}</div>`:""}
-    <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.venue?" · "+esc(f.venue):""}</span>${f.ed?`<span class="badge">details</span>`:""}${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div>
+    <div class="fxmeta"><span>${esc(f.round||"")}${f.group?" · Group "+esc(f.group):""}${f.venue?" · "+esc(f.venue):""}</span>${f.ed?`<span class="badge">details</span>`:""}${f.ed&&resultNote(f.ed)?`<span class="badge" style="border-color:var(--warn);color:var(--warn)">${resultNote(f.ed)}</span>`:""}${an?`<span class="badge on" data-an="${esc(an.id)}" style="cursor:pointer">Analysed</span>`:""}</div>
   </div>`;
 }
 function renderFixtures(){
@@ -1640,14 +1902,14 @@ function renderClub(short){
       st?`<p class="note">Record: <b>${st.w}W ${st.d}D ${st.l}L</b> · ${st.gf}–${st.ga} goals (GD ${st.gd>=0?"+":""}${st.gd})${st.deduction?` · −${st.deduction} pts`:""}</p>`:""
     ].filter(Boolean).join("");
     const sumHtml=clubSummary(short);
-    panel=(infoLines?`<div class="card" style="margin-bottom:10px">${infoLines}</div>`:"")+(sumHtml||(!infoLines?`<div class="empty">No club overview yet — click Edit club to add details.</div>`:""));
+    panel=(infoLines?`<div class="card" style="margin-bottom:10px">${infoLines}</div>`:"")+disciplineCard(short,{compact:true})+(sumHtml||(!infoLines?`<div class="empty">No club overview yet — click Edit club to add details.</div>`:""));
   }else if(clubSub==="squad"){
     const cur=c.players.map((p,i)=>({p,i})).filter(x=>!x.p.left),gk=cur.filter(x=>x.p.position==="GK"),rest=cur.filter(x=>x.p.position!=="GK");
     const card=({p,i})=>{const age=ageOf(p.dob),isGk=p.position==="GK";
-      const chips=[isGk?"":p.position,age!=null?age+"y":"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
+      const chips=[isGk?"":p.position,age!=null?age+"y":"",ageCat(p)||"",p.foot?p.foot[0]+" foot":"",p.height_cm?p.height_cm+"cm":""].filter(Boolean);
       return`<div class="pl clickable" data-pview="${esc(short)}|${i}" title="Open profile"><span class="num">${esc(p.number)}</span><span class="pl-main"><span class="pl-name">${esc(p.name)}${isGk?` <span title="Goalkeeper">${GLOVES}</span>`:""}</span>${chips.length?`<span class="pl-chips">${chips.map(x=>`<span class="badge">${esc(x)}</span>`).join("")}</span>`:""}</span></div>`};
     const fp=formerPlayers(c);
-    panel=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+    panel=`${squadRulesCard(c)}<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
       <button class="btn small" data-addplayer="${esc(short)}">+ Add player</button>
       <button class="btn small" data-addformer="${esc(short)}" title="A player who already left (he played earlier matches)">+ Add former player</button></div>
       ${gk.length?`<div class="k" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px">${GLOVES} Goalkeepers (${gk.length})</div><div class="squadgrid card" style="margin-bottom:8px">${gk.map(card).join("")}</div>`:""}
@@ -1816,7 +2078,7 @@ function renderPlayers(){
     <select id="pfClub" style="${fs}"><option value="">All clubs</option>${["A","B","C"].map(g=>`<optgroup label="Group ${g}">${clubs.filter(c=>c.group===g).map(c=>`<option value="${esc(c.short)}" ${PF.club===c.short?"selected":""}>${esc(c.name)}</option>`).join("")}</optgroup>`).join("")}</select>
     <select id="pfPos" style="${fs}"><option value="">All positions</option>${[["@GK","Goalkeepers"],["@DEF","Defenders"],["@MID","Midfielders"],["@FWD","Forwards"]].map(([v,l])=>`<option value="${v}" ${PF.pos===v?"selected":""}>${l}</option>`).join("")}${POS_ORDER.map(x=>`<option value="${x}" ${PF.pos===x?"selected":""}>${x} — ${POS_ID[x]}</option>`).join("")}<option value="-" ${PF.pos==="-"?"selected":""}>No position set</option></select>
     <select id="pfFoot" style="${fs}"><option value="">Any foot</option>${["Right","Left","Both"].map(x=>`<option ${PF.foot===x?"selected":""}>${x}</option>`).join("")}</select>
-    <select id="pfAge" style="${fs}"><option value="">Any age</option>${[["u21","U-21"],["u23","U-23"],["23-29","23–29"],["30+","30+"]].map(([v,l])=>`<option value="${v}" ${PF.age===v?"selected":""}>${l}</option>`).join("")}</select>
+    <select id="pfAge" style="${fs}"><option value="">Any age</option>${[["cat:U20","U20 (born 2007+)"],["cat:U23","U23 or younger (born 2004+)"],["cat:Senior","Free age (born before 2004)"],["u21","U-21 (current age)"],["u23","U-23 (current age)"],["23-29","23–29"],["30+","30+"]].map(([v,l])=>`<option value="${v}" ${PF.age===v?"selected":""}>${l}</option>`).join("")}</select>
     <select id="pfPageSize" style="${fs}" title="Players per page">${[25,50,100,9999].map(n=>`<option value="${n}" ${(PF.pageSize||50)===n?"selected":""}>${n===9999?"All":n+" / page"}</option>`).join("")}</select>
     <button class="btn small" type="button" id="pfReset">Clear</button><span class="note" id="pfCount"></span></div>
     <div class="card" style="padding:4px"><table><thead><tr><th class="n">#</th><th>Player</th>${k.pos?"<th>Pos</th>":""}${k.age?'<th class="n">Age</th>':""}${k.foot?"<th>Foot</th>":""}${k.ht?'<th class="n">Height</th>':""}<th>Club</th><th>Source</th></tr></thead><tbody id="playerRows"></tbody></table></div>
@@ -1831,7 +2093,8 @@ function renderPlayerRows(q){
   if(PF.club)rows=rows.filter(p=>p.club===PF.club);
   if(PF.pos)rows=rows.filter(p=>PF.pos==="-"?!p.position:POS_GROUP[PF.pos]?POS_GROUP[PF.pos].includes(p.position):p.position===PF.pos);
   if(PF.foot)rows=rows.filter(p=>p.foot===PF.foot);
-  if(PF.age)rows=rows.filter(p=>{const a=ageOf(p.dob);if(a==null)return false;
+  if(PF.age&&PF.age.startsWith("cat:")){const k=PF.age.slice(4);rows=rows.filter(p=>k==="U23"?["U20","U23"].includes(ageCat(p)):ageCat(p)===k)}
+  else if(PF.age)rows=rows.filter(p=>{const a=ageOf(p.dob);if(a==null)return false;
     return PF.age==="u21"?a<21:PF.age==="u23"?a<23:PF.age==="23-29"?a>=23&&a<=29:a>=30});
   if(q)rows=rows.filter(p=>p.name.toLowerCase().includes(q)||(p.full_name||"").toLowerCase().includes(q)||String(p.number)===q||p.clubName.toLowerCase().includes(q)||(p.position||"").toLowerCase().includes(q));
   const total=rows.length,pageSize=PF.pageSize||50,pages=Math.max(1,Math.ceil(total/pageSize));
@@ -1839,7 +2102,7 @@ function renderPlayerRows(q){
   const start=(PF.page-1)*pageSize,pageRows=rows.slice(start,start+pageSize);
   const cnt=$("#pfCount");if(cnt)cnt.textContent=`${total} player${total===1?"":"s"}${pages>1?` · showing ${start+1}–${Math.min(total,start+pageSize)}`:""}`;
   const ncol=4+k.pos+k.age+k.foot+k.ht;
-  $("#playerRows").innerHTML=pageRows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td${posTitle(p.position)}>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
+  $("#playerRows").innerHTML=pageRows.map(p=>{const age=ageOf(p.dob);return`<tr class="clickable" data-pview="${esc(p.club)}|${p.idx}"><td class="n">${esc(p.number)}</td><td>${esc(p.name)}</td>${k.pos?`<td${posTitle(p.position)}>${esc(p.position||"")}</td>`:""}${k.age?`<td class="n">${age??""} ${catTag(p)}</td>`:""}${k.foot?`<td>${esc(p.foot||"")}</td>`:""}${k.ht?`<td class="n">${p.height_cm?esc(p.height_cm):""}</td>`:""}
     <td><span class="swatch" style="background:${esc(p.color)}"></span> ${esc(p.clubName)}</td><td class="note">${sourceCell(p,byShort[p.club])}</td></tr>`}).join("")
     ||`<tr><td colspan="${ncol}" class="note" style="padding:14px">No players match “${esc(q)}”.</td></tr>`;
   const pager=$("#pfPager");
@@ -1856,12 +2119,12 @@ function renderPlayerRows(q){
 
 /* ---------- Analysis (consolidated: match overview + scorers + pressing + physical + imports) ---------- */
 function renderAnalysis(){
-  const subs=[["overview","Match overview"],["styles","League styles"],["scorers","Scorers"],["pressing","Pressing · PPDA"],["physical","Physical"],["imports","Imports"]];
+  const subs=[["overview","Match overview"],["styles","League styles"],["scorers","Scorers"],["discipline","Discipline"],["pressing","Pressing · PPDA"],["physical","Physical"],["imports","Imports"]];
   const bar=`<div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">${subs.map(([k,l])=>
     `<button class="btn small ${k===anSub?"primary":""}" data-ansub="${k}">${l}</button>`).join("")}
     <a class="btn small" href="${sitePage("club_recommendations.html")}" target="_blank" rel="noopener">Club briefs (A/B/C) ↗</a>
     <a class="btn small" href="${sitePage("matchday_review.html")}" target="_blank" rel="noopener">Matchday review ↗</a></div>`;
-  const body=({overview:renderMatchOverview,styles:renderStyles,scorers:renderScorers,pressing:renderPressing,physical:renderPhysical,imports:renderAnalysisTab}[anSub]||renderMatchOverview)();
+  const body=({overview:renderMatchOverview,styles:renderStyles,scorers:renderScorers,discipline:renderDiscipline,pressing:renderPressing,physical:renderPhysical,imports:renderAnalysisTab}[anSub]||renderMatchOverview)();
   return bar+body;
 }
 // round / group / clubs for any Track B match id, from whichever file knows it
@@ -1966,7 +2229,7 @@ function renderReplay(){
 }
 
 /* ---------- scorers (a sub-view of Analysis) ---------- */
-let scSrc="official",scBoard="goals",scClub="";
+let scSrc="official",scBoard="goals",scClub="",scAge="";
 /* Season stats are per PERSON, not per shirt number: a number is resolved to whoever wore it
    on that match's date (joined / left dates), so a new #8 doesn't inherit the old #8's games. */
 const personKey=(t,no,pl)=>{const c=byShort[t];return`${t}|${no}|${pl?(pl.pid||("i"+(c?c.players.indexOf(pl):""))):""}`};
@@ -1990,6 +2253,22 @@ function seasonStats(){
   return{stats:S,matches:n};
 }
 const pIdx=(team,no)=>{const c=byShort[team],p=playerAt(team,no);return c&&p?c.players.indexOf(p):-1};
+function renderDiscipline(){
+  const fp=fairPlay(),D=discipline();
+  const sus=D.persons.filter(p=>p.suspended.length),risk=D.persons.filter(p=>p.atRisk),bad=D.persons.filter(p=>p.bans.some(b=>b.violated));
+  const club=s=>{const c=byShort[s];return`<span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:s)}`};
+  const tbl=g=>{const rows=DATA.clubs.filter(c=>c.group===g).map(c=>fp[c.short]).sort((a,b)=>(!a.withCards)-(!b.withCards)||a.pts-b.pts||b.withCards-a.withCards);
+    return`<div class="grp card"><h2>Group ${g}</h2><table><thead><tr><th>Club</th><th class="n" title="Yellow cards (1 point)"><span class="cd y"></span></th><th class="n" title="Red after a 2nd yellow (3)">2Y</th><th class="n" title="Direct red (3)"><span class="cd r"></span></th><th class="n" title="Yellow + direct red (4)">Y+R</th><th class="n">Pts</th><th class="n" title="Matches with cards entered / played">Data</th></tr></thead><tbody>
+      ${rows.map(t=>`<tr class="clickable" data-club="${esc(t.short)}"><td>${club(t.short)}</td><td class="n">${t.y||""}</td><td class="n">${t.y2||""}</td><td class="n">${t.r||""}</td><td class="n">${t.yr||""}</td><td class="n"><b>${t.withCards?t.pts:"—"}</b></td><td class="n note">${t.withCards}/${t.played}</td></tr>`).join("")}</tbody></table></div>`};
+  const li=(p,txt)=>`<tr><td>${club(p.team)}</td><td>${personLink(p)}</td><td>${txt}</td></tr>`;
+  const list=(title,rows,col)=>rows.length?`<h3 style="font-size:15px;text-transform:uppercase;margin:14px 0 6px;color:${col||"inherit"}">${title} (${rows.length})</h3><div class="card" style="padding:4px;overflow:auto"><table><tbody>${rows.join("")}</tbody></table></div>`:"";
+  return`<div class="stand">${tbl("A")}${tbl("B")}${tbl("C")}</div>
+    <p class="note" style="margin-top:6px">Fair play (Lampiran 1) — fewer points rank higher; it's the 4th tie-breaker in the table. Yellow 1 · red after a 2nd yellow 3 (in total) · direct red 3 · yellow + direct red 4. Counts only matches with cards in their match details.</p>
+    ${list("Suspended for the next match",sus.map(p=>li(p,p.suspended.map(b=>`${esc(b.reason)} in ${esc(b.at.round||"")} → out for ${b.serve?fxShort(b.serve):"the next match"}`).join("; "))),"#e5484d")}
+    ${list("One yellow from a ban",risk.map(p=>li(p,`${p.y} yellow${p.y===1?"":"s"} (season ${p.yTotal})`)),"var(--warn)")}
+    ${list("Check: listed while suspended?",bad.map(p=>li(p,p.bans.filter(b=>b.violated).map(b=>`${esc(b.reason)} in ${esc(b.at.round||"")}, but listed in ${esc(b.serve.round||"")}`).join("; "))))}
+    ${!sus.length&&!risk.length?`<div class="empty" style="margin-top:12px">No suspensions or players one yellow from a ban in the match details yet.</div>`:""}
+    <p class="note" style="margin-top:8px">Pasal 52: every 2 yellow cards in different matches = 1-match ban; a red after a 2nd yellow = 1 match, and those two yellows don't count toward the total; a direct red = 1 match (a yellow before it in the same match still counts). Yellows are wiped from the 8 besar on; red cards and Komdis decisions are not. A ban is served in the club's next match, even if that match is moved (Pasal 52 (18)). Automatic bans only — Komdis can add more.</p>`}
 function renderScorers(){
   const {stats,matches}=seasonStats();
   const tog=`<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap">
@@ -2000,10 +2279,12 @@ function renderScorers(){
       <td><span class="swatch" style="background:${esc(byShort[s.club].color)}"></span> ${esc(s.clubName)}</td><td class="n"><b>${s.goals}</b></td></tr>`).join("")}
   </tbody></table></div><p class="note" style="margin-top:10px">Top scorers snapshot from ileague.id.</p>`;
   let all=Object.values(stats);if(scClub)all=all.filter(p=>p.team===scClub);
+  if(scAge)all=all.filter(p=>scAge==="U23"?["U20","U23"].includes(ageCat(p.pl)):ageCat(p.pl)===scAge);   // best young player U23 / U20 (Pasal 65)
+  const gmin=p=>(p.glog||[]).reduce((s,g)=>s+(+g.min||0),0);   // Pasal 65 (3) c: cumulative goal time
   const p90=(v,m)=>m>=90?(v*90/m).toFixed(2):"–";
   // each board: what it ranks, its columns, and which rows qualify
   const B={
-    goals:{l:"Goals",has:p=>p.g,sort:(a,b)=>b.g-a.g||b.pen-a.pen||a.min-b.min,cols:[["G",p=>`<b>${p.g}</b>`],["Pen",p=>p.pen||""],["Hdr",p=>p.hdr||""],["Left",p=>p.lf||""],["Right",p=>p.rf||""],["Min",p=>p.min||""],["G/90",p=>p90(p.g,p.min)]]},
+    goals:{l:"Goals",has:p=>p.g,sort:(a,b)=>b.g-a.g||a.pen-b.pen||b.a-a.a||gmin(a)-gmin(b),key:p=>[p.g,p.pen,p.a,gmin(p)].join("|"),cols:[["G",p=>`<b>${p.g}</b>`],["Pen",p=>p.pen||""],["Hdr",p=>p.hdr||""],["Left",p=>p.lf||""],["Right",p=>p.rf||""],["Min",p=>p.min||""],["G/90",p=>p90(p.g,p.min)]]},
     assists:{l:"Assists",has:p=>p.a,sort:(a,b)=>b.a-a.a||a.min-b.min,cols:[["A",p=>`<b>${p.a}</b>`],["Apps",p=>p.apps||""],["Min",p=>p.min||""],["A/90",p=>p90(p.a,p.min)]]},
     ga:{l:"Goals + assists",has:p=>p.g+p.a,sort:(a,b)=>(b.g+b.a)-(a.g+a.a)||b.g-a.g,cols:[["G+A",p=>`<b>${p.g+p.a}</b>`],["G",p=>p.g],["A",p=>p.a],["Min",p=>p.min||""],["G+A/90",p=>p90(p.g+p.a,p.min)]]},
     apps:{l:"Appearances & minutes",has:p=>p.apps,sort:(a,b)=>b.min-a.min||b.apps-a.apps,cols:[["Min",p=>`<b>${p.min}</b>`],["Apps",p=>p.apps],["Starts",p=>p.starts],["Sub",p=>p.apps-p.starts||""],["Min/app",p=>p.apps?Math.round(p.min/p.apps):""]]},
@@ -2011,15 +2292,16 @@ function renderScorers(){
   const bd=B[scBoard]||B.goals,rows=all.filter(bd.has).sort(bd.sort);
   const clubs=DATA.clubs.slice().sort((a,b)=>(a.group+a.name).localeCompare(b.group+b.name));
   const bar=`<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center">${Object.entries(B).map(([k,v])=>`<button class="btn small ${scBoard===k?"on":""}" data-scb="${k}">${v.l}</button>`).join("")}
+    <select id="scAge" class="btn small" title="Best young player boards (Pasal 65)"><option value="">All ages</option>${[["U23","U23 (born 2004+)"],["U20","U20 (born 2007+)"]].map(([v,l])=>`<option value="${v}" ${scAge===v?"selected":""}>${l}</option>`).join("")}</select>
     <select id="scClub" class="btn small"><option value="">All clubs</option>${clubs.map(c=>`<option value="${esc(c.short)}" ${scClub===c.short?"selected":""}>${esc(c.name)}</option>`).join("")}</select></div>`;
   if(!rows.length)return tog+bar+`<div class="empty">${matches?`Nothing for ${esc(bd.l.toLowerCase())} yet${scClub?" for this club":""}.`:`No match details yet. Open a fixture → <b>Edit match</b> to add scorers, assists and line-ups — or fill it from the Tagger.`}</div>`;
   let rank=0,prev=null;
   return tog+bar+`<div class="card" style="padding:4px;overflow:auto"><table><thead><tr><th class="n">#</th><th>Player</th><th>Club</th>${bd.cols.map(([h])=>`<th class="n">${h}</th>`).join("")}</tr></thead><tbody>
-    ${rows.map((p,i)=>{const key=bd.cols[0][1](p);if(key!==prev){rank=i+1;prev=key}const ix=pIdx(p.team,p.no),c=byShort[p.team];
+    ${rows.map((p,i)=>{const key=bd.key?bd.key(p):bd.cols[0][1](p);if(key!==prev){rank=i+1;prev=key}const ix=pIdx(p.team,p.no),c=byShort[p.team];
       return`<tr class="${ix>=0?"clickable":""}" ${ix>=0?`data-pview="${esc(p.team)}|${ix}"`:""}><td class="n">${rank}</td>
       <td><span class="muted mono">#${esc(p.no)}</span> ${esc(p.name)}</td><td><span class="swatch" style="background:${esc(c?c.color:"#888")}"></span> ${esc(c?c.name:p.team)}</td>
       ${bd.cols.map(([,fn])=>`<td class="n">${fn(p)}</td>`).join("")}</tr>`}).join("")}</tbody></table></div>
-  <p class="note" style="margin-top:8px">From the match details entered for ${matches} match${matches===1?"":"es"}, so it only counts those. Apps and minutes need line-ups; per-90 figures show from 90 minutes. Own goals aren't counted as goals.</p>`;
+  <p class="note" style="margin-top:8px">${scBoard==="goals"?"Level on goals (Pasal 65): fewer penalties, then more assists, then the lower total of goal minutes ranks higher. ":""}${scAge?`${scAge==="U23"?"U23 = born on or after 1 Jan 2004 (U20s included)":"U20 = born on or after 1 Jan 2007"}; players without a date of birth are left out. `:""}From the match details entered for ${matches} match${matches===1?"":"es"}, so it only counts those. Apps and minutes need line-ups; per-90 figures show from 90 minutes. Own goals aren't counted as goals.</p>`;
 
 }
 

@@ -153,3 +153,10 @@ def test_save_to_db_track_numbers_use_fixes(tmp_path):
     got = dict(con.execute("select track_id, player from track_map where source='ocr'").fetchall())
     assert got == {"1": "16", "2": "8", "4": "9", "77": "11"}
     assert (run / f"{MID}_number_fixes.json").is_file()
+
+
+def test_ocr_numbers_outside_1_99_are_dropped():
+    rows = [{"track_id": "1", "team": "home", "number": "0"}, {"track_id": "2", "team": "home", "number": "100"},
+            {"track_id": "3", "team": "home", "number": "07"}, {"track_id": "4", "team": "home", "number": "99"},
+            {"track_id": "5", "team": "home", "number": "1.0"}]
+    assert [r["track_id"] for r in nf.apply(rows, None)] == ["4", "5"]

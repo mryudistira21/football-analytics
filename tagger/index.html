@@ -2512,7 +2512,7 @@ var TrackOv=(()=>{
       tid=nt;kind=nk;team=nm;cx=nx;by=ny;w=nw;h=nh}
     return{times:T,fs:FS,tid:tid.subarray(0,n),kind:kind.subarray(0,n),team:team.subarray(0,n),cx:cx.subarray(0,n),by:by.subarray(0,n),w:w.subarray(0,n),h:h.subarray(0,n),H:HH}}
   function parseMap(text){const m=new Map();const rows=parseCSV(text);const head=(rows.shift()||[]).map(x=>x.trim());const it=head.indexOf("track_id"),inn=head.indexOf("number"),itm=head.indexOf("team"),ic=head.indexOf("confidence"),iv=head.indexOf("votes");
-    if(it<0||inn<0)return m;rows.forEach(r=>{const no=String(r[inn]||"").trim().replace(/\.0$/,"");if(no&&!m.has(+r[it]))m.set(+r[it],{no,team:String(r[itm]||"").trim(),conf:ic>=0?+r[ic]||0:null,votes:iv>=0?+r[iv]||0:null})});return m}
+    if(it<0||inn<0)return m;rows.forEach(r=>{const no=String(r[inn]||"").trim().replace(/\.0$/,"");if(no&&/^[1-9]\d?$/.test(no)&&!m.has(+r[it]))m.set(+r[it],{no,team:String(r[itm]||"").trim(),conf:ic>=0?+r[ic]||0:null,votes:iv>=0?+r[iv]||0:null})});return m}
   async function load(files){
     if(!files||!files.length)return;st.loading=true;status("Reading…");
     try{let screen=null,map=null,name="";
@@ -2692,7 +2692,7 @@ var NumFix=(()=>{
     return`<select data-nmode="${k}" aria-label="Fix for #${esc(r.no)}"><option value="keep" ${mode==="keep"?"selected":""}>OCR is right</option>
       <option value="set" ${mode==="set"?"selected":""}>Is really #…</option><option value="other" ${mode==="other"?"selected":""}>Other team's #…</option>
       <option value="drop" ${mode==="drop"?"selected":""}>Not a player — ignore</option></select>
-      ${mode==="set"||mode==="other"?`<input data-nset="${k}" inputmode="numeric" size="3" maxlength="3" value="${esc(f.set||r.no)}" aria-label="Real number" style="width:4em">`:""}`}
+      ${mode==="set"||mode==="other"?`<input data-nset="${k}" inputmode="numeric" size="3" maxlength="2" value="${esc(f.set||r.no)}" aria-label="Real number" style="width:4em">`:""}`}
   function trkCtl(t,team){const f=t.fix,mode=!f?"keep":f.drop?"drop":"set",k=String(t.tid);
     return`<select data-tmode="${k}" aria-label="Fix for track ${k}"><option value="keep" ${mode==="keep"?"selected":""}>Keep (number rule / OCR)</option>
       <option value="set" ${mode==="set"?"selected":""}>This track is #…</option><option value="drop" ${mode==="drop"?"selected":""}>Not a player / referee — drop</option></select>
@@ -2700,7 +2700,8 @@ var NumFix=(()=>{
       <select data-tteam="${k}" aria-label="Team"><option value="home" ${(f.team||team)==="home"?"selected":""}>home</option><option value="away" ${(f.team||team)==="away"?"selected":""}>away</option></select>`:""}`}
   function trackRows(r){const inf=TrackOv.info(),off=inf.offset||0;
     return r.tracks.map(t=>{const s=t.s,span=s?`${hms(s.t0-off)}–${hms(s.t1-off)}`:"not in the screen file";
-      return`<tr style="background:var(--surface-2)"><td></td><td><span class="note">track</span> <b>${t.tid}</b>${inf.hl===t.tid?` <span class="note" style="color:#b08900">● outlined</span>`:""}<br><span class="note">${span}</span></td>
+      const hint=s&&s.kind===2?"looks like a referee":s&&r.no==="1"&&s.kind!==1?"#1 is a goalkeeper's number (Pasal 39) — this box looks like an outfield player":"";
+      return`<tr style="background:var(--surface-2)"><td></td><td><span class="note">track</span> <b>${t.tid}</b>${inf.hl===t.tid?` <span class="note" style="color:#b08900">● outlined</span>`:""}<br><span class="note">${span}</span>${hint?`<br><span class="note" style="color:var(--warn)">⚠ ${hint}</span>`:""}</td>
         <td class="n">${s?mins(t.secs):"–"}</td>
         <td><span class="note" title="OCR confidence · votes. A track counts in player numbers at ≥ 0.5 and ≥ 2 votes">${t.v.conf!=null?t.v.conf.toFixed(2):"–"} · ${t.v.votes!=null?t.v.votes:"–"} v${t.counted?"":"<br>not counted"}</span></td>
         <td><div class="row" style="gap:4px;flex-wrap:wrap;align-items:center"><button class="btn small" data-clip="${t.tid}" ${s?"":"disabled"} title="Play this track with its box outlined">▶ Clip</button>${trkCtl(t,r.team)}</div></td></tr>`}).join("")}
@@ -2730,7 +2731,7 @@ var NumFix=(()=>{
     list.sort(UI.sort==="no"?(a,b)=>(+a.no||999)-(+b.no||999):(a,b)=>b.counted-a.counted||b.all-a.all);
     const out=rows().filter(r=>sqStatus(ctx.sides[r.tm],r.no).k==="out").length;
     const seg=(id,cur,opts)=>`<span class="seg" role="group">${opts.map(([v,l])=>`<button class="btn small ${cur===v?"":"ghost"}" data-${id}="${v}" aria-pressed="${cur===v}">${l}</button>`).join("")}</span>`;
-    const src=ctx.hasHub?"Track A = the line-up (XI + bench + subs) entered in the Hub for this match.":"No line-up in the Hub for this match yet — checking against the club list on the match date.";
+    const src=ctx.hasHub?"Track A = the matchday squad entered in the Hub for this match (11 starters + up to 10 subs, Pasal 42).":"No line-up in the Hub for this match yet — checking against the club list on the match date.";
     const intro=`<p class="note" style="margin:6px 0">${src} <b>${out}</b> number${out===1?"":"s"} not in the squad. <b>Option 1</b> fixes every track with that number; <b>option 2</b> fixes one track — press ▶ Clip to watch it with its box outlined. A track rule beats a number rule. Download the fixes and put the file in <code>runs/${esc(S.match.id)}/</code> or your Downloads / football-video folder, then run Refresh Laporan.</p>`;
     const filt=`<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 8px">${seg("nfteam",UI.team,[["all","Both"],["home",esc(ctx.sides[0].name)],["away",esc(ctx.sides[1].name)]])}
       ${seg("nfshow",UI.show,[["all","All numbers"],["out",`Not in squad (${out})`],["fixed","Fixed"]])}${seg("nfsort",UI.sort,[["min","By minutes"],["no","By number"]])}</div>`;
@@ -2742,7 +2743,7 @@ var NumFix=(()=>{
     return bar+warn+intro+filt+sections+add}
   function setNum(k,patch){const f=cur();if(patch==null)delete f.numbers[k];else f.numbers[k]={...patch};changed()}
   function setTrk(tid,patch){const f=cur();if(patch==null)delete f.tracks[String(tid)];else f.tracks[String(tid)]={...patch};changed()}
-  const cleanNo=v=>String(v||"").replace(/\D/g,"").slice(0,3);
+  const cleanNo=v=>String(v||"").replace(/\D/g,"").replace(/^0+/,"").slice(0,2);   // shirt numbers 1–99 (Pasal 39)
   function bind(){const b=$("#tabBody");
     const bi=$("#nfBundle");if(bi)bi.onchange=e=>{if(e.target.files.length)TrackOv.load([...e.target.files]);e.target.value=""};
     const ex=$("#nfExport");if(ex)ex.onclick=exportJSON;
