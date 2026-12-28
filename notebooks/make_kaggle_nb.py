@@ -169,6 +169,12 @@ print("YouTube player client:", os.environ["YT_PLAYER_CLIENTS"],
 
 # Config = repo config + your overrides (kept in the output for reference)
 cfg = json.loads((REPO / "matches" / "persiba_2026-27.json").read_text())
+# Matches outside the league schedule (friendlies, cups …) live in other_matches.json
+_other = REPO / "matches" / "other_matches.json"
+if _other.exists():
+    _known = {m["match_id"] for m in cfg["matches"]}
+    cfg["matches"] += [m for m in json.loads(_other.read_text()).get("matches", [])
+                       if m.get("match_id") and m["match_id"] not in _known]
 by_id = {m["match_id"]: m for m in cfg["matches"]}
 for mid, ov in OVERRIDES.items():
     if mid not in by_id:
@@ -264,7 +270,11 @@ shutil.copy(CFG, OUT / "config_used.json")
 shutil.rmtree(REPO, ignore_errors=True)   # code is on GitHub; keep the output small
 for p in sorted(OUT.iterdir()):
     print(f"{p.name:60s} {p.stat().st_size/2**20:8.1f} MB")
-print(json.dumps(json.loads((ROOT / "queue" / "status.json").read_text()), indent=1))
+st = ROOT / "queue" / "status.json"
+if st.exists():
+    print(json.dumps(json.loads(st.read_text()), indent=1))
+else:
+    print("Nothing ran — see the [skip] lines in step 3 (fill the period times, or mark a half-match 'partial': true).")
 """)
 
 nb = {"nbformat": 4, "nbformat_minor": 5,

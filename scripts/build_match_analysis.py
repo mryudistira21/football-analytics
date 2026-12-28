@@ -342,6 +342,18 @@ def per30_block(blk: dict[str, Any], wide_share: float | None, match_min: float 
     return out
 
 
+def coverage_of(periods: dict[str, Any], partial: bool = False) -> dict[str, Any]:
+    """Which halves the video covers. A first-half-only match is kept, but labelled and normalised."""
+    have = sorted(int(k) for k, v in (periods or {}).items()
+                  if str(k).isdigit() and isinstance(v, (list, tuple)) and len(v) == 2)
+    full = {1, 2} <= set(have)
+    if not have:                       # unknown: assume a full match (older runs)
+        return {"periods": [], "partial": bool(partial), "nominal_minutes": 90, "label": "full match"}
+    nominal = sum(45 if p in (1, 2) else 15 for p in have)
+    label = "full match" if full else ("1st half only" if have == [1] else "2nd half only")
+    return {"periods": have, "partial": not full, "nominal_minutes": nominal, "label": label}
+
+
 def quality_grade(n_cand: int, wide: float | None, known: float | None) -> tuple[str, str]:
     """good / partial / weak — how far a match's Track B numbers can be trusted."""
     bits = [f"{n_cand} events"]
@@ -446,6 +458,13 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
         sides = {s: [a for a in acts if a["side"] == s] for s in ("home", "away")}
         teams: dict[str, Any] = {}
         mm = metrics.get(mid, {})
+        periods = c.get("periods") or {}
+        if not periods and d.get("periods_json"):
+            try:
+                periods = json.loads(d["periods_json"]) or {}
+            except (TypeError, ValueError):
+                periods = {}
+        cover = coverage_of(periods, bool(c.get("partial")))
         for s, o in (("home", "away"), ("away", "home")):
             blk = side_block(sides[s], sides[o])
             m_all = mm.get("all", {}).get(s, {})
@@ -472,7 +491,8 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
                 if any(v is not None for v in zk):
                     blk["physical"]["zones_km"] = [r1(v, 2) for v in zk]
             blk["phases"] = phases_block(m_all)
-            blk["per30"] = per30_block(blk, mm.get("all", {}).get("match", {}).get("quality_wide_share"))
+            blk["per30"] = per30_block(blk, mm.get("all", {}).get("match", {}).get("quality_wide_share"),
+                                       float(cover["nominal_minutes"]))
             blk["heatmap"] = heat.get(mid, {}).get(s)
             blk["by_period"] = by_period(sides[s])
             if score:
@@ -483,17 +503,13 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
             teams[s] = blk
         q = mm.get("all", {}).get("match", {})
         grade, why = quality_grade(len(acts), q.get("quality_wide_share"), q.get("quality_known_team_share"))
-        periods = c.get("periods") or {}
-        if not periods and d.get("periods_json"):
-            try:
-                periods = json.loads(d["periods_json"]) or {}
-            except (TypeError, ValueError):
-                periods = {}
+        if cover["partial"]:
+            why = f"{cover['label']} — {why}"
         terr = {k: r1(q.get(f"territory_{k}"), 3) for k in ("def_third", "middle", "att_third")}
         matches[mid] = {
             "match_id": mid, "round": rnd, "group": group, "date": c.get("date") or d.get("date") or "",
             "home": home_n, "away": away_n, "home_short": hs, "away_short": as_, "fx_key": key,
-            "score": score, "score_source": src, "n_candidates": len(acts),
+            "score": score, "score_source": src, "n_candidates": len(acts), "coverage": cover,
             "grade": grade, "grade_why": why, "video_url": c.get("video_url") or d.get("video_url") or "",
             "periods_video": {k: [hms_s(v[0]), hms_s(v[1])] for k, v in periods.items()
                               if isinstance(v, (list, tuple)) and len(v) == 2},
@@ -506,6 +522,13 @@ def build(db_path: pathlib.Path) -> dict[str, Any]:
             matches[mid]["manual_stats"] = man["stats"]
     return {"matches": matches, "clubs": club_summaries(matches)}
 
+
+# averages of these are shares / ratios / rates, so a half match needs no scaling
+RATE_KEYS = {"possession", "block_height_m", "def_line_m", "width_m", "cp_regain", "press_share", "accuracy",
+             "avg_length_m", "forward_share", "avg_shot_dist_m", "def_height_m", "ppda_cand", "ppda_proxy",
+             "gk_long_share", "block_in_m", "block_out_m", "passes_p30", "progressive_p30",
+             "final_third_entries_p30", "box_entries_p30", "crosses_p30", "shots_p30", "def_actions_p30",
+             "high_regains_p30"}
 
 AVG_KEYS = {
     "possession": ("shape", "possession"), "block_height_m": ("shape", "block_height_m"),
@@ -544,7 +567,14 @@ def club_summaries(matches: dict[str, Any]) -> dict[str, Any]:
     for sh, rows in per.items():
         avg: dict[str, float | None] = {}
         for k, (blk, key) in AVG_KEYS.items():
-            v = mean([(m["teams"][s].get(blk) or {}).get(key) for _, s, m in rows])
+            vals = []
+            for _, s, m in rows:
+                v = (m["teams"][s].get(blk) or {}).get(key)
+                nom = float((m.get("coverage") or {}).get("nominal_minutes") or 90)
+                if v is not None and k not in RATE_KEYS and nom and nom < 90:
+                    v = v * 90.0 / nom              # a half match counts as a 90-minute equivalent
+                vals.append(v)
+            v = mean(vals)
             avg[k] = None if v is None else round(v, 3 if isinstance(v, float) and v < 1.5 else 1)
         zones = [[0.0] * 3 for _ in range(3)]
         heat_sum = None
@@ -584,6 +614,7 @@ def club_summaries(matches: dict[str, Any]) -> dict[str, Any]:
                         "score": sc, "res": res, "possession": m["teams"][s]["shape"]["possession"],
                         "passes": m["teams"][s]["passing"]["passes"], "shots": m["teams"][s]["attacking"]["shots"],
                         "grade": m.get("grade"), "xg": m["teams"][s]["attacking"]["xg"],
+                        "coverage": (m.get("coverage") or {}).get("label", "full match"),
                         "xg_against": m["teams"][s]["goalkeeping"]["xg_faced"],
                         "xa": m["teams"][s]["attacking"]["xa"], "xt": m["teams"][s]["passing"]["xt"],
                         "accuracy": m["teams"][s]["passing"]["accuracy"],
@@ -593,7 +624,8 @@ def club_summaries(matches: dict[str, Any]) -> dict[str, Any]:
                         "block_height_m": m["teams"][s]["shape"]["block_height_m"],
                         "def_line_m": m["teams"][s]["shape"]["def_line_m"],
                         "high_regains": m["teams"][s]["defending"]["high_regains"]})
-        out[sh] = {"n": len(rows), "record": rec, "avg": avg,
+        n_partial = sum(1 for _, _, m in rows if (m.get("coverage") or {}).get("partial"))
+        out[sh] = {"n": len(rows), "n_partial": n_partial, "record": rec, "avg": avg,
                    "zones": [[round(v, 3) for v in r] for r in zones], "heatmap": heat_sum, "matches": log}
     return out
 
@@ -628,6 +660,8 @@ def main() -> int:
             "xt": "pass value = sum of expected threat added by completed passes (src/xt_model.py)",
             "grade": "good: >= 150 events, >= 75 % wide camera, >= 60 % players with a team; "
                      "partial: >= 60 events and >= 60 % wide; else weak",
+            "coverage": "periods the video covers; a match marked partial (one half only) is included and "
+                        "labelled: per-30 rates use its own minutes, club averages scale its counts to 90 minutes",
             "caveat": "Broadcast-tracking proxies from wide-camera time only. Counts run low versus the real match; "
                       "compare shares, ratios and trends, not totals.",
         },
