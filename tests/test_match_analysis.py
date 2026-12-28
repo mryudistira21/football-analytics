@@ -125,3 +125,14 @@ def test_per30_rates_normalise_for_possession_and_camera():
     assert r["passes"] == 150.0 and r["shots"] == 4.17
     assert r["def_actions"] == 41.7
     assert per30_block({"shape": {"possession": None}}, 0.8) is None
+
+
+def test_half_match_coverage_and_normalisation():
+    from scripts.build_match_analysis import coverage_of, per30_block
+    c = coverage_of({"1": ["14:40", "59:30"]}, True)
+    assert c == {"periods": [1], "partial": True, "nominal_minutes": 45, "label": "1st half only"}
+    assert coverage_of({"1": ["0:00", "45:00"], "2": ["60:00", "105:00"]})["partial"] is False
+    assert coverage_of({})["nominal_minutes"] == 90
+    blk = {"shape": {"possession": 0.5}, "passing": {"passes": 100}, "attacking": {"shots": 4}, "defending": {}}
+    half, full = per30_block(blk, 1.0, 45.0), per30_block(blk, 1.0, 90.0)
+    assert abs(half["passes"] - 2 * full["passes"]) < 0.2   # same counts in half the minutes

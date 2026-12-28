@@ -35,6 +35,7 @@ Config: [`matches/persiba_2026-27.json`](matches/persiba_2026-27.json). On Colab
 
 - **One master video per match**, never re-encoded. Tag it, track it, review it — all the same file.
 - **Period times** = elapsed time in the master, real kick-off → real final whistle, **stoppage time included**. League matches have no extra time, so only periods 1 and 2. (The earlier "P3/P4" ranges were stoppage time; they are merged back into their halves.)
+- **Video only covers one half?** Fill just that period and add `"partial": true` to the match. Kaggle / `run_queue.py` then run it instead of skipping it; the reports and the Hub label it "½ · 1st half only". Per-30 rates use its own minutes, and club averages count it as a 90-minute equivalent.
 - **match_id** from the config is typed into the Tagger's *Match ID* field when you create the match.
 - **Direction**: `home_dir_1h` = which way the *home* team attacks on screen in the 1st half (R = left→right). For away matches, "home" is the opponent. **You can leave it `null`**: after tracking, the run reads it from the data (kick-off positions + who stands higher with the ball) and prints `Direction: data says R (high; ...)`. Only set it to override; if your value contradicts a confident reading you get a `WARNING` in the log and at the top of the report — check the video then.
 
@@ -137,7 +138,7 @@ Import the Tagger CSV **and** `report/<id>_team_report.json` (one or both, any o
 
 | Symptom | Fix |
 |---|---|
-| `fill periods 1 and 2 in the config` | Step 2: enter P1/P2 start and end |
+| `fill periods 1 and 2 in the config` | Step 2: enter P1/P2 start and end (or one period + `"partial": true` for a half-match video) |
 | Home team shown in orange on the stills | Step 2: `SWAP_TEAMS = yes`, then step 7 if the run is already done |
 | Team colours wrong (both teams one colour, keepers dominate) | Delete `runs/<id>/team-state.joblib`, rerun step 4 (re-fits from ~100 frames spread over the 1st half) |
 | `Period end ... is past the video end` | The period time is wrong or the download is incomplete |

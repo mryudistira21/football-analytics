@@ -109,3 +109,33 @@ def test_resource_profiles_resolve():
     bal = resolve_limits("balanced", {"cpu_cores": 3})
     assert bal["cpu_cores"] == 3
     assert resolve_limits("balanced", {})["cpu_cores"] >= 1
+
+
+def test_partial_match_runs_with_one_half_only():
+    one = {"match_id": "x", "periods": {"1": ["14:40", "59:30"]}}
+    with pytest.raises(SystemExit):
+        match_periods(one)                              # not marked partial: still an error
+    ps = match_periods({**one, "partial": True})
+    assert [p["period"] for p in ps] == [1]
+    from scripts.run_match import coverage
+    assert coverage(ps) == {"periods": [1], "partial": True, "nominal_minutes": 45, "label": "1st half only"}
+    assert coverage(match_periods({"match_id": "y", "periods": {"1": ["0:00", "45:00"], "2": ["60:00", "105:00"]}}))["label"] == "full match"
+    with pytest.raises(SystemExit):                    # partial still needs a regular half
+        match_periods({"match_id": "z", "partial": True, "periods": {"3": ["0:00", "15:00"]}})
+
+
+def test_queue_runs_partial_matches_and_writes_status_when_nothing_ran(tmp_path):
+    from scripts.run_queue import has_periods
+    assert has_periods({"partial": True, "periods": {"1": ["0:10", "45:00"]}})
+    assert not has_periods({"periods": {"1": ["0:10", "45:00"]}})
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"matches": [{"match_id": "a_b_1", "periods": {"1": ["0:10", "45:00"]}}]}))
+    import subprocess
+    import sys
+    from pathlib import Path
+    repo = Path(__file__).resolve().parents[1]
+    r = subprocess.run([sys.executable, str(repo / "scripts" / "run_queue.py"), "--config", str(cfg),
+                        "--matches", "a_b_1", "--root", str(tmp_path / "root")], capture_output=True, text=True)
+    assert r.returncode == 1 and "[skip] a_b_1" in r.stdout
+    st = json.loads((tmp_path / "root" / "queue" / "status.json").read_text())
+    assert st["a_b_1"]["state"].startswith("skipped")

@@ -106,10 +106,13 @@ def match_periods(match: dict[str, Any]) -> list[dict[str, Any]]:
         out.append({"period": p, "start": start, "end": end})
     have = {p["period"] for p in out}
     if not {1, 2} <= have:
-        raise SystemExit(
-            f"{match['match_id']}: fill periods 1 and 2 in the config (real kick-off -> final whistle, "
-            "stoppage time included, as elapsed time in the downloaded video)."
-        )
+        # a video that only covers one half: allowed when the match is marked "partial": true
+        if not (match.get("partial") and have & {1, 2} and not have & {3, 4}):
+            raise SystemExit(
+                f"{match['match_id']}: fill periods 1 and 2 in the config (real kick-off -> final whistle, "
+                "stoppage time included, as elapsed time in the downloaded video). If the video only covers "
+                "one half, fill that period and add \"partial\": true to the match."
+            )
     if (3 in have) != (4 in have):
         raise SystemExit("Extra time needs both periods 3 and 4.")
     out.sort(key=lambda p: p["start"])
@@ -117,6 +120,14 @@ def match_periods(match: dict[str, Any]) -> list[dict[str, Any]]:
         if b["start"] < a["end"]:
             raise SystemExit(f"Period {b['period']} overlaps period {a['period']}; check the whistle times.")
     return out
+
+
+def coverage(periods: list[dict[str, Any]]) -> dict[str, Any]:
+    """Which halves the run covers: a first-half-only video is "partial" (labelled in the reports and the Hub)."""
+    have = sorted({int(p["period"]) for p in periods})
+    nominal = sum(45 if p in (1, 2) else 15 for p in have)
+    label = "full match" if {1, 2} <= set(have) else ("1st half only" if have == [1] else "2nd half only")
+    return {"periods": have, "partial": not {1, 2} <= set(have), "nominal_minutes": nominal, "label": label}
 
 
 def home_right_by_period(match: dict[str, Any], periods: list[dict[str, Any]]) -> dict[str, bool] | None:
@@ -530,6 +541,7 @@ def combine(run: Path, mid: str, chunks: list[dict[str, Any]], swap: bool,
     fps = float(metas[0].get("fps") or 30)
     meta = {
         "match_id": mid, "status": "complete", "complete": True, "rows": rows,
+        "coverage": coverage(periods),
         "fps": fps, "frame_stride": metas[0].get("frame_stride"),
         "periods": [{**p, "start_clock": fmt_clock(p["start"]), "end_clock": fmt_clock(p["end"])} for p in periods],
         "home_attacks_right_by_period": dirs,

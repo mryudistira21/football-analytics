@@ -3,7 +3,8 @@
 
 Each match = smoke test (only when no team-colour state exists yet) + full run,
 exactly as scripts/run_match.py does them; everything stays resumable.
-Matches without period times are skipped with a message.
+Matches without period times are skipped with a message. A match whose video only covers one
+half runs with that one period when it is marked "partial": true in the config.
 
     # Kaggle (2 x T4): two matches at the same time
     python scripts/run_queue.py --config matches/persiba_2026-27.json \
@@ -35,8 +36,11 @@ DRIVER = REPO / "scripts" / "run_match.py"
 
 
 def has_periods(m: dict) -> bool:
+    """Both halves, or one half for a match marked "partial": true (the video only covers that half)."""
     p = m.get("periods") or {}
-    return bool(p.get("1")) and bool(p.get("2"))
+    if p.get("1") and p.get("2"):
+        return True
+    return bool(m.get("partial")) and bool(p.get("1") or p.get("2"))
 
 
 def main() -> int:
@@ -65,18 +69,26 @@ def main() -> int:
     todo = [i for i in ids if has_periods(by_id[i])]
     for i in ids:
         if i not in todo:
-            print(f"[skip] {i}: no period times yet (fill periods 1 and 2 in the config).", flush=True)
-    if not todo:
-        return 1
+            print(f"[skip] {i}: no period times yet (fill periods 1 and 2 in the config, or one period "
+                  "plus \"partial\": true if the video only covers one half).", flush=True)
+    for i in todo:
+        p = by_id[i].get("periods") or {}
+        if not (p.get("1") and p.get("2")):
+            print(f"[partial] {i}: only period {'1' if p.get('1') else '2'} — labelled as a half match.", flush=True)
 
     qdir = a.root / "queue"
     qdir.mkdir(parents=True, exist_ok=True)
     status = {i: {"state": "queued"} for i in todo}
+    status.update({i: {"state": "skipped (no period times)"} for i in ids if i not in todo})
     lock = threading.Lock()
 
     def save() -> None:
         with lock:
             (qdir / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
+
+    if not todo:
+        save()                     # the notebook reads status.json even when nothing ran
+        return 1
 
     common = ["--config", str(a.config), "--root", str(a.root)]
     if a.work:
@@ -135,7 +147,7 @@ def main() -> int:
         with lock:
             line = " | ".join(f"{k}: {v['state']}" for k, v in status.items())
         print(f"[{time.strftime('%H:%M')}] {line}", flush=True)
-    failed = [k for k, v in status.items() if v["state"] != "done"]
+    failed = [k for k, v in status.items() if v["state"] != "done" and not v["state"].startswith("skipped")]
     print("All done." if not failed else f"Failed: {failed}", flush=True)
     return 0 if not failed else 2
 
