@@ -19,7 +19,8 @@ Tagger's Fix numbers tab lets you correct them and downloads <id>_number_fixes.j
       ]
     }
 
-Rules: a track rule beats a number rule, and a number rule beats the OCR. The OCR file itself
+Rules: a track rule beats a number rule, and a number rule beats the OCR. OCR numbers outside 1-99
+(or with a leading zero) are dropped even without a fixes file: shirt numbers are 1-99 (Pasal 39). The OCR file itself
 is never changed — every script that reads it applies the fixes on the fly:
 player_physical / refresh_reports (per-player running), build_player_ids, build_fmcards,
 build_event_candidates (Tagger review suggestions) and save_to_db (track_map table).
@@ -140,12 +141,18 @@ def load(run_dir: Path, mid: str, inboxes: Iterable[Path] = ()) -> dict[str, Any
     return fixes
 
 
+def valid_number(v: Any) -> bool:
+    """Shirt numbers are 1-99 (Regulasi Liga Nusantara 2026/27, Pasal 39 (6))."""
+    s = _norm_no(v)
+    return s.isdigit() and 1 <= int(s) <= 99 and not (len(s) > 1 and s.startswith("0"))
+
+
 def apply(rows: Iterable[dict[str, Any]], fixes: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Apply fixes to track_map rows (dicts with track_id, team, number, confidence, votes ...).
 
     Returns new row dicts; dropped tracks are left out; a fixed row gets "fixed" = "track" or
     "number". Tracks you set that the OCR never read are added."""
-    rows = [dict(r) for r in rows]
+    rows = [dict(r) for r in rows if valid_number(r.get("number"))]   # OCR misreads like "0" / "100"
     if not fixes:
         return rows
     trk = {t["track_id"]: t for t in fixes.get("tracks") or []}
