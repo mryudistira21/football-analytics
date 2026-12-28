@@ -1483,15 +1483,20 @@ function rankGroup(rows,g,fp){
   out.forEach((r,i)=>r.rank=i+1);return out}
 
 /* ---- 8 besar (Pasal 7): top 2 of each group + the 2 best 3rd-placed clubs; groups X and Y ---- */
+/* Regulation update (Sriwijaya FC out, 23 clubs): Group A has 7 clubs / 12 matches, B and C 8 / 14. Only the
+   3rd-placed clubs of Groups B and C reach the 8 besar; Group A's 3rd is left out. The two are still ranked
+   (points, GD, goals, fair play) to fill the "best 3rd #1 / #2" slots of Groups X and Y — an assumption. */
+const THIRD_GROUPS=["B","C"];
 function bestThirds(tables,fp){
   const f=s=>(fp[s]||{}).pts||0;
-  return ["A","B","C"].map(g=>({...(tables[g]||[])[2],group:g})).filter(r=>r&&r.short)
-    .sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||f(a.short)-f(b.short)||a.offRank-b.offRank)
-    .map((r,i)=>({...r,third:i+1,through:i<2}))}
+  const rows=["A","B","C"].map(g=>({...(tables[g]||[])[2],group:g})).filter(r=>r&&r.short);
+  const ok=rows.filter(r=>THIRD_GROUPS.includes(r.group)).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf||f(a.short)-f(b.short)||a.offRank-b.offRank)
+    .map((r,i)=>({...r,third:i+1,through:true}));
+  return[...ok,...rows.filter(r=>!THIRD_GROUPS.includes(r.group)).map(r=>({...r,third:"–",through:false}))]}
 function bracket(tables,thirds){
   const at=(g,n)=>((tables[g]||[])[n-1]||{}).short,t=n=>(thirds[n-1]||{}).short;
-  return{X:[["1A",at("A",1)],["2B",at("B",2)],["2C",at("C",2)],["Best 3rd #1",t(1)]],
-         Y:[["1C",at("C",1)],["1B",at("B",1)],["2A",at("A",2)],["Best 3rd #2",t(2)]]}}
+  return{X:[["1A",at("A",1)],["2B",at("B",2)],["2C",at("C",2)],["3rd #1 (B/C)",t(1)]],
+         Y:[["1C",at("C",1)],["1B",at("B",1)],["2A",at("A",2)],["3rd #2 (B/C)",t(2)]]}}
 
 /* ---- suspensions (Pasal 52): every 2 yellows in different matches = 1 match; red after a 2nd yellow = 1 match
    (those two yellows don't count toward the total); direct red = 1 match (an earlier yellow in that match still
@@ -1675,10 +1680,10 @@ const curTable=g=>liveStandings().tables[g]||DATA.standings[g]||[];
 function eightCards(thirds,BR,T){
   if(!Object.values(T||{}).some(rows=>(rows||[]).some(r=>r.p)))return"";
   const nm=s=>s?teamCell(s):`<span class="muted">—</span>`;
-  const th=`<div class="card" style="flex:1 1 280px"><div class="k" style="font-weight:700;margin-bottom:4px">Best 3rd-placed clubs</div>
+  const th=`<div class="card" style="flex:1 1 280px"><div class="k" style="font-weight:700;margin-bottom:4px">3rd-placed clubs</div>
     <table><thead><tr><th class="n">#</th><th>Club</th><th>Grp</th><th class="n">P</th><th class="n">GD</th><th class="n">GF</th><th class="n">Pts</th></tr></thead><tbody>
     ${thirds.map(r=>`<tr class="clickable" data-club="${esc(r.short)}" style="${r.through?"":"opacity:.6"}"><td class="n">${r.third}</td><td>${nm(r.short)}</td><td>${esc(r.group)}</td><td class="n">${r.p??""}</td><td class="n">${r.gd>=0?"+":""}${r.gd??""}</td><td class="n">${r.gf??""}</td><td class="n"><b>${r.pts}</b></td></tr>`).join("")}</tbody></table>
-    <p class="note" style="margin:4px 0 0">Top 2 go through. No head-to-head across groups: points, goal difference, goals, then fair play.</p></div>`;
+    <p class="note" style="margin:4px 0 0">Regulation update: with Sriwijaya FC out, Group A has 7 clubs (12 matches each), so only the 3rd-placed clubs of Groups B and C go through; Group A's 3rd doesn't. The two are ranked by points, goal difference, goals, then fair play to fill the #1 / #2 slots below (the update doesn't say which goes where).</p></div>`;
   const grp=(k,list)=>`<div style="flex:1 1 200px"><div class="note"><b>Group ${k}</b></div>${list.map(([lab,s])=>`<div style="display:flex;gap:6px;align-items:center;padding:2px 0"><span class="badge" style="min-width:74px;text-align:center">${esc(lab)}</span>${nm(s)}</div>`).join("")}</div>`;
   const br=`<div class="card" style="flex:2 1 380px"><div class="k" style="font-weight:700;margin-bottom:4px">If it ended today — 8 besar</div>
     <div style="display:flex;gap:14px;flex-wrap:wrap">${grp("X",BR.X)}${grp("Y",BR.Y)}</div>
@@ -1704,7 +1709,7 @@ function renderStandings(){
   return `${nextMatchCard()}<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px">${seg("live","With your results")}${seg("official","ileague only")}
     <span class="note">${live?(L.applied.length?`${L.applied.length} result${L.applied.length===1?"":"s"} from the hub applied (• = changed, ▲▼ = places moved).`:"Nothing to apply yet — enter a result for Pekan "+(L.thr+1)+" or later, or correct a score, and it shows here."):"The table exactly as ileague.id published it."}</span></div>
     <div class="stand">${g("A")}${g("B")}${g("C")}</div>
-    <p class="note" style="margin:6px 0 0"><span style="box-shadow:inset 3px 0 0 var(--ok);padding-left:6px">Top 2</span> and the <span style="box-shadow:inset 3px 0 0 #d29922;padding-left:6px">2 best 3rd-placed clubs</span> reach the 8 besar (Pasal 7).${live?" A dotted position = level on points; hover it to see the tie-breaker used.":""}</p>
+    <p class="note" style="margin:6px 0 0"><span style="box-shadow:inset 3px 0 0 var(--ok);padding-left:6px">Top 2</span> and the <span style="box-shadow:inset 3px 0 0 #d29922;padding-left:6px">3rd-placed clubs of Groups B and C</span> reach the 8 besar (Pasal 7, updated for 23 clubs).${live?" A dotted position = level on points; hover it to see the tie-breaker used.":""}</p>
     ${eightCards(thirds,BR,T)}
     ${live&&L.applied.length?`<h2 style="font-size:16px;text-transform:uppercase;margin:16px 0 4px">Results applied</h2><div class="fx">${lst}</div>`:""}
     <p class="note" style="margin-top:12px">Ties (Pasal 7 ayat 4): points → head-to-head among the tied clubs (points, goal difference, goals; re-applied to clubs still level) → goal difference → goals scored → fair play (fewer card points: yellow 1, red after a 2nd yellow 3, direct red 3, yellow + direct red 4) → a draw, for which the ileague order stands in. Fair play needs the cards from match details (${Object.values(L.fp).reduce((s,t)=>s+t.withCards,0)/2|0} matches have them). Starts from the ileague.id table through Pekan ${L.thr} (snapshot ${esc(DATA.updated||"")}); Persipa Pati's 3-point deduction is in it. Scores you fill in for earlier matches marked <b>? – ?</b> are already counted there, so they don't move the table; a corrected score or any result from Pekan ${L.thr+1} on does. Tap a club for its squad.</p>`;
